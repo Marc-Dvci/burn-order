@@ -72,6 +72,16 @@ export type Showcase = {
   games: ShowcaseGame[]
 }
 
+/** One player's pool: [champion, stage games in the year before, ranked solo-queue games in the 60 days before]. */
+export type PoolRow = [string, number, number]
+export type PlanHabit = { n: number; share: Record<string, number> }
+
+export type PlansBlock = {
+  source: { stage: string; soloq: string }
+  pools: Record<string, Partial<Record<Role, { player: string; name: string; pool: PoolRow[] }>>>
+  habits: Record<string, Partial<Record<'early' | 'late', PlanHabit>>>
+}
+
 export type Pack = {
   asOf: string
   source: { provider: string; series: number; games: number; seasonGames: number; first: string; last: string }
@@ -85,4 +95,5 @@ export type Pack = {
   strength: { elo: Record<string, number>; blue: { a: number; b: number }; games: number }
   grid: number
   showcase: Showcase | null
+  plans?: PlansBlock
 }

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BriefView } from './components/BriefView'
+import { PlansView } from './components/PlansView'
 import { ScoutView } from './components/ScoutView'
 import { SeriesView } from './components/SeriesView'
 import type { Pack } from './core/pack'
 import { act, current, fromShowcase, isShowcase, open, otherTeam, record, showcaseGame, type SeriesState } from './core/series'
 import { usePack, useOutlook } from './data'
 
-type View = 'series' | 'scout' | 'brief'
+type View = 'plans' | 'series' | 'scout' | 'brief'
 const VIEWS: { id: View; label: string }[] = [
+  { id: 'plans', label: 'Plans' },
   { id: 'series', label: 'Series' },
   { id: 'scout', label: 'Scout' },
   { id: 'brief', label: 'Brief' },
@@ -31,13 +33,23 @@ export function App() {
 function Workspace({ pack }: { pack: Pack }) {
   const show = pack.showcase!
   const defaultUs = show.teams.find(t => show.names[t] === 'Cloud9 Kia') ?? show.teams[0]
-  const [view, setView] = useState<View>((params.get('view') as View) ?? 'series')
+  const [view, setView] = useState<View>((params.get('view') as View) ?? 'plans')
   const [us, setUs] = useState(params.get('us') ?? defaultUs)
   const [history, setHistory] = useState<{ past: SeriesState[]; now: SeriesState; future: SeriesState[] }>(() => ({ past: [], now: initialSeries(pack), future: [] }))
   const [scoutTeam, setScoutTeam] = useState(params.get('team') ?? show.teams.find(t => t !== us) ?? us)
   const [notice, setNotice] = useState<string | null>(null)
+  const [constraints, setConstraints] = useState(() => localStorage.getItem('fogless.constraints') ?? '')
+  const [filed, setFiled] = useState<Record<number, string>>(() => JSON.parse(localStorage.getItem('fogless.filed') ?? '{}') as Record<number, string>)
+  useEffect(() => { localStorage.setItem('fogless.constraints', constraints) }, [constraints])
+  useEffect(() => { localStorage.setItem('fogless.filed', JSON.stringify(filed)) }, [filed])
+  const file = useCallback((game: number, plan: string | null) => setFiled(f => {
+    const next = { ...f }
+    if (plan) next[game] = plan
+    else delete next[game]
+    return next
+  }), [])
   const series = history.now
-  const { outlook, pending } = useOutlook(view === 'scout' ? null : series)
+  const { outlook, pending } = useOutlook(view === 'scout' || view === 'plans' ? null : series)
 
   const push = useCallback((next: SeriesState) => setHistory(h => ({ past: [...h.past, h.now], now: next, future: [] })), [])
   const commit = useCallback((champion: string) => {
@@ -104,6 +116,7 @@ function Workspace({ pack }: { pack: Pack }) {
       </header>
       {notice && <p className="notice" role="alert">{notice}</p>}
       <main>
+        {view === 'plans' && <PlansView pack={pack} series={series} us={us} constraints={constraints} onConstraints={setConstraints} filed={filed} onFile={file} />}
         {view === 'series' && (
           <SeriesView pack={pack} series={series} us={us} outlook={outlook} pending={pending}
             onCommit={commit} onResult={w => push(record(series, w))} onNextGame={nextGame}
@@ -116,7 +129,7 @@ function Workspace({ pack }: { pack: Pack }) {
         {view === 'brief' && <BriefView pack={pack} series={series} us={us} outlook={outlook} />}
       </main>
       <footer className="legal">
-        <p>Fogless reads GRID official match data under the Sky's The Limit hackathon licence and ships only aggregates. Champion images from Riot Games Data Dragon.</p>
+        <p>Fogless reads GRID official match data under the Sky's The Limit hackathon licence and ships only aggregates. Player pools draw on Leaguepedia scoreboards (CC BY-SA 3.0) and ranked solo queue from the Riot Games API; champion classes from Meraki Analytics (MIT); champion images from Riot Games Data Dragon.</p>
         <p>Fogless isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
       </footer>
     </div>

@@ -25,6 +25,7 @@ from scipy.optimize import minimize
 from pipeline.features import first_blood, first_objective, first_scuttle, gold_lead, jungle_opening, snapshot_at
 from pipeline.forecast import BAN_FEATURES, PICK_FEATURES, Memory, attach_series_bans, day, decisions, fit, region_of
 from pipeline.games import ORDER, load, role_priors, slot_label
+from pipeline.pools import pools_block
 from pipeline.rift import lane_of, zone
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -438,6 +439,7 @@ def main() -> None:
         "grid": GRID,
         "showcase": showcase_block(games, args.showcase) if args.showcase else None,
     }
+    pack["plans"] = pools_block(before, season, pack["memory"]["rosters"], player_names, args.as_of, scout.keys())
     args.out.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(pack, separators=(",", ":"), ensure_ascii=False)
     args.out.write_text(text, encoding="utf-8")

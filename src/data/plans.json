@@ -1,0 +1,366 @@
+{
+  "version": 1,
+  "evidence": {
+    "pro": "Measured in solo queue and checked on 2026 pro games (GRID positions or box scores)",
+    "soloq": "Measured in high-elo solo queue",
+    "tag": "Champion class (Meraki lolstaticdata, Riot Data Dragon)"
+  },
+  "plans": [
+    {
+      "id": "mid-jungle",
+      "name": "Play through mid and jungle",
+      "short": "Mid-jungle",
+      "does": "A mid who leaves lane early and a jungler who fights before 10:00 turn mid priority into kills and river control.",
+      "requires": [
+        {
+          "id": "roaming-mid",
+          "label": "A mid who roams",
+          "roles": [
+            "mid"
+          ],
+          "count": 1,
+          "test": {
+            "trait": "roam",
+            "min": 60
+          },
+          "evidence": "pro"
+        },
+        {
+          "id": "early-jungler",
+          "label": "A jungler who fights early",
+          "roles": [
+            "jungle"
+          ],
+          "count": 1,
+          "test": {
+            "trait": "early",
+            "min": 55
+          },
+          "evidence": "soloq"
+        }
+      ],
+      "choices": [
+        "The jungler paths towards mid"
+      ]
+    },
+    {
+      "id": "topside",
+      "name": "Strong side top",
+      "short": "Topside",
+      "does": "A top laner who wins lane and carries with the jungler's attention, then pressures the side.",
+      "requires": [
+        {
+          "id": "carry-top",
+          "label": "A top laner who wins lane",
+          "roles": [
+            "top"
+          ],
+          "count": 1,
+          "test": {
+            "trait": "lane",
+            "min": 55
+          },
+          "evidence": "soloq"
+        },
+        {
+          "id": "damage-top",
+          "label": "Top deals real damage",
+          "roles": [
+            "top"
+          ],
+          "count": 1,
+          "test": {
+            "trait": "damage",
+            "min": 50
+          },
+          "evidence": "soloq"
+        }
+      ],
+      "choices": [
+        "The jungler paths topside"
+      ]
+    },
+    {
+      "id": "protect",
+      "name": "Protect the carry",
+      "short": "Front to back",
+      "does": "A bot carry who deals most of the damage, a support who keeps them alive and a frontline in front of them.",
+      "requires": [
+        {
+          "id": "hyper-carry",
+          "label": "A bot carry who deals the damage",
+          "roles": [
+            "bot"
+          ],
+          "count": 1,
+          "test": {
+            "trait": "damage",
+            "min": 65
+          },
+          "evidence": "soloq"
+        },
+        {
+          "id": "peel-support",
+          "label": "A support who heals or shields",
+          "roles": [
+            "support"
+          ],
+          "count": 1,
+          "test": {
+            "any": [
+              {
+                "trait": "peel",
+                "min": 75
+              },
+              {
+                "tag": [
+                  "enchanter"
+                ]
+              }
+            ]
+          },
+          "evidence": "soloq"
+        },
+        {
+          "id": "frontline",
+          "label": "A frontline in top or jungle",
+          "roles": [
+            "top",
+            "jungle"
+          ],
+          "count": 1,
+          "test": {
+            "trait": "frontline",
+            "min": 75
+          },
+          "evidence": "pro"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "engage",
+      "name": "Engage and teamfight",
+      "short": "Engage",
+      "does": "Two champions who start fights with crowd control and a frontline to take the first hits.",
+      "requires": [
+        {
+          "id": "engagers",
+          "label": "Two engagers in top, jungle or support",
+          "roles": [
+            "top",
+            "jungle",
+            "support"
+          ],
+          "count": 2,
+          "test": {
+            "any": [
+              {
+                "trait": "cc",
+                "min": 85
+              },
+              {
+                "tag": [
+                  "vanguard",
+                  "catcher"
+                ]
+              }
+            ]
+          },
+          "evidence": "soloq"
+        },
+        {
+          "id": "frontline",
+          "label": "A frontline",
+          "roles": [
+            "top",
+            "jungle",
+            "support"
+          ],
+          "count": 1,
+          "test": {
+            "trait": "frontline",
+            "min": 75
+          },
+          "evidence": "pro"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "pick",
+      "name": "Pick and catch",
+      "short": "Pick",
+      "does": "A support who roams with crowd control, with a threat in mid or jungle to finish the catch.",
+      "requires": [
+        {
+          "id": "roaming-support",
+          "label": "A support who roams",
+          "roles": [
+            "support"
+          ],
+          "count": 1,
+          "test": {
+            "trait": "roam",
+            "min": 60
+          },
+          "evidence": "pro"
+        },
+        {
+          "id": "catch-tool",
+          "label": "Support crowd control",
+          "roles": [
+            "support"
+          ],
+          "count": 1,
+          "test": {
+            "any": [
+              {
+                "trait": "cc",
+                "min": 50
+              },
+              {
+                "tag": [
+                  "catcher"
+                ]
+              }
+            ]
+          },
+          "evidence": "soloq"
+        },
+        {
+          "id": "finisher",
+          "label": "A threat in mid or jungle",
+          "roles": [
+            "mid",
+            "jungle"
+          ],
+          "count": 1,
+          "test": {
+            "any": [
+              {
+                "trait": "dive",
+                "min": 60
+              },
+              {
+                "tag": [
+                  "assassin"
+                ]
+              }
+            ]
+          },
+          "evidence": "soloq"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "split",
+      "name": "Split push",
+      "short": "Split",
+      "does": "A side laner who holds a lane alone in mid game while the other four play around the map.",
+      "requires": [
+        {
+          "id": "side-laner",
+          "label": "A side laner who splits",
+          "roles": [
+            "top",
+            "mid"
+          ],
+          "count": 1,
+          "test": {
+            "trait": "split",
+            "min": 85
+          },
+          "evidence": "pro"
+        },
+        {
+          "id": "hold-four",
+          "label": "Waveclear or disengage for the four",
+          "roles": [
+            "mid",
+            "bot",
+            "support"
+          ],
+          "count": 1,
+          "test": {
+            "any": [
+              {
+                "trait": "poke",
+                "min": 70
+              },
+              {
+                "tag": [
+                  "artillery",
+                  "warden",
+                  "enchanter"
+                ]
+              }
+            ]
+          },
+          "evidence": "soloq"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "poke",
+      "name": "Poke and siege",
+      "short": "Poke",
+      "does": "Two champions who land damage from range, wearing a team down before an objective or a tower.",
+      "requires": [
+        {
+          "id": "pokers",
+          "label": "Two champions who poke",
+          "roles": [
+            "top",
+            "mid",
+            "bot",
+            "support"
+          ],
+          "count": 2,
+          "test": {
+            "any": [
+              {
+                "trait": "poke",
+                "min": 85
+              },
+              {
+                "tag": [
+                  "artillery"
+                ]
+              }
+            ]
+          },
+          "evidence": "soloq"
+        }
+      ],
+      "choices": []
+    },
+    {
+      "id": "early",
+      "name": "Early skirmish",
+      "short": "Early",
+      "does": "Three champions who complete their first big item early, to fight and dive before the enemy scales.",
+      "requires": [
+        {
+          "id": "early-spikes",
+          "label": "Three early item spikes",
+          "roles": [
+            "top",
+            "jungle",
+            "mid",
+            "bot"
+          ],
+          "count": 3,
+          "test": {
+            "trait": "spike",
+            "min": 65
+          },
+          "evidence": "pro"
+        }
+      ],
+      "choices": []
+    }
+  ]
+}
