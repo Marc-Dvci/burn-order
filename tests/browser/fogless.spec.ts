@@ -12,7 +12,7 @@ async function simulated(page: Page) {
 }
 
 test('opens Game 4 at Cloud9 Kia’s first ban with a forecast and simulated targets', async ({ page }) => {
-  await page.goto('/?game=4&slot=0')
+  await page.goto('/?view=series&game=4&slot=0')
   await expect(page.getByRole('heading', { name: /Cloud9 Kia to ban/ })).toBeVisible()
   await expect(page.getByLabel('Forecast').getByRole('listitem')).toHaveCount(6)
   await expect(page.locator('.context-strip')).toContainText('30 champions burned by earlier games')
@@ -25,20 +25,20 @@ test('opens Game 4 at Cloud9 Kia’s first ban with a forecast and simulated tar
 })
 
 test('at a pick, what they want is sorted by the series and offers the take', async ({ page }) => {
-  await page.goto('/?game=4&slot=9')
+  await page.goto('/?view=series&game=4&slot=9')
   await simulated(page)
   await expect(page.locator('.advice .eyebrow')).toContainText('next you pick')
   await expect(page.locator('.wants li.is-take').first()).toContainText('Take it')
 })
 
 test('a burned champion cannot be chosen and says which game used it', async ({ page }) => {
-  await page.goto('/?game=4&slot=0')
+  await page.goto('/?view=series&game=4&slot=0')
   const burned = page.getByRole('button', { name: /Played in Game 1/ }).first()
   await expect(burned).toBeDisabled()
 })
 
 test('playing the real draft ranks each action and undo restores the slot', async ({ page }) => {
-  await page.goto('/?game=4&slot=0')
+  await page.goto('/?view=series&game=4&slot=0')
   await page.getByRole('button', { name: 'Play the real ban' }).click()
   await expect(page.getByRole('heading', { name: /FlyQuest to ban/ })).toBeVisible()
   await expect(page.locator('.slot.is-done')).toHaveCount(1)
@@ -50,14 +50,14 @@ test('playing the real draft ranks each action and undo restores the slot', asyn
 })
 
 test('typing a name and pressing Enter enters it', async ({ page }) => {
-  await page.goto('/?game=4&slot=0')
+  await page.goto('/?view=series&game=4&slot=0')
   await page.getByPlaceholder('Enter any legal ban').fill('ahr')
   await page.getByPlaceholder('Enter any legal ban').press('Enter')
   await expect(page.locator('.slot.is-done .slot-name')).toHaveText('Ahri')
 })
 
 test('finishing Game 4 opens Game 5 with forty champions burned', async ({ page }) => {
-  await page.goto('/?game=4&slot=0')
+  await page.goto('/?view=series&game=4&slot=0')
   for (let i = 0; i < 20; i++) await page.locator('button.real').click()
   await page.getByRole('button', { name: /real result/ }).click()
   await page.getByRole('button', { name: 'Open Game 5' }).click()
@@ -91,7 +91,7 @@ test('the brief prints one page without the app chrome', async ({ page }) => {
 })
 
 test('the production build reopens offline', async ({ page, context }) => {
-  await page.goto('/?game=4&slot=0')
+  await page.goto('/?view=series&game=4&slot=0')
   await expect(page.getByRole('heading', { name: /to ban/ })).toBeVisible()
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.reload()

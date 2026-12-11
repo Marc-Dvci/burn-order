@@ -38,6 +38,25 @@ at 1:16 in 2026. Every early-game figure in the Scout report uses 2026 games onl
 uses both seasons, weighted by recency (half-lives of 28 days for league meta, 75 days for team
 habits and 120 days for player pools).
 
+## Plans, pools and solo queue
+
+The plan board adds three sources to GRID's.
+
+| Source | What is read | What ships | Terms |
+|---|---|---|---|
+| Riot Games API, ranked solo queue | Games of Challenger and Grandmaster players in Korea, North America and Europe West, spread over March to October 2026, and the ranked games of the 2026 GRID pros' listed accounts: match details and minute-by-minute timelines (positions, kills, item purchases) | Per champion and role, a percentile for each plan trait (`src/data/traits.json`, with the game count in its `source`); per pro, the number of ranked games on each champion in the 60 days before the pack date, inside the pools of `public/data/pack.json` | Riot Developer Policies; aggregates only, no match records |
+| Leaguepedia (Cargo API) | Scoreboards of 2025 and 2026 games in 86 leagues: player, role, champion, result | Per player, the number of stage games on each champion in the 365 days before the pack date (the `plans.pools` block of `pack.json`) | CC BY-SA 3.0: the `plans.pools` block is shared under the same licence, with attribution to Leaguepedia |
+| Meraki Analytics lolstaticdata | Champion classes and subclasses (assassin, enchanter, vanguard...) and melee or ranged | The tags in `src/data/traits.json`; Data Dragon's classes and attack range for champions newer than the file | MIT |
+
+`pipeline/traits.py` turns each ranked game into one row per player: time out of lane from 3:00 to
+10:00, the jungler's half of the map and side of the river, kills and assists before 10:00, time
+alone in an enemy side lane from 14:00 to 25:00 with three allies more than 5,000 units away, the
+first legendary item, and Riot's per-game challenges (crowd control, healing and shielding on
+allies, share of the team's damage taken and dealt, skill shots landed, lane lead, plates). Each
+champion-role mean is shrunk towards the role average by 40 games of evidence, then ranked among
+champion-roles with 40 games or more. `pipeline/pools.py` builds each player's pool as of the
+pack date; `pipeline/plan_eval.py` writes the checks in `docs/plan-evaluation.json`.
+
 ## What the repository holds
 
 The licence forbids redistributing the data. The repository and the live app hold only:
@@ -46,6 +65,8 @@ The licence forbids redistributing the data. The repository and the live app hol
   the one showcase series the demo replays (Cloud9 Kia vs FlyQuest, LCS Split 2 2026 playoffs,
   series 2953533), which the licence allows as a small excerpt needed to demonstrate the project;
 - `tests/fixtures/parity.json`: forecasts for the 100 actions of that same showcase series;
+- `src/data/traits.json` and `src/data/plans.json`: champion trait percentiles and the plan library;
+- `tests/fixtures/plans-parity.json`: 300 plan problems with the Python engine's answers;
 - `docs/*.json`: evaluation summaries.
 
 Parsed games stay in `.cache/` on the build machine, which `.gitignore` excludes along with every
