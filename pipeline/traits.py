@@ -53,7 +53,11 @@ TRAITS: list[dict[str, Any]] = [
     {"id": "dive", "label": "Kills near the enemy's turrets", "roles": ["top", "jungle", "mid", "bot", "support"]},
     {"id": "poke", "label": "Skill shots landed per minute", "roles": ["top", "jungle", "mid", "bot", "support"]},
     {"id": "spike", "label": "Early first legendary item (minutes, inverted)", "roles": ["top", "jungle", "mid", "bot"]},
-    {"id": "scaling", "label": "Wins more of the long games (over 32 min) than of the short ones (under 26)", "roles": ["top", "jungle", "mid", "bot", "support"]},
+    {
+        "id": "scaling",
+        "label": "Wins more of the long games (over 32 min) than of the short ones (under 26)",
+        "roles": ["top", "jungle", "mid", "bot", "support"],
+    },
 ]
 
 
@@ -232,7 +236,13 @@ def aggregate(rows: list[dict[str, Any]]) -> dict[tuple[str, str], dict[str, Any
         means = {t: s / c for t, (s, c) in sums[key].items() if c and not t.startswith("win_")}
         counts = {t: int(c) for t, (s, c) in sums[key].items() if c and not t.startswith("win_")}
         long_, short = sums[key].get("win_long"), sums[key].get("win_short")
-        out[key] = {"n": n, "mean": means, "count": counts, "long": tuple(long_) if long_ else (0.0, 0.0), "short": tuple(short) if short else (0.0, 0.0)}
+        out[key] = {
+            "n": n,
+            "mean": means,
+            "count": counts,
+            "long": tuple(long_) if long_ else (0.0, 0.0),
+            "short": tuple(short) if short else (0.0, 0.0),
+        }
     return out
 
 
@@ -256,7 +266,9 @@ def percentiles(agg: dict[tuple[str, str], dict[str, Any]]) -> dict[str, dict[st
                 base_long, base_short = (lw / ln if ln else 0.5), (sw / sn if sn else 0.5)
                 for k in keys:
                     (w1, n1), (w0, n0) = agg[k]["long"], agg[k]["short"]
-                    values[t][k] = (w1 + SHRINK / 2 * base_long) / (n1 + SHRINK / 2) - (w0 + SHRINK / 2 * base_short) / (n0 + SHRINK / 2)
+                    values[t][k] = (w1 + SHRINK / 2 * base_long) / (n1 + SHRINK / 2) - (w0 + SHRINK / 2 * base_short) / (
+                        n0 + SHRINK / 2
+                    )
                 continue
             total = sum(agg[k]["mean"].get(t, 0) * agg[k]["count"].get(t, 0) for k in keys)
             count = sum(agg[k]["count"].get(t, 0) for k in keys)
@@ -311,13 +323,21 @@ def build(out: Path = OUT, riot: Path = RIOT) -> dict[str, Any]:
     champions = {}
     for riot_id, roles in sorted(table.items()):
         name = names.get(riot_id.lower(), riot_id)
-        champions[name] = {"tags": tags.get(name, []), "roles": {role: {"n": e["n"], "p": e["p"]} for role, e in sorted(roles.items())}}
+        champions[name] = {
+            "tags": tags.get(name, []),
+            "roles": {role: {"n": e["n"], "p": e["p"]} for role, e in sorted(roles.items())},
+        }
     for name, t in tags.items():
         champions.setdefault(name, {"tags": t, "roles": {}})
     payload = {
-        "source": {"provider": "Riot Games API, ranked solo queue (Challenger, Grandmaster and pros' accounts)", "games": stats["games"],
-                   "withTimeline": stats["with_timeline"], "playerGames": len(rows), "period": "March to October 2026",
-                   "tags": "Meraki Analytics lolstaticdata (MIT) and Riot Data Dragon"},
+        "source": {
+            "provider": "Riot Games API, ranked solo queue (Challenger, Grandmaster and pros' accounts)",
+            "games": stats["games"],
+            "withTimeline": stats["with_timeline"],
+            "playerGames": len(rows),
+            "period": "March to October 2026",
+            "tags": "Meraki Analytics lolstaticdata (MIT) and Riot Data Dragon",
+        },
         "traits": [{k: t[k] for k in ("id", "label", "roles")} for t in TRAITS],
         "champions": dict(sorted(champions.items())),
     }

@@ -120,7 +120,11 @@ def majority(counts: Mapping[str, int]) -> str:
 def tournament_index(tournaments: Iterable[Row]) -> dict[str, tuple[str, str, str]]:
     """OverviewPage -> (league, region, tournament level). A row without a league takes the page's first part."""
     return {
-        t["OverviewPage"]: (t.get("League") or t["OverviewPage"].split("/")[0], t.get("Region") or "", t.get("TournamentLevel") or "")
+        t["OverviewPage"]: (
+            t.get("League") or t["OverviewPage"].split("/")[0],
+            t.get("Region") or "",
+            t.get("TournamentLevel") or "",
+        )
         for t in tournaments
     }
 
@@ -205,15 +209,17 @@ def build(rows: Iterable[Row], tournaments: Iterable[Row], as_of: str) -> dict[s
                 "games": len(player_role[(key, role)]),
                 "pool": champion_pool(stage.get(key, {}), role),
             }
-        teams.append({
-            "id": ids[name],
-            "name": name,
-            "league": league,
-            "region": region,
-            "games": len(team_games[name]),
-            "last": latest[name][0][0][:10],
-            "players": players,
-        })
+        teams.append(
+            {
+                "id": ids[name],
+                "name": name,
+                "league": league,
+                "region": region,
+                "games": len(team_games[name]),
+                "last": latest[name][0][0][:10],
+                "players": players,
+            }
+        )
     teams.sort(key=lambda t: (t["league"], name_order(t["name"])))
 
     regions: defaultdict[str, Counter[str]] = defaultdict(Counter)

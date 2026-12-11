@@ -12,18 +12,44 @@ from pipeline.traits import aggregate, collect, participant_features, percentile
 
 POS = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]
 # minute positions: blue (team 100) bottom-left, red (team 200) top-right
-LANE_SPOT = {"TOP": (1_000, 9_000), "JUNGLE": (3_800, 7_900), "MIDDLE": (6_500, 6_600), "BOTTOM": (9_000, 1_000), "UTILITY": (9_200, 1_200)}
-RED_SPOT = {"TOP": (6_000, 14_000), "JUNGLE": (11_000, 7_000), "MIDDLE": (8_400, 8_300), "BOTTOM": (14_000, 6_000), "UTILITY": (13_800, 6_200)}
+LANE_SPOT = {
+    "TOP": (1_000, 9_000),
+    "JUNGLE": (3_800, 7_900),
+    "MIDDLE": (6_500, 6_600),
+    "BOTTOM": (9_000, 1_000),
+    "UTILITY": (9_200, 1_200),
+}
+RED_SPOT = {
+    "TOP": (6_000, 14_000),
+    "JUNGLE": (11_000, 7_000),
+    "MIDDLE": (8_400, 8_300),
+    "BOTTOM": (14_000, 6_000),
+    "UTILITY": (13_800, 6_200),
+}
 
 
-def match(champions: list[str], minutes: int = 30, blue_wins: bool = True, mid_roams: bool = False) -> tuple[dict[str, Any], dict[str, Any]]:
+def match(
+    champions: list[str], minutes: int = 30, blue_wins: bool = True, mid_roams: bool = False
+) -> tuple[dict[str, Any], dict[str, Any]]:
     """A ranked game and its timeline: ten players standing in lane, the blue mid optionally roaming."""
     parts = []
     for i, champ in enumerate(champions):
         team = 100 if i < 5 else 200
-        parts.append({"puuid": f"p{i}", "champion": champ, "pos": POS[i % 5], "team": team, "win": (team == 100) == blue_wins,
-                      "ch": {"enemyChampionImmobilizations": 30 if i == 4 else 3, "effectiveHealAndShielding": 9000 if i == 9 else 0,
-                             "damageTakenOnTeamPercentage": 0.3 if i % 5 == 0 else 0.15, "laningPhaseGoldExpAdvantage": int(i < 5)}})
+        parts.append(
+            {
+                "puuid": f"p{i}",
+                "champion": champ,
+                "pos": POS[i % 5],
+                "team": team,
+                "win": (team == 100) == blue_wins,
+                "ch": {
+                    "enemyChampionImmobilizations": 30 if i == 4 else 3,
+                    "effectiveHealAndShielding": 9000 if i == 9 else 0,
+                    "damageTakenOnTeamPercentage": 0.3 if i % 5 == 0 else 0.15,
+                    "laningPhaseGoldExpAdvantage": int(i < 5),
+                },
+            }
+        )
     frames = []
     for minute in range(minutes + 1):
         frame = {}
@@ -35,8 +61,10 @@ def match(champions: list[str], minutes: int = 30, blue_wins: bool = True, mid_r
                 spot = (5_000, 14_200)  # blue top alone in the red side of the top lane
             frame[str(i + 1)] = [spot[0], spot[1], 0, 0, 0, 0]
         frames.append(frame)
-    events = [{"type": "CHAMPION_KILL", "timestamp": 300_000, "killerId": 2, "assistingParticipantIds": [3]},
-              {"type": "ITEM_PURCHASED", "timestamp": 600_000, "participantId": 4, "itemId": 3031}]
+    events = [
+        {"type": "CHAMPION_KILL", "timestamp": 300_000, "killerId": 2, "assistingParticipantIds": [3]},
+        {"type": "ITEM_PURCHASED", "timestamp": 600_000, "participantId": 4, "itemId": 3031},
+    ]
     m = {"id": f"KR_{'_'.join(champions)}_{minutes}", "queue": 420, "duration": minutes * 60, "participants": parts}
     return m, {"id": m["id"], "frames": frames, "events": events}
 
@@ -94,9 +122,18 @@ def test_collect_reads_files_once_and_stops_at_a_cut_off_member(tmp_path: Path) 
 
 
 def test_pool_counts_stage_games_in_the_year_and_solo_queue_in_sixty_days() -> None:
-    stage = {"quad": [("2026-05-01", "mid", "Azir", True), ("2026-04-01", "mid", "Azir", False), ("2025-01-01", "mid", "Zoe", True),
-                      ("2026-05-02", "top", "Gnar", True), ("2026-06-01", "mid", "Ahri", True)]}
-    soloq = {"quad": [("2026-05-10", "mid", "Akali")] * 3 + [("2026-01-10", "mid", "Ryze")] * 5 + [("2026-05-11", "mid", "Sylas")] * 2}
+    stage = {
+        "quad": [
+            ("2026-05-01", "mid", "Azir", True),
+            ("2026-04-01", "mid", "Azir", False),
+            ("2025-01-01", "mid", "Zoe", True),
+            ("2026-05-02", "top", "Gnar", True),
+            ("2026-06-01", "mid", "Ahri", True),
+        ]
+    }
+    soloq = {
+        "quad": [("2026-05-10", "mid", "Akali")] * 3 + [("2026-01-10", "mid", "Ryze")] * 5 + [("2026-05-11", "mid", "Sylas")] * 2
+    }
     assert pool("Quad (Soon-hyung Kim)", "mid", "2026-05-23", stage, soloq) == [["Azir", 2, 0], ["Akali", 0, 3]]
     # no Leaguepedia row under the name: GRID games stand in
     assert pool("Newcomer", "mid", "2026-05-23", stage, soloq, [("2026-05-01", "mid", "Orianna")]) == [["Orianna", 1, 0]]
@@ -109,9 +146,18 @@ def test_habits_share_drafts_by_plan_for_games_one_two_and_three_to_five() -> No
     def game(number: int, champs: list[str]) -> dict[str, Any]:
         roles = ["top", "jungle", "mid", "bot", "support"]
         ids = [f"{number}-{i}" for i in range(5)]
-        return {"number": number, "teams": ["A"], "roles": dict(zip(ids, roles, strict=True)),
-                "champion_of": dict(zip(ids, champs, strict=True)), "team_of": dict.fromkeys(ids, "A")}
-    out = habits([game(1, ["Gnar", "Lee Sin", "Ahri", "Jhin", "Nautilus"]), game(3, ["Sion", "Sejuani", "Azir", "Ezreal", "Soraka"])], ["A"])
+        return {
+            "number": number,
+            "teams": ["A"],
+            "roles": dict(zip(ids, roles, strict=True)),
+            "champion_of": dict(zip(ids, champs, strict=True)),
+            "team_of": dict.fromkeys(ids, "A"),
+        }
+
+    out = habits(
+        [game(1, ["Gnar", "Lee Sin", "Ahri", "Jhin", "Nautilus"]), game(3, ["Sion", "Sejuani", "Azir", "Ezreal", "Soraka"])],
+        ["A"],
+    )
     assert out["A"]["early"]["n"] == 1 and out["A"]["late"]["n"] == 1
     assert set(out["A"]["early"]["share"]) == set(out["league"]["late"]["share"])
     assert all(0 <= v <= 1 for v in out["A"]["early"]["share"].values())

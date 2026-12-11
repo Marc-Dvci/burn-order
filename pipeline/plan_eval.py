@@ -108,7 +108,11 @@ def pro_rows(games: dict[str, dict[str, Any]], traits: dict[str, Any]) -> list[t
                                 continue
                             n += 1
                             if zone(pos[0], pos[1]) in ("top-lane", "bot-lane") and territory(pos[0], pos[1]) != side[team]:
-                                far = sum(1 for a in allies if frame.get(a) and math.hypot(pos[0] - frame[a][0], pos[1] - frame[a][1]) > 5000)
+                                far = sum(
+                                    1
+                                    for a in allies
+                                    if frame.get(a) and math.hypot(pos[0] - frame[a][0], pos[1] - frame[a][1]) > 5000
+                                )
                                 alone += far >= 3
                         if n >= 60:
                             add(g["series_id"], role, "split", champ[pl], alone / n)
@@ -137,8 +141,17 @@ def carry(rows: list[tuple[str, str, str, str, float, float]], draws: int = 400,
             sample = [x for k in rng.choices(keys, k=len(keys)) for x in by_series[k]]
             boot.append(_pearson([a for a, _ in sample], [b for _, b in sample]))
         boot.sort()
-        out.append({"role": role, "trait": trait, "n": len(pts), "series": len(keys), "r": round(_pearson([a for a, _ in pts], [b for _, b in pts]), 3),
-                    "low": round(boot[int(0.025 * draws)], 3), "high": round(boot[int(0.975 * draws)], 3)})
+        out.append(
+            {
+                "role": role,
+                "trait": trait,
+                "n": len(pts),
+                "series": len(keys),
+                "r": round(_pearson([a for a, _ in pts], [b for _, b in pts]), 3),
+                "low": round(boot[int(0.025 * draws)], 3),
+                "high": round(boot[int(0.975 * draws)], 3),
+            }
+        )
     return out
 
 
@@ -164,12 +177,17 @@ def burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
                 lineup = {g["roles"][p]: p for p in g["roles"] if g["team_of"].get(p) == team}
                 if len(lineup) != 5:
                     continue
-                cands = {role: [c for c, _s, _q in pool(names.get(pid, ""), role, day, stage, soloq) if c not in burned] for role, pid in lineup.items()}
+                cands = {
+                    role: [c for c, _s, _q in pool(names.get(pid, ""), role, day, stage, soloq) if c not in burned]
+                    for role, pid in lineup.items()
+                }
                 if all(cands[r] for r in ROLES):
                     for plan in plans:
                         a = analyse(plan, cands, traits)
                         k = bans_to_close(plan, cands, traits)[0] if a.open else 0
-                        cells.append({"series": sid, "game": g["number"], "team": team, "plan": plan["id"], "depth": 6 if k is None else k})
+                        cells.append(
+                            {"series": sid, "game": g["number"], "team": team, "plan": plan["id"], "depth": 6 if k is None else k}
+                        )
                 draft = {g["roles"][p]: g["champion_of"][p] for p in lineup.values()}
                 ran.append({"game": g["number"], "plans": plans_of(draft, plans, traits)})
             burned |= {g["champion_of"][p] for p in g["roles"]}
@@ -187,13 +205,25 @@ def burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
             if c["game"] == n:
                 teams[(c["series"], c["team"])] += c["depth"] >= 3
         here = [c for c in cells if c["game"] == n]
-        reach[str(n)] = {"mean": round(sum(teams.values()) / len(teams), 2), "teamGames": len(teams),
-                         "closedShare": round(sum(c["depth"] == 0 for c in here) / len(here), 3)}
+        reach[str(n)] = {
+            "mean": round(sum(teams.values()) / len(teams), 2),
+            "teamGames": len(teams),
+            "closedShare": round(sum(c["depth"] == 0 for c in here) / len(here), 3),
+        }
     habits: dict[str, Any] = {}
     for phase, numbers in (("games1to2", {1, 2}), ("games3to5", {3, 4, 5})):
         rs = [r for r in ran if r["game"] in numbers]
-        habits[phase] = {"n": len(rs), "share": {p["id"]: round(sum(p["id"] in r["plans"] for r in rs) / len(rs), 3) for p in plans}}
-    return {"from": FROM, "series": len({c["series"] for c in cells}), "meanBansToClose": per_plan, "plansNeedingThreeBans": reach, "habits": habits}
+        habits[phase] = {
+            "n": len(rs),
+            "share": {p["id"]: round(sum(p["id"] in r["plans"] for r in rs) / len(rs), 3) for p in plans},
+        }
+    return {
+        "from": FROM,
+        "series": len({c["series"] for c in cells}),
+        "meanBansToClose": per_plan,
+        "plansNeedingThreeBans": reach,
+        "habits": habits,
+    }
 
 
 def _depth(plan: dict[str, Any], base: dict[str, list[str]], gone: set[str], traits: dict[str, Any]) -> int:
@@ -228,7 +258,10 @@ def self_burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
                     lineup = {g["roles"][p]: p for p in g["roles"] if g["team_of"].get(p) == team}
                     if len(lineup) != 5:
                         continue
-                    base = {role: [c for c, _s, _q in pool(names.get(pid, ""), role, day, stage, soloq)] for role, pid in lineup.items()}
+                    base = {
+                        role: [c for c, _s, _q in pool(names.get(pid, ""), role, day, stage, soloq)]
+                        for role, pid in lineup.items()
+                    }
                     own = set(picked[team])
                     opp = set().union(*(picked[t] for t in g["teams"] if t != team))
                     for plan in plans:
@@ -236,7 +269,17 @@ def self_burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
                         if none == 0:
                             continue
                         d_own, d_opp, d_all = (_depth(plan, base, gone, traits) for gone in (own, opp, own | opp))
-                        rows.append({"series": sid, "game": g["number"], "plan": plan["id"], "none": none, "own": d_own, "opp": d_opp, "all": d_all})
+                        rows.append(
+                            {
+                                "series": sid,
+                                "game": g["number"],
+                                "plan": plan["id"],
+                                "none": none,
+                                "own": d_own,
+                                "opp": d_opp,
+                                "all": d_all,
+                            }
+                        )
             for team in g["teams"]:
                 picked[team] |= {g["champion_of"][p] for p in g["roles"] if g["team_of"].get(p) == team}
 
@@ -245,14 +288,20 @@ def self_burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
         own = sum(((r["none"] - r["own"]) + (r["opp"] - r["all"])) / 2 for r in rs)
         broke = [r for r in rs if r["none"] >= 3 and r["all"] < 3]
         return {
-            "cells": len(rs), "depthLost": loss, "ownShare": round(own / loss, 3) if loss else None,
+            "cells": len(rs),
+            "depthLost": loss,
+            "ownShare": round(own / loss, 3) if loss else None,
             "intoOneBanPhase": len(broke),
             "ownPicksAloneDidIt": sum(r["own"] < 3 and r["opp"] >= 3 for r in broke),
             "opponentAloneDidIt": sum(r["opp"] < 3 and r["own"] >= 3 for r in broke),
         }
 
-    out: dict[str, Any] = {"from": FROM, "series": len({r["series"] for r in rows}), "all": split(rows),
-           "byGame": {str(n): split([r for r in rows if r["game"] == n]) for n in sorted({r["game"] for r in rows})}}
+    out: dict[str, Any] = {
+        "from": FROM,
+        "series": len({r["series"] for r in rows}),
+        "all": split(rows),
+        "byGame": {str(n): split([r for r in rows if r["game"] == n]) for n in sorted({r["game"] for r in rows})},
+    }
     series = sorted({r["series"] for r in rows})
     rng = random.Random(5)
     shares: list[float] = []
@@ -272,6 +321,7 @@ def self_burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
 
 def main() -> None:
     import sys
+
     if "--self-burn" in sys.argv:
         saved: dict[str, Any] = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
         saved["selfBurn"] = self_burn(load())

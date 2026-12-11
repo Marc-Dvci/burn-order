@@ -74,8 +74,12 @@ def _signature(plan: Mapping[str, Any], champion: str, role: str, traits: Mappin
     return tuple(int(role in req["roles"] and passes(req["test"], champion, role, traits)) for req in plan["requires"])
 
 
-def analyse(plan: Mapping[str, Any], candidates: Mapping[str, Sequence[str]], traits: Mapping[str, Any],
-            comfort: Mapping[str, Mapping[str, float]] | None = None) -> Answer:
+def analyse(
+    plan: Mapping[str, Any],
+    candidates: Mapping[str, Sequence[str]],
+    traits: Mapping[str, Any],
+    comfort: Mapping[str, Mapping[str, float]] | None = None,
+) -> Answer:
     """Is the plan open with these candidates? Count its drafts and find the most comfortable one.
 
     ``candidates[role]`` lists the champions the role can still play; ``comfort[role][champion]``
@@ -198,15 +202,25 @@ class Board:
         """Bans that surely close the plan: empty its thinnest role or requirement."""
         best = min((len([c for c in lst if c not in locked]) if not (set(lst) & locked) else 10**6) for lst in self.lists)
         for j, req in enumerate(self.reqs):
-            meet = {self.lists[i][k] for i, role in enumerate(ROLES) if role in req["roles"]
-                    for k in range(len(self.lists[i])) if self.sigs[i][k][j]}
+            meet = {
+                self.lists[i][k]
+                for i, role in enumerate(ROLES)
+                if role in req["roles"]
+                for k in range(len(self.lists[i]))
+                if self.sigs[i][k][j]
+            }
             if not meet & locked or len(meet & locked) < self.need[j]:
                 best = min(best, max(0, len(meet - locked) - max(0, self.need[j] - len(meet & locked)) + 1))
         return best
 
 
-def bans_to_close(plan: Mapping[str, Any], candidates: Mapping[str, Sequence[str]], traits: Mapping[str, Any],
-                  locked: Iterable[str] = (), limit: int = 5) -> tuple[int | None, list[str]]:
+def bans_to_close(
+    plan: Mapping[str, Any],
+    candidates: Mapping[str, Sequence[str]],
+    traits: Mapping[str, Any],
+    locked: Iterable[str] = (),
+    limit: int = 5,
+) -> tuple[int | None, list[str]]:
     """The fewest champions the opponent must ban to close the plan, and one such set.
 
     ``locked`` champions are already ours (picked), so they cannot be banned. Returns (None, [])
@@ -259,12 +273,17 @@ def _closing_set(board: Board, locked: set[str], ub: int) -> list[str]:
         if len(free) == ub and not (set(lst) & locked):
             return free
     for j, req in enumerate(board.reqs):
-        meet = [board.lists[i][k] for i, role in enumerate(ROLES) if role in req["roles"]
-                for k in range(len(board.lists[i])) if board.sigs[i][k][j]]
+        meet = [
+            board.lists[i][k]
+            for i, role in enumerate(ROLES)
+            if role in req["roles"]
+            for k in range(len(board.lists[i]))
+            if board.sigs[i][k][j]
+        ]
         free = list(dict.fromkeys(c for c in meet if c not in locked))
         have = len(set(meet) & locked)
         if have < board.need[j] and len(free) - (board.need[j] - have) + 1 == ub:
-            return free[: ub]
+            return free[:ub]
     return []
 
 
@@ -302,8 +321,20 @@ def write_parity(path: Path = ROOT / "tests" / "fixtures" / "plans-parity.json",
         comfort = {r: {c: float(rng.randint(0, 12)) for c in cs} for r, cs in cands.items()}
         a = analyse(plan, cands, traits, comfort)
         k, closing = bans_to_close(plan, cands, traits, locked=locked)
-        out.append({"plan": plan["id"], "candidates": cands, "locked": locked, "comfort": comfort, "open": a.open, "drafts": a.drafts,
-                    "best": a.best, "score": a.comfort, "bans": k, "closing": closing})
+        out.append(
+            {
+                "plan": plan["id"],
+                "candidates": cands,
+                "locked": locked,
+                "comfort": comfort,
+                "open": a.open,
+                "drafts": a.drafts,
+                "best": a.best,
+                "score": a.comfort,
+                "bans": k,
+                "closing": closing,
+            }
+        )
     path.write_text(json.dumps({"cases": out}, ensure_ascii=False), encoding="utf-8")
 
 

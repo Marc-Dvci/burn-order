@@ -72,8 +72,14 @@ def soloq_games(riot: Path = BULK / "riot") -> dict[str, list[tuple[str, str, st
     return out
 
 
-def pool(name: str, role: str, as_of: str, stage: dict[str, Any], soloq: dict[str, Any],
-         grid_games: Iterable[tuple[str, str, str]] = ()) -> list[list[Any]]:
+def pool(
+    name: str,
+    role: str,
+    as_of: str,
+    stage: dict[str, Any],
+    soloq: dict[str, Any],
+    grid_games: Iterable[tuple[str, str, str]] = (),
+) -> list[list[Any]]:
     """[champion, stage games, solo-queue games] for one player in one role, most played first."""
     d = datetime.strptime(as_of, "%Y-%m-%d")
     lo = (d - timedelta(days=STAGE_DAYS)).strftime("%Y-%m-%d")
@@ -110,13 +116,21 @@ def habits(games: list[dict[str, Any]], teams: Iterable[str]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for who, by in totals.items():
         out[who] = {
-            phase: {"n": n, "share": {p["id"]: round(tally[who][phase][p["id"]] / n, 4) for p in plans}} for phase, n in by.items() if n
+            phase: {"n": n, "share": {p["id"]: round(tally[who][phase][p["id"]] / n, 4) for p in plans}}
+            for phase, n in by.items()
+            if n
         }
     return out
 
 
-def pools_block(before: list[dict[str, Any]], season: list[dict[str, Any]], rosters: dict[str, dict[str, str]],
-                player_names: dict[str, str], as_of: str, teams: Iterable[str]) -> dict[str, Any]:
+def pools_block(
+    before: list[dict[str, Any]],
+    season: list[dict[str, Any]],
+    rosters: dict[str, dict[str, str]],
+    player_names: dict[str, str],
+    as_of: str,
+    teams: Iterable[str],
+) -> dict[str, Any]:
     """The pack's ``plans`` block: pools for every scouted team's roster and plan habits."""
     stage, soloq = stage_games(), soloq_games()
     grid: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
@@ -129,8 +143,11 @@ def pools_block(before: list[dict[str, Any]], season: list[dict[str, Any]], rost
         out = {}
         for role, player in roster.items():
             name = player_names.get(player, player)
-            out[role] = {"player": player, "name": name,
-                         "pool": pool(name, role, as_of, stage, soloq, grid.get(player_key(name), []))}
+            out[role] = {
+                "player": player,
+                "name": name,
+                "pool": pool(name, role, as_of, stage, soloq, grid.get(player_key(name), [])),
+            }
         pools[team] = out
     return {
         "source": {

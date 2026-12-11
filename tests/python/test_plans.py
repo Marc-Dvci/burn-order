@@ -14,7 +14,10 @@ TRAITS = {
     "Azir": {"tags": ["mage", "ranged"], "roles": {"mid": {"n": 700, "p": {"roam": 5, "poke": 60}}}},
     "Lee Sin": {"tags": ["fighter", "melee"], "roles": {"jungle": {"n": 4000, "p": {"early": 95}}}},
     "Sejuani": {"tags": ["tank", "vanguard", "melee"], "roles": {"jungle": {"n": 200, "p": {"early": 20, "frontline": 95}}}},
-    "Taliyah": {"tags": ["mage", "ranged"], "roles": {"mid": {"n": 700, "p": {"roam": 70}}, "jungle": {"n": 600, "p": {"early": 70}}}},
+    "Taliyah": {
+        "tags": ["mage", "ranged"],
+        "roles": {"mid": {"n": 700, "p": {"roam": 70}}, "jungle": {"n": 600, "p": {"early": 70}}},
+    },
 }
 PLAN = {
     "id": "mid-jungle",
@@ -65,7 +68,9 @@ def test_bans_to_close_names_the_thinnest_requirement() -> None:
 
 def test_finished_drafts_are_classified_by_plan() -> None:
     plan = {**PLAN, "id": "x"}
-    assert plans_of({"mid": "Ahri", "jungle": "Lee Sin", "top": "Gnar", "bot": "Jhin", "support": "Rell"}, [plan], TRAITS) == ["x"]
+    assert plans_of({"mid": "Ahri", "jungle": "Lee Sin", "top": "Gnar", "bot": "Jhin", "support": "Rell"}, [plan], TRAITS) == [
+        "x"
+    ]
     assert plans_of({"mid": "Azir", "jungle": "Lee Sin", "top": "Gnar", "bot": "Jhin", "support": "Rell"}, [plan], TRAITS) == []
 
 
@@ -82,8 +87,15 @@ def test_bans_to_close_matches_brute_force_on_the_shipped_plans() -> None:
             cands["jungle"] = list(dict.fromkeys([*cands["jungle"], rng.choice(cands["mid"])]))
         k, closing = bans_to_close(plan, cands, traits, limit=4)
         pool = sorted({c for v in cands.values() for c in v})
-        truth = next((size for size in range(5) for removed in itertools.combinations(pool, size)
-                      if not analyse(plan, {r: [c for c in v if c not in removed] for r, v in cands.items()}, traits).open), None)
+        truth = next(
+            (
+                size
+                for size in range(5)
+                for removed in itertools.combinations(pool, size)
+                if not analyse(plan, {r: [c for c in v if c not in removed] for r, v in cands.items()}, traits).open
+            ),
+            None,
+        )
         assert k == truth
         if k:
             assert not analyse(plan, {r: [c for c in v if c not in closing] for r, v in cands.items()}, traits).open

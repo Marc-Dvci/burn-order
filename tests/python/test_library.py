@@ -24,18 +24,28 @@ def day(offset: int, start: str = "2026-03-01") -> str:
     return (date.fromisoformat(start) + timedelta(days=offset)).isoformat()
 
 
-def game(gid: str, team: str, day_: str, lineup: dict[str, tuple[str, str]], overview: str = OV,
-         time: str = "18:00:00") -> list[dict[str, Any]]:
+def game(
+    gid: str, team: str, day_: str, lineup: dict[str, tuple[str, str]], overview: str = OV, time: str = "18:00:00"
+) -> list[dict[str, Any]]:
     """One team's rows for one game; ``lineup`` maps a Leaguepedia role to (player link, champion)."""
     return [
-        {"GameId": gid, "OverviewPage": overview, "Link": link, "Team": team, "Champion": champ, "Role": role,
-         "PlayerWin": "Yes", "DateTime UTC": f"{day_} {time}"}
+        {
+            "GameId": gid,
+            "OverviewPage": overview,
+            "Link": link,
+            "Team": team,
+            "Champion": champ,
+            "Role": role,
+            "PlayerWin": "Yes",
+            "DateTime UTC": f"{day_} {time}",
+        }
         for role, (link, champ) in lineup.items()
     ]
 
 
-def season(team: str, count: int, lineup: dict[str, tuple[str, str]] = STANDARD, start: str = "2026-03-01",
-           overview: str = OV) -> list[dict[str, Any]]:
+def season(
+    team: str, count: int, lineup: dict[str, tuple[str, str]] = STANDARD, start: str = "2026-03-01", overview: str = OV
+) -> list[dict[str, Any]]:
     """``count`` games for a team with one lineup, one game per day from ``start``."""
     rows: list[dict[str, Any]] = []
     for i in range(count):
@@ -77,8 +87,12 @@ def test_window_is_365_days_and_excludes_the_as_of_day() -> None:
 def test_roster_comes_from_latest_game_and_a_missing_role_falls_back_to_most_played() -> None:
     old = {**STANDARD, "Top": ("Old Top", "Garen")}
     sup_b = {**old, "Support": ("Sup B", "Leona")}
-    latest = {"Top": ("New Top", "Ornn"), "Jungle": ("Jungle One", "Lee Sin"), "Mid": ("Mid One", "Ahri"),
-              "Bot": ("Bot One", "Jinx")}
+    latest = {
+        "Top": ("New Top", "Ornn"),
+        "Jungle": ("Jungle One", "Lee Sin"),
+        "Mid": ("Mid One", "Ahri"),
+        "Bot": ("Bot One", "Jinx"),
+    }
     rows: list[dict[str, Any]] = []
     for i in range(7):
         rows += game(f"a{i}", "Roster", day(i), {**old, "Support": ("Sup A", "Thresh")})
@@ -135,8 +149,12 @@ def test_new_to_role_pool_uses_all_roles_only_when_the_role_is_empty() -> None:
 
 def test_league_prefers_primary_then_most_games() -> None:
     tournaments = TOURNAMENTS + [
-        {"OverviewPage": "LCK CL/2026 Season/Spring", "League": "LCK Challengers League", "Region": "Korea",
-         "TournamentLevel": "Secondary"},
+        {
+            "OverviewPage": "LCK CL/2026 Season/Spring",
+            "League": "LCK Challengers League",
+            "Region": "Korea",
+            "TournamentLevel": "Secondary",
+        },
         {"OverviewPage": "Worlds/2026/Group", "League": "Worlds", "Region": "International", "TournamentLevel": "Primary"},
     ]
     rows = season("Prim", 10)  # 10 Primary games in LCK ...
@@ -148,8 +166,7 @@ def test_league_prefers_primary_then_most_games() -> None:
     rows += season("Unknown", 10, overview="Hitpoint Winter/2026 Season/Qualifiers")  # not in Tournaments
     data = build(rows, tournaments, "2026-12-10")
     leagues = {t["name"]: (t["league"], t["region"]) for t in data["teams"]}
-    assert leagues == {"Prim": ("LCK", "Korea"), "Two": ("Worlds", "International"),
-                       "Unknown": ("Hitpoint Winter", "")}
+    assert leagues == {"Prim": ("LCK", "Korea"), "Two": ("Worlds", "International"), "Unknown": ("Hitpoint Winter", "")}
     assert data["leagues"] == [
         {"id": "Hitpoint Winter", "region": "", "teams": 1},
         {"id": "LCK", "region": "Korea", "teams": 1},

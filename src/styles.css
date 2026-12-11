@@ -678,3 +678,15 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius
   .plans, .series, .scout { background: var(--ground); color: var(--text); padding: 12px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .burn-tools, .plan-boards-head .link, .cap-row .link, .history, .match-tools { display: none !important; }
 }
+@media print {
+  /* the Brief keeps a margin below one A4 page on any font renderer */
+  .brief h1 { font-size: 22px; margin: 4px 0 2px; }
+  .brief h2 { margin: 9px 0 4px; font-size: 11px; }
+  .brief ol { gap: 1px; }
+  .brief li, .brief p { font-size: 11.5px; line-height: 1.35; }
+  .brief-burned { font-size: 11px; gap: 2px 10px; }
+  .brief-wants { font-size: 11px; }
+  .brief-wants th, .brief-wants td { padding: 2.5px 8px 2.5px 0; line-height: 1.3; }
+  .brief footer { margin-top: 10px; padding-top: 6px; }
+  @page { size: A4; margin: 10mm; }
+}
