@@ -31,7 +31,7 @@ const SLOTS = [0, 6, 12, 16]
 /** The same number of finishes the app simulates. */
 const ROLLOUTS = 400
 const BINS = [0, 0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 1.0001]
-/** Fogless (stacked) is what the app shows; the team habit prior is scored in the scouting-sheet baseline only. */
+/** The stacked forecast is what the app shows; the team habit prior is scored in the scouting-sheet baseline only. */
 const USE = { meta: [true, false, true, false], sheet: [true, false, true, true], simulation: [true, true, false, false], stacked: [true, true, true, false] }
 
 const packs = existsSync('.cache/eval')

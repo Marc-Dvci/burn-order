@@ -56,6 +56,9 @@ export function Palette({ open, onClose, commands, search }: Props) {
       .filter((x): x is { c: Command; r: number } => x.r !== null)
       .sort((a, b) => a.r - b.r || (a.c.group === 'Teams' && b.c.group === 'Teams' ? a.c.label.length - b.c.label.length : 0))
       .map(x => x.c)
+    // scattered letters only when nothing reads better
+    const close = scored.filter(c => (rank(query, `${c.label} ${c.keywords ?? ''}`) ?? 9) < 3)
+    if (close.length >= 3) scored.splice(0, scored.length, ...close)
     const extra = query.trim() && search ? search(query) : []
     const list = query.trim() ? [...extra, ...scored] : scored.filter(c => c.group !== 'Teams')
     return list.slice(0, 40)

@@ -3,13 +3,13 @@ import { readdir, readFile, writeFile } from 'node:fs/promises'
 
 // Precache the build and the data pack so the app reopens offline; champion images are cached as they load.
 const assets = (await readdir('dist/assets')).sort().map(name => `./assets/${name}`)
-const files = ['./index.html', './favicon.svg', './data/pack.json', ...assets]
+const files = ['./index.html', './favicon.svg', './data/pack.json', './data/library.json', ...assets]
 const hash = createHash('sha256')
 for (const file of files) hash.update(await readFile(`dist/${file}`))
-const cache = `fogless-${hash.digest('hex').slice(0, 12)}`
+const cache = `burnorder-${hash.digest('hex').slice(0, 12)}`
 const source = `
 const cacheName = ${JSON.stringify(cache)}
-const imageCache = 'fogless-images-v1'
+const imageCache = 'burnorder-images-v1'
 const files = ${JSON.stringify(files)}
 const immutable = new Set(files.map(path => new URL(path, self.location).href))
 const scopeRoot = new URL('./', self.location).pathname
@@ -19,7 +19,7 @@ self.addEventListener('install', event => {
 })
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys
-    .filter(key => key.startsWith('fogless-') && key !== cacheName && key !== imageCache)
+    .filter(key => (key.startsWith('burnorder-') || key.startsWith('fogless-')) && key !== cacheName && key !== imageCache)
     .map(key => caches.delete(key)))).then(() => self.clients.claim()))
 })
 self.addEventListener('fetch', event => {

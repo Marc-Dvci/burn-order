@@ -1,10 +1,10 @@
 # Qodana inspects the Python pipeline on every push, with the inspection profile PyCharm uses
-# (.idea/inspectionProfiles/Fogless.xml). The app has its own checks (tsc, vitest, Playwright) and the
+# (.idea/inspectionProfiles/BurnOrder.xml). The app has its own checks (tsc, vitest, Playwright) and the
 # pipeline's tests run under pytest in CI, so Qodana's scope is pipeline/.
 version: "1.0"
 linter: jetbrains/qodana-python-community:2026.3
 profile:
-  path: .idea/inspectionProfiles/Fogless.xml
+  path: .idea/inspectionProfiles/BurnOrder.xml
 bootstrap: pip install -r requirements-dev.txt
 exclude:
   - name: All

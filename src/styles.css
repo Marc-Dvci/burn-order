@@ -662,3 +662,14 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius
 @media print {
   .toasts, .skip, .dialog, .palette { display: none !important; }
 }
+.plan-side { min-width: 0; overflow-x: auto; }
+.plan-boards > *, .plan-lower > *, .plan-detail-grid > * { min-width: 0; }
+@media (max-width: 560px) {
+  .burn-games { grid-template-columns: 1fr !important; }
+  .burn-tools { justify-content: start; }
+  .plan-board { min-width: 520px; }
+  .pool-editor { grid-template-columns: 1fr; }
+  .dialog-head { padding: 18px 48px 4px 18px; }
+  .dialog-main, .dialog-foot { padding-left: 18px; padding-right: 18px; }
+  .dialog-foot { flex-wrap: wrap; }
+}

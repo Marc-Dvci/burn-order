@@ -1,9 +1,9 @@
 {
-  "name": "Fogless",
+  "name": "Burn Order",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:1-24-bookworm",
   "postCreateCommand": "npm ci",
-  "postStartCommand": "nohup npm run dev -- --host 0.0.0.0 > /tmp/fogless.log 2>&1 &",
+  "postStartCommand": "nohup npm run dev -- --host 0.0.0.0 > /tmp/burn-order.log 2>&1 &",
   "forwardPorts": [5173],
-  "portsAttributes": { "5173": { "label": "Fogless", "onAutoForward": "openBrowser" } },
+  "portsAttributes": { "5173": { "label": "Burn Order", "onAutoForward": "openBrowser" } },
   "customizations": { "codespaces": { "openFiles": ["README.md"] } }
 }

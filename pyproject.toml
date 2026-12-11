@@ -1,7 +1,7 @@
 [project]
-name = "fogless-pipeline"
+name = "burn-order-pipeline"
 version = "1.0.0"
-description = "Reads GRID League of Legends series feeds into Fogless's scouting pack and forecast."
+description = "Reads GRID League of Legends series feeds, Leaguepedia and ranked solo queue into Burn Order's data pack, plans and forecast."
 requires-python = ">=3.10"
 dependencies = ["numpy>=2.2", "scipy>=1.15", "zstandard>=0.23", "orjson>=3.10"]
 

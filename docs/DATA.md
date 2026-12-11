@@ -1,6 +1,6 @@
 # Data
 
-Fogless reads the official GRID match data published for the Sky's The Limit 2026 hackathon in
+Burn Order reads the official GRID match data published for the Sky's The Limit 2026 hackathon in
 [cloud9esports/stl-hackathon-2026-grid-starter](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter).
 
 ## What is read
@@ -45,7 +45,7 @@ The plan board adds three sources to GRID's.
 | Source | What is read | What ships | Terms |
 |---|---|---|---|
 | Riot Games API, ranked solo queue | Games of Challenger and Grandmaster players in Korea, North America and Europe West, spread over March to October 2026, and the ranked games of the 2026 GRID pros' listed accounts: match details and minute-by-minute timelines (positions, kills, item purchases) | Per champion and role, a percentile for each plan trait (`src/data/traits.json`, with the game count in its `source`); per pro, the number of ranked games on each champion in the 60 days before the pack date, inside the pools of `public/data/pack.json` | Riot Developer Policies; aggregates only, no match records |
-| Leaguepedia (Cargo API) | Scoreboards of 2025 and 2026 games in 86 leagues: player, role, champion, result | Per player, the number of stage games on each champion in the 365 days before the pack date (the `plans.pools` block of `pack.json`) | CC BY-SA 3.0: the `plans.pools` block is shared under the same licence, with attribution to Leaguepedia |
+| Leaguepedia (Cargo API) | Scoreboards of 2025 and 2026 games in 86 leagues: player, role, champion, result; tournaments (league, region, level) | Per player, the number of stage games on each champion in the 365 days before the pack date (the `plans.pools` block of `pack.json`); the league library `public/data/library.json`: every team with 10 or more stage games in the 365 days before 10 December 2026 (512 teams, 62 leagues), its latest lineup and each player's 20 most-played champions in the role with game counts | CC BY-SA 3.0: the `plans.pools` block and `library.json` are shared under the same licence, with attribution to Leaguepedia |
 | Meraki Analytics lolstaticdata | Champion classes and subclasses (assassin, enchanter, vanguard...) and melee or ranged | The tags in `src/data/traits.json`; Data Dragon's classes and attack range for champions newer than the file | MIT |
 
 `pipeline/traits.py` turns each ranked game into one row per player: time out of lane from 3:00 to
@@ -57,6 +57,17 @@ champion-role mean is shrunk towards the role average by 40 games of evidence, t
 champion-roles with 40 games or more. `pipeline/pools.py` builds each player's pool as of the
 pack date; `pipeline/plan_eval.py` writes the checks in `docs/plan-evaluation.json`.
 
+`pipeline/library.py` builds the league library. A team's lineup is the five players of its most
+recent game (a role missing there falls back on the team's most frequent player in it); a player's
+pool counts their stage games in the role across every team they played for. The app merges a
+library team into the pack at runtime (`src/core/library.ts`), so the plan board, the burn order,
+the draft forecast (through its player-pool features) and the Brief work for it; the scouting
+report stays limited to the GRID teams, and the Scout view says so.
+
+A coach's own data never leaves the browser: limits, the burn order, notes, pool edits, plans and
+typed teams sit in `localStorage`, and a shared link carries them compressed in the URL fragment,
+which browsers do not send to the server.
+
 ## What the repository holds
 
 The licence forbids redistributing the data. The repository and the live app hold only:
@@ -66,6 +77,7 @@ The licence forbids redistributing the data. The repository and the live app hol
   series 2953533), which the licence allows as a small excerpt needed to demonstrate the project;
 - `tests/fixtures/parity.json`: forecasts for the 100 actions of that same showcase series;
 - `src/data/traits.json` and `src/data/plans.json`: champion trait percentiles and the plan library;
+- `public/data/library.json`: the league library of rosters and pools from Leaguepedia (`python -m pipeline.library`);
 - `tests/fixtures/plans-parity.json`: 300 plan problems with the Python engine's answers;
 - `docs/*.json`: evaluation summaries.
 
@@ -84,7 +96,7 @@ npm run data
 ## Champion images
 
 Portraits load from Riot Games' Data Dragon CDN (version in `src/data/ddragon.json`) and are
-cached by the service worker after the first view. Fogless isn't endorsed by Riot Games and
+cached by the service worker after the first view. Burn Order isn't endorsed by Riot Games and
 doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or
 managing Riot Games properties. Riot Games, and all associated properties are trademarks or
 registered trademarks of Riot Games, Inc.

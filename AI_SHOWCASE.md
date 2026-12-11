@@ -1,6 +1,6 @@
-# Building Fogless with JetBrains tools
+# Building Burn Order with JetBrains tools
 
-Fogless is a Fearless draft tool for League of Legends coaching staffs. This page records how I used
+Burn Order (called Fogless until 11 December 2026) is a Fearless draft tool for League of Legends coaching staffs. This page records how I used
 PyCharm, Junie, Air and Qodana on it: what each one did, what it cost, and how I checked each result before
 it went into the repository.
 
@@ -16,7 +16,7 @@ it went into the repository.
 ## The setup
 
 - **PyCharm 2026.3** holds the project: the module in [`.idea/`](.idea), nine shared run configurations in
-  [`.run/`](.run) and the [`Fogless` inspection profile](.idea/inspectionProfiles/Fogless.xml), which Qodana
+  [`.run/`](.run) and the [inspection profile](.idea/inspectionProfiles/BurnOrder.xml), which Qodana
   also runs in CI.
 - **Junie** 26.11.4, signed in with my JetBrains account on JetBrains AI Ultimate.
 - **[`.junie/AGENTS.md`](.junie/AGENTS.md)** gives Junie the project's rules before every task. The Fearless
@@ -114,7 +114,7 @@ passing. I rebuilt the data pack and the parity fixture once more: both are byte
 
 ## PyCharm's inspector and Qodana
 
-PyCharm's command-line inspector ran the `Fogless` profile over the Python pipeline. It found names shadowed
+PyCharm's command-line inspector ran the project's inspection profile (then named `Fogless`) over the Python pipeline. It found names shadowed
 inside the role inference, an unused parameter in the parity adapter and a memory interface shared by two
 classes without a declared type; the interface is now the `MemoryLike` protocol in
 [`pipeline/forecast.py`](pipeline/forecast.py). Run over the TypeScript app, it found six style rules that no

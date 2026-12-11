@@ -2,7 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/fogless-pipeline.iml" filepath="$PROJECT_DIR$/.idea/fogless-pipeline.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/burn-order-pipeline.iml" filepath="$PROJECT_DIR$/.idea/burn-order-pipeline.iml" />
     </modules>
   </component>
 </project>

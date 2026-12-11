@@ -1,17 +1,21 @@
 flowchart TB
   subgraph build["Data build in Python"]
-    grid["GRID starter clone<br/>746 series feeds (.jsonl.zst)"] --> reader["pipeline/grid.py<br/>draft order, ten positions every 5 s,<br/>kills, level-ups, objectives"]
-    reader --> cache[("Local cache, never committed<br/>1,736 games")]
-    cache --> model["pipeline/forecast.py<br/>conditional logit over legal champions"]
-    cache --> scout["pipeline/pack.py<br/>season scouting aggregates"]
-    model --> pack["public/data/pack.json<br/>counts, rates and weights only"]
-    scout --> pack
+    grid["GRID starter clone<br/>746 series feeds"] --> reader["pipeline/grid.py<br/>drafts, positions every 5 s, kills, objectives"]
+    reader --> model["pipeline/forecast.py<br/>conditional logit over legal champions"]
+    riot["Riot API ranked games<br/>22,766 with timelines"] --> traits["pipeline/traits.py<br/>percentile per champion, role, behaviour"]
+    lp["Leaguepedia scoreboards<br/>86 leagues"] --> pools["pipeline/pools.py · library.py<br/>player pools, 512 teams"]
+    model --> pack["pack.json · traits.json · library.json<br/>counts, rates, weights, pools: aggregates only"]
+    traits --> pack
+    pools --> pack
   end
   subgraph app["Static web app, no server"]
-    pack --> core["src/core/forecast.ts<br/>same features as Python, parity-tested"]
-    core --> worker["Web Worker<br/>400 simulated finishes of the series"]
-    worker --> cal["src/core/calibration.ts<br/>simulated share + league meta,<br/>fitted on held-out series"]
-    cal --> advice["src/core/advice.ts<br/>one option per champion"]
-    core --> views["Series board · Scout report · Brief"]
-    advice --> views
+    pack --> merge["src/core/library.ts<br/>library teams, typed teams, pool edits"]
+    merge --> board["src/core/plans.ts · board.ts<br/>exact bans to close, both teams"]
+    merge --> worker["Web Worker<br/>forecast, 400 simulated finishes"]
+    worker --> burn["src/core/burn.ts<br/>burn order: own drafts and likely burns"]
+    board --> burn
+    burn --> views["Plan · Draft · Scout · Brief"]
+    board --> views
+    worker --> views
+    views --> prep["Prep in localStorage, share links, files"]
   end

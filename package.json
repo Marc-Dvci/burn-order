@@ -1,5 +1,5 @@
 {
-  "name": "fogless",
+  "name": "burn-order",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -35,5 +35,5 @@
     "vite": "8.3.8",
     "vitest": "5.1.0"
   },
-  "description": "Fearless series scouting for League of Legends coaches, built on GRID official match data."
+  "description": "Fearless draft planning for League of Legends coaching staffs: the plan board, the burn order and the draft, from GRID official match data."
 }
