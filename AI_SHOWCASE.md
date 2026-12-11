@@ -12,7 +12,8 @@ it went into the repository.
 | Strict types for the Python pipeline | Junie in Air, inside PyCharm | 5.1 min | USD 0.17 | mypy errors 55 to 0; pack and parity fixture byte-identical |
 | Qodana's findings in the pipeline | Junie CLI | 30.0 min | USD 0.59 | 14 findings fixed; Qodana's own linter reports none |
 | Property tests and review of the burn order, shared preps and the library merge | Junie CLI | 11.1 min | USD 1.03 | 31 properties; 3 bugs fixed, 1 confirmed by turning its property red without the fix; 2 more reported and fixed by me |
-| **Six sessions** | | **70.7 min** | **USD 2.68** | |
+| Qodana's findings in the plan code, and tests for the data readers | Junie CLI | 3.8 min | USD 0.28 | 26 findings fixed; pipeline coverage 82% to 91%; plan fixture and league library byte-identical |
+| **Seven sessions** | | **74.5 min** | **USD 2.96** | |
 
 ## The setup
 
@@ -141,6 +142,15 @@ dropped in one edit stayed in the forecast's pool while the board dropped it, an
 computed on unsteered drafts. Neither changes a shipped number, so I fixed both: drops now win in both places,
 and the suggestion reports the score of the order as the strip shows it. I also gave a typed team's champions
 one game each in the forecast's pools, since a team typed in has no stage games yet.
+
+## Session 7: Qodana's findings in the plan code
+
+The first push of the plan board and the burn order ran Qodana on the new Python code for the first time: 26
+findings (names shadowed from an outer scope in the plan engine and the evaluation, three chained comparisons,
+three loose types), and the pipeline's test coverage had fallen to 82%, under the CI floor of 85%, because the
+new data readers had no tests. Junie fixed the findings with renames and annotations only and wrote tests for the
+readers of Leaguepedia scoreboards and ranked games, on small files written in a temporary folder. Coverage is
+91%. I regenerated the plan parity fixture and the league library afterwards: both are byte-identical.
 
 ## PyCharm's inspector and Qodana
 

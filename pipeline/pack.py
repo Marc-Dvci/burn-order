@@ -439,7 +439,9 @@ def main() -> None:
         "grid": GRID,
         "showcase": showcase_block(games, args.showcase) if args.showcase else None,
     }
-    pack["plans"] = pools_block(before, season, pack["memory"]["rosters"], player_names, args.as_of, scout.keys())
+    pack["plans"] = pools_block(
+        before, season, cast(dict[str, dict[str, str]], pack["memory"]["rosters"]), player_names, args.as_of, scout.keys()
+    )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(pack, separators=(",", ":"), ensure_ascii=False)
     args.out.write_text(text, encoding="utf-8")

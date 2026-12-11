@@ -90,16 +90,18 @@ def analyse(
     lists = [list(dict.fromkeys(candidates.get(role, ()))) for role in ROLES]
     seen: dict[str, int] = {}
     for lst in lists:
-        for c in lst:
-            seen[c] = seen.get(c, 0) + 1
+        for champion in lst:
+            seen[champion] = seen.get(champion, 0) + 1
     flex = frozenset(c for c, n in seen.items() if n > 1)
     sigs = [[_signature(plan, c, role, traits) for c in lst] for role, lst in zip(ROLES, lists, strict=True)]
     score = [[float((comfort or {}).get(role, {}).get(c, 0.0)) for c in lst] for role, lst in zip(ROLES, lists, strict=True)]
     # how many champions each requirement can still gain from roles i..4 (one per role)
     reach = [[0] * len(reqs) for _ in range(len(ROLES) + 1)]
-    for i in range(len(ROLES) - 1, -1, -1):
-        for j, req in enumerate(reqs):
-            reach[i][j] = reach[i + 1][j] + int(ROLES[i] in req["roles"] and any(s[j] for s in sigs[i]))
+    for role_index in range(len(ROLES) - 1, -1, -1):
+        for requirement_index, req in enumerate(reqs):
+            reach[role_index][requirement_index] = reach[role_index + 1][requirement_index] + int(
+                ROLES[role_index] in req["roles"] and any(s[requirement_index] for s in sigs[role_index])
+            )
 
     @lru_cache(maxsize=None)
     def go(i: int, have: tuple[int, ...], used: frozenset[str]) -> tuple[int, float, tuple[int, ...]]:
@@ -130,11 +132,11 @@ def analyse(
                         best, pick = b + score[i][k], (k, *p)
         return total, best, pick
 
-    total, best, pick = go(0, tuple(0 for _ in reqs), frozenset())
-    if not total:
+    draft_count, best_comfort, best_indices = go(0, tuple(0 for _ in reqs), frozenset())
+    if not draft_count:
         return Answer(False, 0)
-    draft = {role: lists[i][k] for i, (role, k) in enumerate(zip(ROLES, pick, strict=True))}
-    return Answer(True, total, draft, best)
+    draft = {role: lists[i][k] for i, (role, k) in enumerate(zip(ROLES, best_indices, strict=True))}
+    return Answer(True, draft_count, draft, best_comfort)
 
 
 def _most_requirements_first(sigs: list[tuple[int, ...]]) -> list[int]:
@@ -159,9 +161,11 @@ class Board:
         reqs, need, lists, sigs = self.reqs, self.need, self.lists, self.sigs
         alive = [[k for k in self.order[i] if lists[i][k] not in removed] for i in range(len(ROLES))]
         reach = [[0] * len(reqs) for _ in range(len(ROLES) + 1)]
-        for i in range(len(ROLES) - 1, -1, -1):
-            for j, req in enumerate(reqs):
-                reach[i][j] = reach[i + 1][j] + int(ROLES[i] in req["roles"] and any(sigs[i][k][j] for k in alive[i]))
+        for role_index in range(len(ROLES) - 1, -1, -1):
+            for requirement_index, req in enumerate(reqs):
+                reach[role_index][requirement_index] = reach[role_index + 1][requirement_index] + int(
+                    ROLES[role_index] in req["roles"] and any(sigs[role_index][k][requirement_index] for k in alive[role_index])
+                )
         dead: set[tuple[int, tuple[int, ...], frozenset[str]]] = set()
 
         def go(i: int, have: tuple[int, ...], used: frozenset[str]) -> list[str] | None:
@@ -255,12 +259,12 @@ def bans_to_close(
         failed.add((removed, k))
         return None
 
-    for k in range(1, min(limit, ub) + 1):
-        if k == ub:
+    for ban_count in range(1, min(limit, ub) + 1):
+        if ban_count == ub:
             break
-        found = search(frozenset(), k)
-        if found is not None:
-            return k, found
+        closing_bans = search(frozenset(), ban_count)
+        if closing_bans is not None:
+            return ban_count, closing_bans
     if ub <= limit:
         return ub, _closing_set(board, fixed, ub)
     return None, []
@@ -303,15 +307,17 @@ def write_parity(path: Path = ROOT / "tests" / "fixtures" / "plans-parity.json",
 
     plans, traits = load_plans(), load_traits()
     rng = random.Random(seed)
-    common = {r: sorted(c for c, e in traits.items() if (e["roles"].get(r) or {}).get("n", 0) >= 150) for r in ROLES}
+    common: dict[str, list[str]] = {
+        r: sorted(c for c, e in traits.items() if (e["roles"].get(r) or {}).get("n", 0) >= 150) for r in ROLES
+    }
     out = []
     for _ in range(cases):
         plan = rng.choice(plans)
-        cands = {r: rng.sample(common[r], rng.randint(0 if rng.random() < 0.05 else 1, 9)) for r in ROLES}
+        cands: dict[str, list[str]] = {r: rng.sample(common[r], rng.randint(0 if rng.random() < 0.05 else 1, 9)) for r in ROLES}
         if rng.random() < 0.4 and cands["mid"]:
-            cands["jungle"] = list(dict.fromkeys([*cands["jungle"], rng.choice(cands["mid"])]))
+            cands["jungle"] = list(dict.fromkeys(cands["jungle"] + [rng.choice(cands["mid"])]))
         if rng.random() < 0.3 and cands["bot"]:
-            cands["mid"] = list(dict.fromkeys([*cands["mid"], rng.choice(cands["bot"])]))
+            cands["mid"] = list(dict.fromkeys(cands["mid"] + [rng.choice(cands["bot"])]))
         locked: list[str] = []
         if rng.random() < 0.3:
             role = rng.choice(ROLES)

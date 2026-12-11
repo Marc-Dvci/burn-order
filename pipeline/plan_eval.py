@@ -59,10 +59,10 @@ def pro_rows(games: dict[str, dict[str, Any]], traits: dict[str, Any]) -> list[t
     big = {v["name"] for k, v in items.items() if int(k) in legendary_items(ITEMS)}
     out = []
 
-    def add(series: str, role: str, trait: str, champion: str, value: float) -> None:
-        p = ((traits.get(champion) or {}).get("roles", {}).get(role) or {}).get("p", {}).get(trait)
+    def add(series: str, player_role: str, trait: str, champion: str, value: float) -> None:
+        p = ((traits.get(champion) or {}).get("roles", {}).get(player_role) or {}).get("p", {}).get(trait)
         if p is not None:
-            out.append((series, role, trait, champion, float(p), value))
+            out.append((series, player_role, trait, champion, float(p), value))
 
     with gzip.open(RICH, "rt", encoding="utf-8") as handle:
         for line in handle:
@@ -166,7 +166,7 @@ def burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
     cells: list[dict[str, Any]] = []
     ran: list[dict[str, Any]] = []
     for sid, gs in by_series.items():
-        gs.sort(key=lambda g: g["number"])
+        gs.sort(key=lambda game: game["number"])
         if gs[0]["number"] != 1:
             continue
         day = gs[0]["date"][:10]
@@ -246,7 +246,7 @@ def self_burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
             by_series[g["series_id"]].append(g)
     rows: list[dict[str, Any]] = []
     for sid, gs in sorted(by_series.items()):
-        gs.sort(key=lambda g: g["number"])
+        gs.sort(key=lambda game: game["number"])
         if gs[0]["number"] != 1 or len(gs) < 2:
             continue
         day = gs[0]["date"][:10]
@@ -283,17 +283,17 @@ def self_burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
             for team in g["teams"]:
                 picked[team] |= {g["champion_of"][p] for p in g["roles"] if g["team_of"].get(p) == team}
 
-    def split(rs: list[dict[str, Any]]) -> dict[str, Any]:
-        loss = sum(r["none"] - r["all"] for r in rs)
-        own = sum(((r["none"] - r["own"]) + (r["opp"] - r["all"])) / 2 for r in rs)
-        broke = [r for r in rs if r["none"] >= 3 and r["all"] < 3]
+    def split(sample_rows: list[dict[str, Any]]) -> dict[str, Any]:
+        loss = sum(r["none"] - r["all"] for r in sample_rows)
+        own_loss = sum(((r["none"] - r["own"]) + (r["opp"] - r["all"])) / 2 for r in sample_rows)
+        broke = [r for r in sample_rows if r["none"] >= 3 > r["all"]]
         return {
-            "cells": len(rs),
+            "cells": len(sample_rows),
             "depthLost": loss,
-            "ownShare": round(own / loss, 3) if loss else None,
+            "ownShare": round(own_loss / loss, 3) if loss else None,
             "intoOneBanPhase": len(broke),
-            "ownPicksAloneDidIt": sum(r["own"] < 3 and r["opp"] >= 3 for r in broke),
-            "opponentAloneDidIt": sum(r["opp"] < 3 and r["own"] >= 3 for r in broke),
+            "ownPicksAloneDidIt": sum(r["own"] < 3 <= r["opp"] for r in broke),
+            "opponentAloneDidIt": sum(r["opp"] < 3 <= r["own"] for r in broke),
         }
 
     out: dict[str, Any] = {
