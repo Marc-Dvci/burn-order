@@ -17,6 +17,13 @@ import { current, type SeriesState } from './series'
 
 export type Order = Record<number, string>
 
+/**
+ * From docs/plan-evaluation.json (`python -m pipeline.plan_eval --self-burn`): the share of the
+ * bans-to-close a team's plans lost from Game 2 on that its own earlier picks took, in GRID series
+ * since July 2025. A unit test holds these to the file.
+ */
+export const SELF_BURN = { share: 0.522, low: 0.508, high: 0.533, series: 277 }
+
 /** What an earlier filed draft costs a later game: its depth with and without that draft burned. */
 export type Cost = { game: number; plan: string; before: number; after: number; champions: string[] }
 

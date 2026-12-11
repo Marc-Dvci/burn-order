@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import packJson from '../../public/data/pack.json'
+import evaluation from '../../docs/plan-evaluation.json'
 import { inputsFor } from '../../src/core/board'
-import { burnOrder, burnsFrom, depth, firstOpenGame, likelyBurns, reliance, scoreOf, stepLine, suggest } from '../../src/core/burn'
+import { burnOrder, burnsFrom, depth, firstOpenGame, likelyBurns, reliance, scoreOf, SELF_BURN, stepLine, suggest } from '../../src/core/burn'
 import { ROLES, type Pack } from '../../src/core/pack'
 import { bansToClose, PLANS } from '../../src/core/plans'
 import { fromShowcase, type SeriesState } from '../../src/core/series'
@@ -125,5 +126,12 @@ describe('suggest', () => {
     finished.games = finished.games.map((g, i) => (i === 4 ? { ...g, winner: c9 } : g))
     expect(firstOpenGame(finished)).toBe(6)
     expect(await suggest(pack, finished, c9)).toBeNull()
+  })
+})
+
+describe('the self-burn figure the app quotes', () => {
+  it('is the one in docs/plan-evaluation.json', () => {
+    const all = evaluation.selfBurn.all
+    expect(SELF_BURN).toEqual({ share: all.ownShare, low: all.ownShareInterval[0], high: all.ownShareInterval[1], series: evaluation.selfBurn.series })
   })
 })

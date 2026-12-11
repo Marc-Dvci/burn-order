@@ -7,6 +7,10 @@
    to close with the team's pools as of the series date, after the champions burned by earlier
    games of the series. Mean by game number, and plans out of reach of one ban phase (3+ bans).
 3. What teams run: share of drafts executing each plan in Games 1-2 and in Games 3-5.
+4. Who burns a team's plans: for every team-game from Game 2 on, each plan's depth with no burns,
+   with only the team's own earlier picks burned, with only the opponent's, and with both; the
+   loss is split between the two (Shapley: the average of each side's effect added first and
+   added second). The burn order exists because the own share is large.
 
 Needs the GRID clone and the bulk downloads in .cache (see docs/DATA.md). Usage:
     python -m pipeline.plan_eval
@@ -190,12 +194,94 @@ def burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
     return {"from": FROM, "series": len({c["series"] for c in cells}), "meanBansToClose": per_plan, "plansNeedingThreeBans": reach, "habits": habits}
 
 
+def _depth(plan: dict[str, Any], base: dict[str, list[str]], gone: set[str], traits: dict[str, Any]) -> int:
+    cands = {r: [c for c in base[r] if c not in gone] for r in base}
+    if not all(cands.get(r) for r in ROLES):
+        return 0
+    if not analyse(plan, cands, traits).open:
+        return 0
+    k = bans_to_close(plan, cands, traits)[0]
+    return 6 if k is None else k
+
+
+def self_burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
+    """How much of the depth a team's plans lose across a series its own earlier picks take."""
+    plans, traits = load_plans(), load_traits()
+    stage, soloq = stage_games(), soloq_games()
+    by_series: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for g in all_games:
+        if g.get("standard") and len(g["teams"]) == 2 and g["date"] >= FROM:
+            by_series[g["series_id"]].append(g)
+    rows: list[dict[str, Any]] = []
+    for sid, gs in sorted(by_series.items()):
+        gs.sort(key=lambda g: g["number"])
+        if gs[0]["number"] != 1 or len(gs) < 2:
+            continue
+        day = gs[0]["date"][:10]
+        picked: dict[str, set[str]] = defaultdict(set)
+        for g in gs:
+            if g["number"] >= 2:
+                names = {r["player"]: r["name"] for r in g["roster"]}
+                for team in g["teams"]:
+                    lineup = {g["roles"][p]: p for p in g["roles"] if g["team_of"].get(p) == team}
+                    if len(lineup) != 5:
+                        continue
+                    base = {role: [c for c, _s, _q in pool(names.get(pid, ""), role, day, stage, soloq)] for role, pid in lineup.items()}
+                    own = set(picked[team])
+                    opp = set().union(*(picked[t] for t in g["teams"] if t != team))
+                    for plan in plans:
+                        none = _depth(plan, base, set(), traits)
+                        if none == 0:
+                            continue
+                        d_own, d_opp, d_all = (_depth(plan, base, gone, traits) for gone in (own, opp, own | opp))
+                        rows.append({"series": sid, "game": g["number"], "plan": plan["id"], "none": none, "own": d_own, "opp": d_opp, "all": d_all})
+            for team in g["teams"]:
+                picked[team] |= {g["champion_of"][p] for p in g["roles"] if g["team_of"].get(p) == team}
+
+    def split(rs: list[dict[str, Any]]) -> dict[str, Any]:
+        loss = sum(r["none"] - r["all"] for r in rs)
+        own = sum(((r["none"] - r["own"]) + (r["opp"] - r["all"])) / 2 for r in rs)
+        broke = [r for r in rs if r["none"] >= 3 and r["all"] < 3]
+        return {
+            "cells": len(rs), "depthLost": loss, "ownShare": round(own / loss, 3) if loss else None,
+            "intoOneBanPhase": len(broke),
+            "ownPicksAloneDidIt": sum(r["own"] < 3 and r["opp"] >= 3 for r in broke),
+            "opponentAloneDidIt": sum(r["opp"] < 3 and r["own"] >= 3 for r in broke),
+        }
+
+    out: dict[str, Any] = {"from": FROM, "series": len({r["series"] for r in rows}), "all": split(rows),
+           "byGame": {str(n): split([r for r in rows if r["game"] == n]) for n in sorted({r["game"] for r in rows})}}
+    series = sorted({r["series"] for r in rows})
+    rng = random.Random(5)
+    shares: list[float] = []
+    idx: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in rows:
+        idx[r["series"]].append(r)
+    for _ in range(400):
+        pick = [series[rng.randrange(len(series))] for _ in series]
+        rs = [r for s in pick for r in idx[s]]
+        v = split(rs)["ownShare"]
+        if v is not None:
+            shares.append(v)
+    shares.sort()
+    out["all"]["ownShareInterval"] = [shares[int(0.025 * len(shares))], shares[int(0.975 * len(shares)) - 1]]
+    return out
+
+
 def main() -> None:
+    import sys
+    if "--self-burn" in sys.argv:
+        saved: dict[str, Any] = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
+        saved["selfBurn"] = self_burn(load())
+        OUT.write_text(json.dumps(saved, indent=1) + "\n", encoding="utf-8")
+        print(json.dumps(saved["selfBurn"], indent=1))
+        return
     all_games = load()
     traits = load_traits()
     result: dict[str, Any] = {
         "traitsCarryToPro": carry(pro_rows({g["game_id"]: g for g in all_games}, traits)),
         "fearlessBurn": burn(all_games),
+        "selfBurn": self_burn(all_games),
     }
     OUT.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     for row in result["traitsCarryToPro"]:

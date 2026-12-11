@@ -1,11 +1,12 @@
 # Methodology
 
-Fogless answers three questions a coaching staff asks before and during a Fearless series:
+Burn Order answers five questions a coaching staff asks before and during a Fearless series:
 
 1. What does this opponent repeat in the draft?
 2. How does their draft change in Games 3 to 5, when the champions played earlier are gone for both teams?
 3. Given everything burned so far, what should we ban this game, and what should we take before they can?
 4. Which of our game plans, and of theirs, survive Fearless, and how many bans does each take to close?
+5. In what order should we spend our plans, when every pick we make burns a champion we might need later?
 
 Every number comes from code over GRID's official match feeds. There is no language model in the product.
 
@@ -107,22 +108,22 @@ never saw it, and the three calibration coefficients per horizon were fitted on 
 | League meta | the league meta prior |
 | Scouting sheet | league meta and team habit |
 | Simulation | the simulated share |
-| Fogless | the simulated share and league meta. This is what the app shows (`src/core/calibration.ts`, coefficients in `src/data/calibration.json`) |
+| Shown | the simulated share and league meta. This is what the app shows (`src/core/calibration.ts`, coefficients in `src/data/calibration.json`) |
 
-| Check set, 15 series | Pairs | Log loss: league meta | Scouting sheet | Simulation | Fogless |
+| Check set, 15 series | Pairs | Log loss: league meta | Scouting sheet | Simulation | Shown |
 |---|---:|---:|---:|---:|---:|
 | Their picks later in this game | 48,240 | 0.0989 | 0.1018 | 0.1029 | 0.0980 |
 | Their picks before the series ends | 48,240 | 0.1814 | 0.1877 | 0.1881 | 0.1816 |
 | A team's picks in a later game: what taking a champion costs us | 40,080 | 0.1424 | 0.1467 | 0.1430 | 0.1413 |
 
-| Top five of a slot: share of the team's real picks they hold | League meta | Scouting sheet | Simulation | Fogless | Fogless minus meta, 95% interval |
+| Top five of a slot: share of the team's real picks they hold | League meta | Scouting sheet | Simulation | Shown | Shown minus meta, 95% interval |
 |---|---:|---:|---:|---:|---:|
 | Picks later in this game | 16.6% | 16.3% | 16.4% | 18.9% | +0.3 to +4.4 points |
 | Picks before the series ends | 13.8% | 13.5% | 12.0% | 13.2% | −1.9 to +0.6 points |
 | Picks in a later game | 11.7% | 11.4% | 11.9% | 11.7% | −2.4 to +2.4 points |
 
 The intervals resample the 15 check series with replacement 2,000 times, because picks inside one series
-are not independent. For the rest of the current game, the chances Fogless shows have the lowest log loss of
+are not independent. For the rest of the current game, the chances the app shows have the lowest log loss of
 the four, and their top five holds 18.9% of the team's real picks against
 16.6% for league meta, a gap of +0.3 to +4.4 points. Before the series ends, and in later
 games, they match league meta. A sheet that adds each team's own habit, as fitted on May and June, scores
@@ -130,7 +131,7 @@ worse than league meta alone on the series from July on, which is why the app le
 forecast that drafts inside the simulation. The chance that we would play a champion in a later game has
 its own calibration (`laterGames` in `src/data/calibration.json`).
 
-The chances Fogless shows, against what happened on the check set:
+The chances the app shows, against what happened on the check set:
 
 | Chance shown | Range | Pairs | Predicted | Observed |
 |---|---|---:|---:|---:|
@@ -152,7 +153,7 @@ The chances Fogless shows, against what happened on the check set:
 
 The same file scores every single draft action of all 55 series with the browser code and the monthly packs:
 
-| 1,620 decisions each | Fogless top 1 | Top 3 | Top 5 (95% interval) | League meta top 5 | Gap in points, 95% interval |
+| 1,620 decisions each | Forecast top 1 | Top 3 | Top 5 (95% interval) | League meta top 5 | Gap in points, 95% interval |
 |---|---:|---:|---:|---:|---:|
 | Picks | 14.4% | 31.1% | 43.3% (40.8% to 45.5%) | 21.6% | +19.1 to +24.1 |
 | Bans | 18.5% | 39.6% | 51.5% (48.7% to 54.2%) | 39.9% | +9.2 to +13.9 |
@@ -255,3 +256,63 @@ Drafts run: share of 1230 and 456 team-games whose five champions executed the p
 Plans built on one role thin fastest, because one player's pool carries them. Games that reach
 Game 5 are not a random sample of series, so the table describes what Fearless did to these teams,
 not a causal effect of game number.
+
+## 7. The burn order
+
+Under hard Fearless a team's own picks burn too: the five champions that execute Game 2's plan are
+gone for Games 3 to 5. The burn order (`src/core/burn.ts`) plays a filed order forward from the
+first game still ahead.
+
+- **Each game's draft.** The most comfortable draft that executes the game's plan (stage games plus
+  a tenth of solo-queue games), once the earlier filed drafts are burned. A champion a later filed
+  plan leans on is steered away from: for every requirement of a later plan, each champion that can
+  meet it costs the requirement's count over the number of champions that can, times six stage
+  games of comfort. A sole carrier of a later need therefore costs six games of comfort.
+- **The other team's burns.** The 400 simulated finishes of the series give, for each later game,
+  the share of simulations in which the other team had picked each champion. The burn order counts
+  the likeliest of those as burned, as many as the team picks on average by then.
+- **What each draft costs.** For every filed game, the later games are played forward again without
+  its draft burned; a later game that is deeper without it lists the champions it lost ("Takes
+  Taliyah from Game 2: mid-jungle 5 → 4"). The bans to close come from the same exact search as the
+  board.
+- **The suggestion.** Orders are scored by their weakest game's bans to close (more than five counts
+  as six), then by the total, then by the drafts left (the sum of log10 of each game's draft count).
+  The search fixes a bar, starting at the best the weakest game could reach without planned burns,
+  and walks the games depth-first, trying first the plans that thin most by the last game, so
+  fragile plans are spent early and deep ones kept; each bar gets 500 plan checks. By default each
+  plan is used once.
+
+Tests: `tests/unit/burn.test.ts` checks that no champion is drafted twice, that a later game equals
+the engine run on the thinned pools, the cost of each draft on the showcase, that the suggestion
+fills every game ahead and is never weaker than a repeated single plan.
+
+### Who burns a team's plans
+
+`python -m pipeline.plan_eval --self-burn` measures, for every team-game from Game 2 on in the same
+GRID series as section 6, each plan's depth with nothing burned, with only the team's own earlier
+picks burned, with only the opponent's, and with both. The depth lost is split between the two
+sides by the average of each side's effect added first and added second.
+
+| From Game 2, 277 series | Plan cells | Bans-to-close lost | Own picks' share | Pushed within one ban phase | Own picks alone did it | Opponent alone did it |
+|---|---|---|---|---|---|---|
+| Game 2 | 4,072 | 1,423 | 51% | 101 | 42 | 37 |
+| Game 3 | 2,450 | 2,015 | 52% | 215 | 55 | 45 |
+| Game 4 | 709 | 923 | 54% | 130 | 34 | 26 |
+| Game 5 | 259 | 505 | 54% | 84 | 21 | 16 |
+| **All** | **7,490** | **4,866** | **52%** (50.8% to 53.3%, 95%, resampling series) | **530** | **152** | **124** |
+
+A team's own picks take a little more than half of what Fearless burns from its plans, and slightly
+more as the series goes on. That is the case for planning the order: half of the burning is a
+decision the team makes itself. "Pushed within one ban phase" counts plans that needed 3 or more bans
+with nothing burned and fewer than 3 with both teams' earlier picks burned; the last two columns count
+those where one side's picks alone were enough to do it.
+
+## 8. The league library and the coach's own data
+
+The plan board needs only pools, traits and plans, so it works for any team with a pool. The league
+library (`pipeline/library.py`, [Data](DATA.md#plans-pools-and-solo-queue)) holds 512 teams from 62
+leagues; a coach can also type a team in (five players and their champions) or edit any team's pools:
+drop a champion a player will not play, add one being practised. The plans are editable too: hide a
+measured plan, or write one from champion classes and measured traits; the editor shows how many
+champions in the team's pools meet each need as it is written. Every edit flows into the board, the
+burn order, the forecast's pool features and the Brief.

@@ -1,4 +1,4 @@
-import { depth, depthText, type BurnStep, type Order } from '../core/burn'
+import { depth, depthText, SELF_BURN, type BurnStep, type Order } from '../core/burn'
 import { tier } from '../core/board'
 import { ROLES } from '../core/pack'
 import type { Plan } from '../core/plans'
@@ -45,7 +45,7 @@ export function BurnStrip(props: Props) {
           <p className="eyebrow">Burn order · <span className="us">{props.team}</span></p>
           <h2 id="burn-title">Which plan to spend in which game</h2>
           <p className="burn-lede">
-            Your own picks burn too. Each game counts the champions your earlier filed drafts use
+            Your own picks burn too: across {SELF_BURN.series} GRID series, a team's own earlier picks took {Math.round(SELF_BURN.share * 100)}% of what its plans lost. Each game here counts the champions your earlier filed drafts use
             {props.theirBurnsCounted ? ` and ${other}'s likeliest picks from the simulated series` : ''}; each draft keeps away from champions a later plan needs.
           </p>
         </div>

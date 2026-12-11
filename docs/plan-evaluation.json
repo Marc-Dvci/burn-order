@@ -394,5 +394,55 @@
     }
    }
   }
+ },
+ "selfBurn": {
+  "from": "2025-07-01",
+  "series": 277,
+  "all": {
+   "cells": 7490,
+   "depthLost": 4866,
+   "ownShare": 0.522,
+   "intoOneBanPhase": 530,
+   "ownPicksAloneDidIt": 152,
+   "opponentAloneDidIt": 124,
+   "ownShareInterval": [
+    0.508,
+    0.533
+   ]
+  },
+  "byGame": {
+   "2": {
+    "cells": 4072,
+    "depthLost": 1423,
+    "ownShare": 0.509,
+    "intoOneBanPhase": 101,
+    "ownPicksAloneDidIt": 42,
+    "opponentAloneDidIt": 37
+   },
+   "3": {
+    "cells": 2450,
+    "depthLost": 2015,
+    "ownShare": 0.52,
+    "intoOneBanPhase": 215,
+    "ownPicksAloneDidIt": 55,
+    "opponentAloneDidIt": 45
+   },
+   "4": {
+    "cells": 709,
+    "depthLost": 923,
+    "ownShare": 0.539,
+    "intoOneBanPhase": 130,
+    "ownPicksAloneDidIt": 34,
+    "opponentAloneDidIt": 26
+   },
+   "5": {
+    "cells": 259,
+    "depthLost": 505,
+    "ownShare": 0.535,
+    "intoOneBanPhase": 84,
+    "ownPicksAloneDidIt": 21,
+    "opponentAloneDidIt": 16
+   }
+  }
  }
 }
