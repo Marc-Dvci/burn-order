@@ -22,6 +22,8 @@ export type Outlook = {
   seriesWins: Record<string, number>
   /** For each team and later game, the share of rollouts reaching that game in which each plan still needs three bans or more to close at its start. */
   plansDeep?: Record<string, Record<number, Record<string, number>>>
+  /** For each team and later game, the share of rollouts reaching that game in which the team had picked each champion in a game after the current one's start. */
+  burnsBefore?: Record<string, Record<number, Record<string, number>>>
 }
 
 /** Chance that the blue-side team wins a game, from Elo ratings and the fitted side and strength model. */
