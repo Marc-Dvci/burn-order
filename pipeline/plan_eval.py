@@ -186,7 +186,9 @@ def burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
         for c in cells:
             if c["game"] == n:
                 teams[(c["series"], c["team"])] += c["depth"] >= 3
-        reach[str(n)] = {"mean": round(sum(teams.values()) / len(teams), 2), "teamGames": len(teams)}
+        here = [c for c in cells if c["game"] == n]
+        reach[str(n)] = {"mean": round(sum(teams.values()) / len(teams), 2), "teamGames": len(teams),
+                         "closedShare": round(sum(c["depth"] == 0 for c in here) / len(here), 3)}
     habits: dict[str, Any] = {}
     for phase, numbers in (("games1to2", {1, 2}), ("games3to5", {3, 4, 5})):
         rs = [r for r in ran if r["game"] in numbers]

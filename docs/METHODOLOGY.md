@@ -287,6 +287,26 @@ Tests: `tests/unit/burn.test.ts` checks that no champion is drafted twice, that 
 the engine run on the thinned pools, the cost of each draft on the showcase, that the suggestion
 fills every game ahead and is never weaker than a repeated single plan.
 
+### Is the suggestion better than the obvious orders?
+
+`npm run check:burn` (`tests/eval/burn.eval.ts`, the shipped pack only) plays four orders for every ordered
+pair of the 20 GRID teams with pools: a best-of-5 from Game 1, the other team's likely burns from 120
+simulated finishes, each order played forward by the same `burnOrder` (`docs/burn-check.json`).
+
+| 380 matchups | Weakest game: mean bans to close | Total over five games | Games one ban phase closes | Median drafts left in the weakest game |
+|---|---|---|---|---|
+| Suggested (each plan once) | **5.5** | 29.3 | 0.00 | 36,135 |
+| Best plan now: each game files the deepest plan left | 4.3 | 27.5 | 0.03 | 22,608 |
+| One plan: the deepest in Game 1, every game | 4.8 | 28.0 | 0.15 | 30,510 |
+| Random order of five different plans (mean of five) | 3.0 | 24.2 | 0.37 | 41,815 |
+
+Matchup by matchup, the suggested order's weakest game is deeper than "best plan now" in 285, equal
+in 92 and shallower in 3; against "one plan" (which may repeat a plan) deeper in 145, equal in 187
+and shallower in 48. Spending the best plan first is what a staff does without the tool, and it
+leaves the deciding games thinnest. The measure is the board's own (bans to close with the orders' drafts
+and the likely burns counted), so this shows the search does what it claims; it is not a check against
+match results.
+
 ### Who burns a team's plans
 
 `python -m pipeline.plan_eval --self-burn` measures, for every team-game from Game 2 on in the same

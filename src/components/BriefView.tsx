@@ -42,10 +42,12 @@ export function BriefView({ pack, series, us, outlook, plans, steps, notes }: Pr
         <h1>{name(us)} {score[us]}–{score[them]} {name(them)}</h1>
         <p>{name(game.first)} drafts first · {name(game.blue)} on blue · {lockouts.length} champions burned</p>
       </header>
-      <section>
-        <h2>Burned</h2>
-        <p className="brief-burned">{lockouts.map(([c, g]) => <span key={c}><Portrait champion={c} size={20} state="burned" decorative />{c} <small>G{g}</small></span>)}</p>
-      </section>
+      {lockouts.length > 0 && (
+        <section>
+          <h2>Burned</h2>
+          <p className="brief-burned">{lockouts.map(([c, g]) => <span key={c}><Portrait champion={c} size={20} state="burned" decorative />{c} <small>G{g}</small></span>)}</p>
+        </section>
+      )}
       {filed.length > 0 && (
         <section>
           <h2>Burn order · bans {name(them)} needs to close each</h2>

@@ -102,7 +102,7 @@ export function SeriesView(props: Props) {
       </header>
 
       <div className="context-strip">
-        <span><b>{name(game.first)}</b> drafts first · <b>{name(game.blue)}</b> on blue</span>
+        <span title="2026 First Selection: the team that chooses first takes either the side or the first pick, and the other team gets the other choice"><b>{name(game.first)}</b> drafts first · <b>{name(game.blue)}</b> on blue <small className="muted">(side and draft order are chosen separately)</small></span>
         <span className="burned-count"><b>{lockouts.size}</b> champions burned by earlier games</span>
         {lockouts.size > 0 && (
           <span className="burned-strip" aria-label="Burned champions">

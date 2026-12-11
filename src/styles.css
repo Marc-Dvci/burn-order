@@ -673,3 +673,8 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius
   .dialog-main, .dialog-foot { padding-left: 18px; padding-right: 18px; }
   .dialog-foot { flex-wrap: wrap; }
 }
+@media print {
+  /* the board and the draft print as on screen; the Brief has its own paper layout */
+  .plans, .series, .scout { background: var(--ground); color: var(--text); padding: 12px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .burn-tools, .plan-boards-head .link, .cap-row .link, .history, .match-tools { display: none !important; }
+}
