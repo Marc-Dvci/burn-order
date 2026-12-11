@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import ddragon from './data/ddragon.json'
 import type { Pack } from './core/pack'
+import type { Constraint } from './core/constraints'
 import type { SeriesState } from './core/series'
 import type { Outlook } from './core/simulate'
 
@@ -21,10 +22,10 @@ export function usePack() {
 }
 
 /** Run the series simulation in a worker; stale answers for an older state are dropped. */
-export function useOutlook(series: SeriesState | null, rollouts = 400) {
+export function useOutlook(series: SeriesState | null, rollouts = 400, constraints: Record<string, Constraint[]> = {}) {
   const worker = useRef<Worker | null>(null)
   const [result, setResult] = useState<{ key: string; outlook: Outlook } | null>(null)
-  const key = useMemo(() => (series ? JSON.stringify(series) : ''), [series])
+  const key = useMemo(() => (series ? JSON.stringify([series, constraints]) : ''), [series, constraints])
   useEffect(() => {
     worker.current = new Worker(new URL('./core/outlook.worker.ts', import.meta.url), { type: 'module' })
     worker.current.onmessage = (event: MessageEvent<{ key: string; outlook: Outlook }>) => setResult(event.data)
@@ -32,8 +33,8 @@ export function useOutlook(series: SeriesState | null, rollouts = 400) {
   }, [])
   useEffect(() => {
     if (!series || !worker.current) return
-    worker.current.postMessage({ key, url: PACK_URL, series, rollouts, seed: 11 })
-  }, [key, series, rollouts])
+    worker.current.postMessage({ key, url: PACK_URL, series, rollouts, seed: 11, constraints })
+  }, [key, series, rollouts, constraints])
   return { outlook: result?.key === key ? result.outlook : null, pending: !!series && result?.key !== key, last: result?.outlook ?? null }
 }
 

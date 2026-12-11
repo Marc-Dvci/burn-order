@@ -5,6 +5,7 @@ Fogless answers three questions a coaching staff asks before and during a Fearle
 1. What does this opponent repeat in the draft?
 2. How does their draft change in Games 3 to 5, when the champions played earlier are gone for both teams?
 3. Given everything burned so far, what should we ban this game, and what should we take before they can?
+4. Which of our game plans, and of theirs, survive Fearless, and how many bans does each take to close?
 
 Every number comes from code over GRID's official match feeds. There is no language model in the product.
 
@@ -180,3 +181,77 @@ The Scout view reads season aggregates from the pack:
 The browser recomputes the forecast from the pack with the same features. `pipeline/parity.py`
 writes Python's probabilities for all 100 showcase decisions, and `tests/unit/parity.test.ts`
 requires the browser to give the same ranking and probabilities to nine decimal places.
+
+## 6. Game plans: what Fearless really burns
+
+A coach drafts a plan, not a list of champions: play through mid and jungle, protect the carry, pick
+and catch. Fearless removes champions, and the plan board measures what that does to each plan of
+each team, game by game.
+
+### Plans as role requirements
+
+`src/data/plans.json` defines eight plans. Each is two or three requirements such as "a mid who
+roams" or "two engagers in top, jungle or support", each naming the roles that can meet it, how many
+champions must, and a test on the champion's traits or classes. Every requirement says where its
+evidence comes from: **checked on pro games**, **solo queue** or **champion class**. Choices that
+belong to the team rather than to a champion, such as where the jungler paths, are shown as team
+choices and never computed.
+
+### Traits from solo queue, checked on pro games
+
+`pipeline/traits.py` reads ranked games of Challenger and Grandmaster players in Korea, North America
+and Europe West and of the 2026 pros' accounts, with their minute-by-minute timelines, and turns each
+into one row per player (see `docs/DATA.md`). A champion's trait in a role is the mean over its games,
+shrunk towards the role average by 40 games, then ranked from 0 to 100 among champion-roles with 40
+games or more.
+
+Solo queue never sees a pro game, so every 2026 GRID game checks it. Pearson r between the
+champion's solo-queue percentile and what the same champion did in pro games (positions every five
+seconds, box scores), with 95% intervals from resampling whole series
+(`docs/plan-evaluation.json`, `traitsCarryToPro`):
+
+| Trait | Role | r | 95% interval | Pro player-games |
+|---|---|---|---|---|
+| Time out of lane, 3:00 to 10:00 | Mid | 0.40 | 0.34 to 0.46 | 870 |
+| Time out of lane, 3:00 to 10:00 | Support | 0.44 | 0.39 to 0.49 | 869 |
+| Alone in an enemy side lane, 14:00 to 25:00 | Top | 0.25 | 0.21 to 0.30 | 870 |
+| Share of the team's damage taken | Top / Jungle / Mid / Support / Bot | 0.73 / 0.57 / 0.70 / 0.66 / 0.49 | 0.45 to 0.76 | 4,348 |
+| First legendary item (earlier is higher) | Top / Jungle / Mid / Bot | 0.30 / 0.30 / 0.18 / 0.23 | 0.11 to 0.36 | 3,479 |
+| Jungler on the top half, 3:00 to 10:00 | Jungle | 0.04 | −0.03 to 0.12 | 870 |
+
+Jungle pathing does not follow the champion, so the board leaves it to the team.
+
+### Open, closed, and the bans that close a plan
+
+For one team at one moment, each role's candidates are the player's pool (stage games in the year
+before, every league on Leaguepedia, and three or more ranked games in the role in the 60 days
+before) minus the champions burned by earlier games of the series, minus this game's bans and the
+other team's picks, with the team's own picks fixed. A plan is open if one champion per role, all
+different, meets every requirement. The number on the board is the fewest bans that close it: any
+set that closes a plan removes a champion from every open draft, so `bansToClose` branches on the
+champions of one open draft and deepens one ban at a time, bounded by the thinnest role or
+requirement. It is exact: `tests/python/test_plans.py` checks it against brute force, and
+`tests/unit/plans.parity.test.ts` requires the browser to give Python's answer, closing set
+included, on 300 problems.
+
+### Fearless burns plans
+
+Mean bans to close each plan (more than five counted as six, a closed plan as zero), by game of the
+series, over 345 GRID series since July 2025 with every player's pool found; team-games: Game 1: 649 · Game 2: 512 · Game 3: 308 · Game 4: 89 · Game 5: 33.
+Drafts run: share of 1230 and 456 team-games whose five champions executed the plan.
+
+| Plan | Game 1 | Game 2 | Game 3 | Game 4 | Game 5 | Run in Games 1-2 | Run in Games 3-5 |
+|---|---|---|---|---|---|---|---|
+| Mid-jungle | 5.1 | 4.5 | 3.9 | 3.3 | 2.5 | 14% | 15% |
+| Topside | 4.7 | 4.5 | 4.0 | 3.7 | 3.1 | 22% | 25% |
+| Front to back | 5.0 | 4.7 | 4.0 | 3.8 | 3.1 | 17% | 18% |
+| Engage | 5.9 | 5.9 | 5.8 | 5.5 | 4.7 | 49% | 52% |
+| Pick | 5.1 | 4.4 | 3.7 | 3.0 | 2.0 | 18% | 20% |
+| Split | 4.5 | 4.3 | 4.0 | 3.7 | 2.9 | 14% | 20% |
+| Poke | 5.7 | 5.5 | 4.9 | 4.4 | 3.6 | 15% | 17% |
+| Early | 5.4 | 5.2 | 4.8 | 4.3 | 3.8 | 5% | 7% |
+| **Plans needing 3+ bans (of 8)** | **7.5** | **7.4** | **6.8** | **6.3** | **5.0** | | |
+
+Plans built on one role thin fastest, because one player's pool carries them. Games that reach
+Game 5 are not a random sample of series, so the table describes what Fearless did to these teams,
+not a causal effect of game number.

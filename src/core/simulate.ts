@@ -20,6 +20,8 @@ export type Outlook = {
   reach: Record<number, number>
   /** Share of rollouts each team wins the series. */
   seriesWins: Record<string, number>
+  /** For each team and later game, the share of rollouts reaching that game in which each plan still needs three bans or more to close at its start. */
+  plansDeep?: Record<string, Record<number, Record<string, number>>>
 }
 
 /** Chance that the blue-side team wins a game, from Elo ratings and the fitted side and strength model. */
@@ -52,7 +54,7 @@ function draw(p: readonly number[], u: number) {
 }
 
 /** Play the rest of the series many times with the forecast for both teams. */
-export function simulate(pack: Pack, start: SeriesState, rollouts = 400, seed = 7): Outlook {
+export function simulate(pack: Pack, start: SeriesState, rollouts = 400, seed = 7, onGame?: (series: SeriesState) => void): Outlook {
   const random = rng(seed)
   const model = modelOf(pack)
   const startGames = start.games.length
@@ -86,6 +88,7 @@ export function simulate(pack: Pack, start: SeriesState, rollouts = 400, seed = 
       const winner = game.winner
       series = open(series, setup.loserSide === 'blue' ? loser : winner, setup.loserFirst ? loser : winner)
       reach[series.games.length] = (reach[series.games.length] ?? 0) + 1
+      onGame?.(series)
     }
     const finalWins = wins(series)
     for (const team of start.teams) if (finalWins[team] > series.bestOf / 2) seriesWins[team]++

@@ -123,15 +123,27 @@
         },
         {
           "id": "frontline",
-          "label": "A frontline in top or jungle",
+          "label": "A tank or juggernaut in top or jungle",
           "roles": [
             "top",
             "jungle"
           ],
           "count": 1,
           "test": {
-            "trait": "frontline",
-            "min": 75
+            "all": [
+              {
+                "trait": "frontline",
+                "min": 65
+              },
+              {
+                "tag": [
+                  "tank",
+                  "juggernaut",
+                  "vanguard",
+                  "warden"
+                ]
+              }
+            ]
           },
           "evidence": "pro"
         }
@@ -156,22 +168,32 @@
           "test": {
             "any": [
               {
-                "trait": "cc",
-                "min": 85
-              },
-              {
                 "tag": [
                   "vanguard",
-                  "catcher"
+                  "catcher",
+                  "diver"
+                ]
+              },
+              {
+                "all": [
+                  {
+                    "trait": "cc",
+                    "min": 85
+                  },
+                  {
+                    "tag": [
+                      "tank"
+                    ]
+                  }
                 ]
               }
             ]
           },
-          "evidence": "soloq"
+          "evidence": "tag"
         },
         {
           "id": "frontline",
-          "label": "A frontline",
+          "label": "A tank or juggernaut up front",
           "roles": [
             "top",
             "jungle",
@@ -179,8 +201,20 @@
           ],
           "count": 1,
           "test": {
-            "trait": "frontline",
-            "min": 75
+            "all": [
+              {
+                "trait": "frontline",
+                "min": 65
+              },
+              {
+                "tag": [
+                  "tank",
+                  "juggernaut",
+                  "vanguard",
+                  "warden"
+                ]
+              }
+            ]
           },
           "evidence": "pro"
         }
@@ -311,7 +345,7 @@
       "requires": [
         {
           "id": "pokers",
-          "label": "Two champions who poke",
+          "label": "Two ranged champions who poke",
           "roles": [
             "top",
             "mid",
@@ -322,8 +356,17 @@
           "test": {
             "any": [
               {
-                "trait": "poke",
-                "min": 85
+                "all": [
+                  {
+                    "trait": "poke",
+                    "min": 80
+                  },
+                  {
+                    "tag": [
+                      "ranged"
+                    ]
+                  }
+                ]
               },
               {
                 "tag": [

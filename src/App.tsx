@@ -52,7 +52,8 @@ function Workspace({ pack }: { pack: Pack }) {
     return next
   }), [])
   const series = history.now
-  const { outlook, pending } = useOutlook(view === 'scout' || view === 'plans' ? null : series)
+  const projectFor = useMemo(() => ({ [us]: parsedConstraints }), [us, parsedConstraints])
+  const { outlook, pending } = useOutlook(view === 'scout' ? null : series, 400, projectFor)
 
   const push = useCallback((next: SeriesState) => setHistory(h => ({ past: [...h.past, h.now], now: next, future: [] })), [])
   const commit = useCallback((champion: string) => {
@@ -119,7 +120,7 @@ function Workspace({ pack }: { pack: Pack }) {
       </header>
       {notice && <p className="notice" role="alert">{notice}</p>}
       <main>
-        {view === 'plans' && <PlansView pack={pack} series={series} us={us} constraints={constraints} onConstraints={setConstraints} filed={filed} onFile={file} />}
+        {view === 'plans' && <PlansView pack={pack} series={series} us={us} outlook={outlook} constraints={constraints} onConstraints={setConstraints} filed={filed} onFile={file} />}
         {view === 'series' && (
           <SeriesView pack={pack} series={series} us={us} outlook={outlook} pending={pending}
             onCommit={commit} onResult={w => push(record(series, w))} onNextGame={nextGame}

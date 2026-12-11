@@ -47,4 +47,4 @@ asyncio_default_fixture_loop_scope = "function"
 [tool.coverage.run]
 source = ["pipeline"]
 branch = true
-omit = ["pipeline/extract.py", "pipeline/pack.py", "pipeline/evaluate.py", "pipeline/heldout.py", "pipeline/parity.py"]
+omit = ["pipeline/extract.py", "pipeline/pack.py", "pipeline/evaluate.py", "pipeline/heldout.py", "pipeline/parity.py", "pipeline/plan_eval.py"]

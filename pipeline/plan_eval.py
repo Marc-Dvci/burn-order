@@ -170,7 +170,7 @@ def burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
                 ran.append({"game": g["number"], "plans": plans_of(draft, plans, traits)})
             burned |= {g["champion_of"][p] for p in g["roles"]}
     games_seen = sorted({c["game"] for c in cells})
-    per_plan = {}
+    per_plan: dict[str, dict[str, Any]] = {}
     for plan in plans:
         per_plan[plan["id"]] = {}
         for n in games_seen:
@@ -184,8 +184,8 @@ def burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
                 teams[(c["series"], c["team"])] += c["depth"] >= 3
         reach[str(n)] = {"mean": round(sum(teams.values()) / len(teams), 2), "teamGames": len(teams)}
     habits: dict[str, Any] = {}
-    for phase, keep in (("games1to2", lambda n: n <= 2), ("games3to5", lambda n: n >= 3)):
-        rs = [r for r in ran if keep(r["game"])]
+    for phase, numbers in (("games1to2", {1, 2}), ("games3to5", {3, 4, 5})):
+        rs = [r for r in ran if r["game"] in numbers]
         habits[phase] = {"n": len(rs), "share": {p["id"]: round(sum(p["id"] in r["plans"] for r in rs) / len(rs), 3) for p in plans}}
     return {"from": FROM, "series": len({c["series"] for c in cells}), "meanBansToClose": per_plan, "plansNeedingThreeBans": reach, "habits": habits}
 
@@ -193,7 +193,7 @@ def burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
 def main() -> None:
     all_games = load()
     traits = load_traits()
-    result = {
+    result: dict[str, Any] = {
         "traitsCarryToPro": carry(pro_rows({g["game_id"]: g for g in all_games}, traits)),
         "fearlessBurn": burn(all_games),
     }

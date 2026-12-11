@@ -192,7 +192,7 @@ const asBans = (c: Cell) => (!c.open ? 'closed' : c.bans === null ? '5+' : Strin
  * champions, the plan Fearless has thinned most since Game 1, and plans already gone.
  * Every figure comes from the board's cells.
  */
-export function story(rows: Cell[][], game: number, other: string, plans: Plan[] = PLANS): string[] {
+export function story(rows: Cell[][], game: number, other: string, plans: Plan[] = PLANS, deep?: Record<number, Record<string, number>>): string[] {
   const out: string[] = []
   const now = rows.map((row, i) => ({ plan: plans[i], cell: row[game - 1], first: row[0] }))
   const gone = now.filter(r => !r.cell.open)
@@ -210,6 +210,13 @@ export function story(rows: Cell[][], game: number, other: string, plans: Plan[]
     out.push(`${burnt.plan.short} needed ${asBans(burnt.first)} bans in Game 1; Fearless has cut that to ${WORDS[depth(burnt.cell)] ?? asBans(burnt.cell)}.`)
   }
   if (gone.length) out.push(`${gone.map(r => r.plan.short).join(', ')}: no draft left.`)
-  if (!out.length) out.push(`Every plan needs three bans or more from ${other}.`)
+  const last = deep ? Math.max(...Object.keys(deep).map(Number)) : 0
+  if (deep && last > game) {
+    const fastest = plans.map(p => ({ p, share: deep[last]?.[p.id] ?? 1 })).sort((a, b) => a.share - b.share)[0]
+    if (fastest && fastest.share < 0.5 && !out.some(line => line.toLowerCase().includes(fastest.p.short.toLowerCase()))) {
+      out.push(`${fastest.p.short} burns fastest: by Game ${last} it still needs three bans in ${Math.round(fastest.share * 100)}% of simulated series.`)
+    }
+  }
+  if (!out.length || (out.length === 1 && out[0].includes('burns fastest'))) out.unshift(`Every plan needs three bans or more from ${other} today.`)
   return out.slice(0, 3)
 }

@@ -4,23 +4,24 @@
 [![Qodana](https://github.com/Marc-Dvci/fogless/actions/workflows/qodana.yml/badge.svg)](https://github.com/Marc-Dvci/fogless/actions/workflows/qodana.yml)
 [![CodeQL](https://github.com/Marc-Dvci/fogless/actions/workflows/codeql.yml/badge.svg)](https://github.com/Marc-Dvci/fogless/actions/workflows/codeql.yml)
 [![Live demo](https://img.shields.io/badge/live%20demo-marc--dvci.github.io%2Ffogless-4cc3ff)](https://marc-dvci.github.io/fogless/)
-![Tests](https://img.shields.io/badge/tests-229%20passing-2ea043)
+![Tests](https://img.shields.io/badge/tests-560%20passing-2ea043)
+![Plans](https://img.shields.io/badge/pick%20plan%20bans%20to%20close-5.1%20in%20G1%20%E2%86%92%202.0%20in%20G5-4cc3ff)
 ![Forecast](https://img.shields.io/badge/next%20pick%20in%20top%205-43%25%20vs%2022%25%20meta-4cc3ff)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-![Fogless at Cloud9 Kia's first pick of Game 4 against FlyQuest: the board with each real ban's forecast rank, the forecast for the pick, and what FlyQuest wants with a Take it option per champion](docs/series.png)
+![The Fogless plan board before Game 5 of Cloud9 Kia vs FlyQuest: for each team, eight game plans by game, each cell the number of bans the other team needs to close the plan, with the sentences "Split hangs on Gwen: one FlyQuest ban closes it" and "Cloud9 Kia closes mid-jungle with two bans: Galio and Zilean. In Game 1 it needed 5+."](docs/plans.png)
 
-**Fogless is a Fearless draft tool for League of Legends coaching staffs: it shows what an opponent repeats, what each player has left after the champions already burned in the series, and what to ban or take from them, from GRID's official match data.**
+**Fogless is a Fearless draft board for League of Legends coaching staffs: for every game plan of both teams, it shows how many bans it takes to close the plan once Fearless has burned the champions of earlier games, and which bans those are.**
 
-I peaked Grandmaster in solo queue and Challenger in flex. In a Fearless series the prep sheet stops being true after Game 1: every pick is gone for both teams until the series ends. Fogless keeps the scouting in step with the series.
+I peaked Grandmaster in solo queue and Challenger in flex. In Fearless a team rarely runs out of champions; it runs out of ways to play. Fogless shows which plans each side still has, game by game.
 
 | | |
 |---|---|
-| Live demo | [marc-dvci.github.io/fogless](https://marc-dvci.github.io/fogless/) (opens on Game 4 of Cloud9 Kia vs FlyQuest, LCS Split 2 playoffs, 23 May 2026) |
+| Live demo | [marc-dvci.github.io/fogless](https://marc-dvci.github.io/fogless/) (opens on the plan board of Cloud9 Kia vs FlyQuest, LCS Split 2 playoffs, 23 May 2026) |
 | Category | Cloud9 x JetBrains Sky's The Limit 2026, Category 2: Macro Scouting & Draft Management |
-| Data | GRID official match data: 746 series, 1,736 games, LCK, LEC, LCS and LTA, January 2025 to October 2026 |
+| Data | GRID official match data (746 series, 1,736 games); 22,766 ranked games with timelines from the Riot Games API; Leaguepedia scoreboards from 86 leagues |
 | Built with | PyCharm, Python, NumPy, SciPy, React, TypeScript, Vite, Web Workers |
-| Headline | On 55 series it never saw, the opponent's real pick was in Fogless's top five 43% of the time, against 22% for league meta |
+| Headline | Fearless burns plans: the bans needed to close a team's pick plan fall from 5.1 in Game 1 to 2.0 in Game 5, its mid-jungle plan from 5.1 to 2.5 (345 GRID series) |
 
 [See it work](#see-it-work) · [Run it](#run-it) · [How it works](#how-it-works) · [Evidence](#evidence) · [Methodology](docs/METHODOLOGY.md) · [Data](docs/DATA.md)
 
@@ -28,11 +29,11 @@ I peaked Grandmaster in solo queue and Challenger in flex. In a Fearless series 
 
 | Criterion | Where to look |
 |---|---|
-| Technological implementation | [GRID feed reader](pipeline/grid.py), [forecast model](pipeline/forecast.py) and its [browser twin](src/core/forecast.ts) held to nine decimals by the [parity test](tests/unit/parity.test.ts), [series simulation](src/core/simulate.ts) in a [Web Worker](src/core/outlook.worker.ts), [calibration against league meta](src/core/calibration.ts), [JetBrains tools](#jetbrains-tools): PyCharm, Junie, Air and Qodana, with [prompts, costs and checks](AI_SHOWCASE.md) |
-| Design | Three views on one series state: Series board, Scout report, one-page Brief ([browser tests](tests/browser/fogless.spec.ts) with axe on every view) |
-| Potential impact | The brief's two questions answered on screen, [what repeats](src/components/ScoutView.tsx) and [what changes in Games 3 to 5](src/core/scout.ts), and [one ban-or-take option per champion](src/core/advice.ts) from 400 simulated finishes of the series |
-| Quality of the idea | Fearless turns each pick into a series-long ban. Fogless prices it: what the opponent will want before the series ends, which of those your players can take first, and what taking it costs you later |
-| Presentation | Open the live demo and press **Play the real ban**: each real action shows where it sat in the forecast when it was made |
+| Technological implementation | [Plan engine](src/core/plans.ts) with an exact [fewest-bans search](src/core/plans.ts) and its [Python twin](pipeline/plans.py), held to the same answers by a [parity test](tests/unit/plans.parity.test.ts) and checked against [brute force](tests/python/test_plans.py); [champion traits](pipeline/traits.py) from ranked timelines [checked on pro games](pipeline/plan_eval.py); [GRID feed reader](pipeline/grid.py), [forecast model](pipeline/forecast.py) and its [browser twin](src/core/forecast.ts); [JetBrains tools](#jetbrains-tools): PyCharm, Junie, Air and Qodana, with [prompts, costs and checks](AI_SHOWCASE.md) |
+| Design | Four views on one series state: Plans, Series board, Scout report, one-page Brief ([browser tests](tests/browser/) with axe on every view) |
+| Potential impact | The brief's two questions answered in plans: [what they run](src/components/PlansView.tsx) in Games 1-2 and in Games 3-5, [which bans close their plans](src/core/board.ts), and [player limits in a coach's words](src/core/constraints.ts) ("Thanatos: melee only") for any roster |
+| Quality of the idea | A draft is a plan, and Fearless takes plans away before it takes away the last champion. Fogless counts the bans between each plan and its end, for both teams, at every slot of the series |
+| Presentation | Open the live demo: the first screen says which plans hang on one champion; click any cell for its draft and its closing bans |
 
 ## See it work
 
@@ -45,10 +46,33 @@ series that went to Game 5 before 23 May 2026, the same players picked one of th
 most-played champions 54% of the time in Game 1 and 27% of the time in Game 5. The opponent's
 Game 4 is not their Game 1, and a static scouting sheet cannot say what they still have.
 
-The questions between games are specific: what will they want this game, what are they saving,
-and what can we take from them now so they never get it?
+Coaches draft plans, not lists: a mid who roams with a jungler who fights early, a carry behind a
+frontline, a support who roams for picks. A plan needs a few specific champions, so Fearless closes
+plans long before it empties a pool. Across 345 GRID series since July 2025, a team's pick-and-catch
+plan took 5.1 bans to close in Game 1 and 2.0 in Game 5, and its mid-jungle plan 5.1 and 2.5: by
+Game 5, on average, fewer bans than the opponent's three opening bans close either one.
+
+The questions between games are specific: which of our plans are still alive and how many bans
+away from closing, which of theirs can we close this game, what will they want, and what can we take
+from them now so they never get it?
 
 ## What Fogless does
+
+**Plans.** The first screen. For each team, eight game plans (play through mid and jungle, strong side
+top, protect the carry, engage, pick and catch, split push, poke, early skirmish) by game of the
+series. Each cell is the number of bans the other team needs to close the plan with the five players
+on the roster, after Fearless has burned earlier games' champions; for the game being drafted, after
+this game's bans and picks so far. Above the numbers, sentences say what matters ("Split hangs on
+Gwen: one FlyQuest ban closes it"). A cell opens the plan: what it needs, each requirement marked
+*checked on pro games*, *solo queue* or *champion class*, the champions that can still meet it, the most
+comfortable draft, and the bans that close it. For games not played yet, each cell also carries the
+chance the plan still needs three bans or more when that game starts, over 400 simulated finishes of
+the series ("Split burns fastest: by Game 5 it still needs three bans in 13% of simulated series"). Below:
+
+- **File a plan** for any game; the Series view then follows it live, slot by slot ("Take Gwen now and FlyQuest cannot ban the plan away").
+- **Your players' limits** in a coach's words, one per line: "Thanatos: melee only", "mid: no assassins", "jungle: not Lee Sin", "save Azir for Game 5", "bot: comfort picks only". The board recomputes as you type.
+- **Bans that close their plans**: one to three bans that close the opponent's plans, weighted by how often they run each plan at this stage of a series.
+- **What they run**: the share of their drafts that executed each plan in Games 1 and 2 and in Games 3 to 5, against the league.
 
 **Series.** The 20 actions of the current game in tournament order, with the 2026 First Selection
 rule (side and pick order are separate choices). At every slot:
@@ -108,6 +132,9 @@ The full account, with prompts, costs and how each result was checked, is in [AI
 
 | Claim | Result | Reproduce |
 |---|---|---|
+| Fearless closes plans game by game | Plans of a team that need 3 or more bans to close: 7.5 of 8 in Game 1, 6.3 in Game 4, 5.0 in Game 5 (345 GRID series since July 2025, pools as of each series date) | `python -m pipeline.plan_eval` ([Methodology 6](docs/METHODOLOGY.md#6-game-plans-what-fearless-really-burns)) |
+| Plan traits from solo queue hold in pro games | A champion's solo-queue percentile against what it did in 2026 GRID games, which solo queue never saw: mid roaming r = 0.40 (0.34 to 0.46), support roaming 0.44 (0.39 to 0.49), share of damage taken 0.49 to 0.73 by role | same |
+| The fewest bans to close a plan is exact | Equal to brute force on random problems, and Python and the browser agree on 300 problems, closing set included | `python -m pytest`, `npm test` |
 | The forecast beats league meta on series it never saw | Picks: the real pick in the top 5 for 43.3% of 1,620 decisions (95% interval 40.8% to 45.5%, resampling series), against 21.6% for league meta. Bans: 51.5% against 39.9%. Browser code, 55 series from May to October 2026, each with a pack built before it started | `npm run check:simulation` with the GRID clone ([Data](docs/DATA.md)) |
 | It holds in Games 3 to 5 | Picks: 44.6% against 24.2% (520 decisions). Bans: 51.5% against 37.5% | same |
 | The Python fit generalises | Fitted on 673 series, scored on 58 later ones: picks top 5 46.2% against 24.8%; the temperature that minimises held-out log loss is 1.0 | `python pipeline/evaluate.py` |
@@ -117,10 +144,11 @@ The full account, with prompts, costs and how each result was checked, is in [AI
 | The Brief prints on one page | The A4 PDF of the Game 4 brief has exactly one page | `npm run test:browser` |
 | Roles from positions are consistent | 93.4% of 17,350 player-games match the player's usual role | [Data](docs/DATA.md) |
 
-Tests: 49 pipeline (pytest), 171 unit (vitest, including 100 parity cases and 7 property-based tests
-of the Fearless rules), 9 browser (Playwright with axe on every view, a one-page print check and an
+Tests: 61 pipeline (pytest, including a brute-force check of the fewest bans to close a plan), 485 unit
+(vitest, including 100 forecast parity cases, 300 plan-engine parity cases and 7 property-based tests of
+the Fearless rules), 14 browser (Playwright with axe on every view, a one-page print check and an
 offline reload; CI runs them against the production build and again against the Docker image).
-Decision-core coverage: 99.2% of lines and 88.2% of branches in `src/core`; 90% (lines and branches)
+Decision-core coverage: 98.1% of lines and 87.0% of branches in `src/core`; 82% (lines and branches)
 of the Python pipeline.
 
 The draft data, positions and results are GRID's official records of real LCK, LEC, LCS and LTA games.

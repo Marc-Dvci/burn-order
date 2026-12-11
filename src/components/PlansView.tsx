@@ -6,12 +6,14 @@ import { ROLES, type Pack } from '../core/pack'
 import { carriers, EVIDENCE, PLANS, TRAIT_SOURCE, type Plan } from '../core/plans'
 import { ROLE_LABEL } from '../core/scout'
 import { current, otherTeam, type SeriesState } from '../core/series'
+import type { Outlook } from '../core/simulate'
 import { Portrait } from './Portrait'
 
 type Props = {
   pack: Pack
   series: SeriesState
   us: string
+  outlook: Outlook | null
   constraints: string
   onConstraints: (text: string) => void
   filed: Record<number, string>
@@ -28,9 +30,9 @@ function cellText(cell: Cell) {
   return cell.bans === null ? '5+' : String(cell.bans)
 }
 
-function cellLabel(plan: Plan, cell: Cell, other: string) {
+function cellLabel(plan: Plan, cell: Cell, other: string, chance?: number) {
   const state = !cell.open ? 'closed' : cell.bans === null ? `${other} would need more than five bans to close it` : `${other} closes it with ${cell.bans} ban${cell.bans === 1 ? '' : 's'}`
-  return `${plan.short}, Game ${cell.game}: ${state}${cell.ran ? '; ran it' : ''}`
+  return `${plan.short}, Game ${cell.game}: ${state}${chance === undefined ? '' : `; ${pct(chance)} chance it still needs 3+ bans then`}${cell.ran ? '; ran it' : ''}`
 }
 
 /** The thinnest open plan of a board at a game, to select first. */
@@ -45,7 +47,7 @@ function thinnest(rows: Cell[][], game: number) {
   return best
 }
 
-export function PlansView({ pack, series, us, constraints, onConstraints, filed, onFile }: Props) {
+export function PlansView({ pack, series, us, outlook, constraints, onConstraints, filed, onFile }: Props) {
   const them = otherTeam(series, us)
   const name = (team: string) => pack.memory.teams[team]?.name ?? team
   const now = series.games.length
@@ -97,9 +99,12 @@ export function PlansView({ pack, series, us, constraints, onConstraints, filed,
                 return (
                   <td key={cell.game} className={`${cell.game === now ? 'is-now' : cell.game < now ? 'is-past' : 'is-later'}`}>
                     <button type="button" className={`plan-cell t-${tier(cell)} ${selected ? 'is-selected' : ''} ${isFiled ? 'is-filed' : ''}`}
-                      aria-pressed={selected} aria-label={cellLabel(PLANS[p], cell, otherName)}
+                      aria-pressed={selected} aria-label={cellLabel(PLANS[p], cell, otherName, cell.game > now ? outlook?.plansDeep?.[team]?.[cell.game]?.[PLANS[p].id] ?? (outlook?.plansDeep?.[team]?.[cell.game] ? 0 : undefined) : undefined)}
                       onClick={() => setSelection({ side, plan: p, game: cell.game })}>
                       {cellText(cell)}
+                      {cell.game > now && outlook?.plansDeep?.[team]?.[cell.game] && (
+                        <small className="cell-chance">{pct(outlook.plansDeep[team][cell.game][PLANS[p].id] ?? 0)}</small>
+                      )}
                       {cell.ran && <span className="ran-dot" aria-hidden />}
                     </button>
                   </td>
@@ -109,7 +114,7 @@ export function PlansView({ pack, series, us, constraints, onConstraints, filed,
           ))}
         </tbody>
       </table>
-      <ul className="plan-story">{story(rows, now, otherName).map(line => <li key={line}>{line}</li>)}</ul>
+      <ul className="plan-story">{story(rows, now, otherName, PLANS, outlook?.plansDeep?.[team]).map(line => <li key={line}>{line}</li>)}</ul>
       </div>
     )
   }
@@ -135,7 +140,7 @@ export function PlansView({ pack, series, us, constraints, onConstraints, filed,
         <span><i className="t-deep" />4 or more</span>
         <span><i className="t-closed" />× closed</span>
         <span><i className="ran-dot" />their real draft ran it</span>
-        <span className="legend-note">Later games count only burns so far.</span>
+        <span className="legend-note">Later games: bans count only burns so far; the small figure is the chance it still needs 3 or more bans when that game starts, over 400 simulated finishes of the series.</span>
       </p>
 
       <section className="plan-detail" aria-live="polite" aria-labelledby="plan-detail-title">

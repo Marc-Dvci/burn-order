@@ -436,3 +436,6 @@ td.is-later .plan-cell { opacity: 0.72; }
 .plan-chip { font-family: var(--mono); font-size: 12px; padding: 1px 8px; border-radius: 999px; margin-left: 6px; }
 .plan-keep { font-size: 13.5px; color: var(--text); }
 .link.inline { margin: 0; }
+.plan-cell { line-height: 1.05; }
+.cell-chance { display: block; font-size: 10px; font-weight: 500; color: var(--text-2); }
+td.is-later .plan-cell { height: 40px; }

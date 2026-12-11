@@ -44,3 +44,11 @@ test('a plan filed on the board follows the draft live in the Series view', asyn
   await expect(live).toContainText('1 ban to close')
   await expect(live).toContainText('Take Gwen now and FlyQuest cannot ban the plan away.')
 })
+
+test('before Game 1 the board projects which plan Fearless burns fastest', async ({ page }) => {
+  await page.goto('/?game=1&slot=0')
+  const stories = page.locator('.plan-story')
+  await expect(stories.nth(0)).toContainText('Split burns fastest: by Game 5', { timeout: 20_000 })
+  await expect(stories.nth(1)).toContainText('Pick burns fastest: by Game 5')
+  await expect(page.getByRole('button', { name: /^Pick, Game 5: Cloud9 Kia closes it with 3 bans; \d+% chance it still needs 3\+ bans then/ })).toBeVisible()
+})
