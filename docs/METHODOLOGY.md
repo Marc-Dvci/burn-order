@@ -209,7 +209,7 @@ games or more.
 Solo queue never sees a pro game, so every 2026 GRID game checks it. Pearson r between the
 champion's solo-queue percentile and what the same champion did in pro games (positions every five
 seconds, box scores), with 95% intervals from resampling whole series
-(`docs/plan-evaluation.json`, `traitsCarryToPro`):
+(`docs/plan-evaluation.json`, `traitsCarryToPro`). A pro player-game is one player in one game, so a role has two per game:
 
 | Trait | Role | r | 95% interval | Pro player-games |
 |---|---|---|---|---|
@@ -266,8 +266,9 @@ first game still ahead.
 - **Each game's draft.** The most comfortable draft that executes the game's plan (stage games plus
   a tenth of solo-queue games), once the earlier filed drafts are burned. A champion a later filed
   plan leans on is steered away from: for every requirement of a later plan, each champion that can
-  meet it costs the requirement's count over the number of champions that can, times six stage
-  games of comfort. A sole carrier of a later need therefore costs six games of comfort.
+  meet it costs the requirement's count over the number of champions that can (at most one), summed
+  over every requirement of every later filed plan, times six stage games of comfort. A sole carrier
+  of one later need costs six games of comfort; a champion that carries three later needs alone, 18.
 - **The other team's burns.** The 400 simulated finishes of the series give, for each later game,
   the share of simulations in which the other team had picked each champion. The burn order counts
   the likeliest of those as burned, as many as the team picks on average by then.
@@ -291,7 +292,9 @@ fills every game ahead and is never weaker than a repeated single plan.
 `python -m pipeline.plan_eval --self-burn` measures, for every team-game from Game 2 on in the same
 GRID series as section 6, each plan's depth with nothing burned, with only the team's own earlier
 picks burned, with only the opponent's, and with both. The depth lost is split between the two
-sides by the average of each side's effect added first and added second.
+sides by the average of each side's effect added first and added second. A plan the team's pools
+cannot run even with nothing burned is left out, which is why the cell counts below are not eight per
+team-game.
 
 | From Game 2, 277 series | Plan cells | Bans-to-close lost | Own picks' share | Pushed within one ban phase | Own picks alone did it | Opponent alone did it |
 |---|---|---|---|---|---|---|

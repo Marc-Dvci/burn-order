@@ -79,6 +79,13 @@ describe('typed teams and edits', () => {
     expect(Object.keys(t.players)).toEqual([...ROLES])
   })
 
+  it("credits a typed team's champions in the forecast's pools though they have no stage games", () => {
+    const typed: LibraryTeam = { ...blankTeam('Rift Academy'), players: { mid: { name: 'Pip', games: 0, pool: [['Ahri', 0], ['Azir', 3]] } } }
+    const merged = augment(pack, [typed])
+    expect(merged.memory.players[`${typed.id}:mid`].pool).toEqual({ Ahri: 1, Azir: 3 })
+    expect(merged.plans!.pools[typed.id].mid!.pool).toEqual([['Ahri', 0, 0], ['Azir', 3, 0]])
+  })
+
   it('edits a pool without duplicates, a dropped add stays out', () => {
     const pool: [string, number, number][] = [['Ahri', 3, 0], ['Azir', 2, 1]]
     expect(editPool(pool, { add: ['Ahri', 'Syndra'], drop: ['Azir'] })).toEqual([['Ahri', 3, 0], ['Syndra', 0, 0]])

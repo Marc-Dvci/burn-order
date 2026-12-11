@@ -40,17 +40,51 @@ function parseJson<T>(text: string | null, fallback: T): T {
   }
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+const isStrings = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string')
+const isOrder = (value: unknown): value is Order => isRecord(value) && Object.values(value).every(item => typeof item === 'string')
+
+function asPrep(value: unknown): Prep | null {
+  if (!isRecord(value) || typeof value.constraints !== 'string' || !isOrder(value.order)
+    || (value.notes !== undefined && typeof value.notes !== 'string') || (value.repeats !== undefined && typeof value.repeats !== 'boolean')
+    || (value.updated !== undefined && (typeof value.updated !== 'number' || !Number.isFinite(value.updated)))) return null
+  return { ...emptyPrep(), ...value } as Prep
+}
+
+function isRecent(value: unknown): value is Recent {
+  return isRecord(value) && typeof value.us === 'string' && typeof value.them === 'string'
+    && (value.bestOf === 3 || value.bestOf === 5) && typeof value.at === 'number' && Number.isFinite(value.at)
+}
+
 /** Read the store; the first time, carry over what the earlier version kept under `fogless.*`. */
 export function loadStore(storage: StorageLike, legacyMatch?: string): Store {
-  const saved = parseJson<Partial<Store> | null>(storage.getItem(STORE_KEY), null)
-  if (saved && saved.v === 1) return { ...emptyStore(), ...saved }
-  const store = emptyStore()
-  const constraints = storage.getItem('fogless.constraints')
-  const filed = parseJson<Order>(storage.getItem('fogless.filed'), {})
-  if (legacyMatch && (constraints || Object.keys(filed).length)) {
-    store.preps[legacyMatch] = { ...emptyPrep(), order: filed, constraints: constraints ?? '', updated: Date.now() }
+  try {
+    const saved = parseJson<Partial<Store> | null>(storage.getItem(STORE_KEY), null)
+    if (saved && saved.v === 1) return {
+      ...emptyStore(), ...saved,
+      preps: isRecord(saved.preps) ? Object.fromEntries(Object.entries(saved.preps).flatMap(([key, value]) => {
+        const prep = asPrep(value)
+        return prep ? [[key, prep]] : []
+      })) : {},
+      pools: isPools(saved.pools) ? saved.pools : {},
+      plans: Array.isArray(saved.plans) ? saved.plans.filter(isPlan) : [],
+      hidden: Array.isArray(saved.hidden) ? saved.hidden.filter((value): value is string => typeof value === 'string') : [],
+      teams: Array.isArray(saved.teams) ? saved.teams.filter(isTeam) : [],
+      recent: Array.isArray(saved.recent) ? saved.recent.filter(isRecent) : [],
+      guided: saved.guided === true,
+      practice: saved.practice === true,
+    }
+    const store = emptyStore()
+    const constraints = storage.getItem('fogless.constraints')
+    const parsed = parseJson<unknown>(storage.getItem('fogless.filed'), {})
+    const filed = isOrder(parsed) ? parsed : {}
+    if (legacyMatch && (constraints || Object.keys(filed).length)) {
+      store.preps[legacyMatch] = { ...emptyPrep(), order: filed, constraints: constraints ?? '', updated: Date.now() }
+    }
+    return store
+  } catch {
+    return emptyStore()
   }
-  return store
 }
 
 export function saveStore(storage: StorageLike, store: Store) {
@@ -120,27 +154,54 @@ export function asShared(value: unknown): Shared | null {
   if (v.v !== 1 || typeof v.us !== 'string' || typeof v.them !== 'string' || v.us === v.them) return null
   const s = v.series
   if (!s || (s.bestOf !== 3 && s.bestOf !== 5) || !Array.isArray(s.teams) || s.teams.length !== 2 || !Array.isArray(s.games) || !s.games.length) return null
+  if (s.replay !== undefined && s.replay !== true) return null
   if (!s.teams.includes(v.us) || !s.teams.includes(v.them)) return null
   for (const g of s.games) {
-    if (!g || typeof g.blue !== 'string' || typeof g.first !== 'string' || !Array.isArray(g.actions)) return null
-    if (g.actions.some(a => !a || typeof a.champion !== 'string' || (a.kind !== 'pick' && a.kind !== 'ban') || typeof a.team !== 'string')) return null
+    if (!g || !s.teams.includes(g.blue) || !s.teams.includes(g.first) || (g.winner !== null && !s.teams.includes(g.winner)) || !Array.isArray(g.actions)) return null
+    if (g.actions.some(a => !a || typeof a.champion !== 'string' || (a.kind !== 'pick' && a.kind !== 'ban') || !s.teams.includes(a.team))) return null
   }
-  const p = v.prep
-  if (!p || typeof p !== 'object' || typeof p.constraints !== 'string' || !p.order || typeof p.order !== 'object') return null
+  const p = asPrep(v.prep)
+  if (!p) return null
   return {
     v: 1, us: v.us, them: v.them, series: s,
-    prep: { ...emptyPrep(), ...p },
-    pools: v.pools && typeof v.pools === 'object' ? v.pools : undefined,
+    prep: p,
+    pools: isPools(v.pools) ? v.pools : undefined,
     plans: Array.isArray(v.plans) ? v.plans.filter(isPlan) : undefined,
-    teams: Array.isArray(v.teams) ? v.teams.filter(t => t && typeof t.id === 'string' && typeof t.name === 'string' && t.players) : undefined,
+    teams: Array.isArray(v.teams) ? v.teams.filter(isTeam) : undefined,
     view: typeof v.view === 'string' ? v.view : undefined,
   }
 }
 
+function isPools(value: unknown): value is PoolEdits {
+  return isRecord(value) && Object.values(value).every(roles => isRecord(roles) && Object.values(roles).every(edit =>
+    isRecord(edit) && (edit.add === undefined || isStrings(edit.add)) && (edit.drop === undefined || isStrings(edit.drop))
+    && (edit.name === undefined || typeof edit.name === 'string')))
+}
+
+function isTeam(value: unknown): value is LibraryTeam {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.name !== 'string' || typeof value.league !== 'string'
+    || typeof value.region !== 'string' || typeof value.games !== 'number' || !Number.isFinite(value.games)
+    || typeof value.last !== 'string' || (value.custom !== undefined && value.custom !== true) || !isRecord(value.players)) return false
+  return Object.values(value.players).every(player => isRecord(player) && typeof player.name === 'string'
+    && typeof player.games === 'number' && Number.isFinite(player.games) && Array.isArray(player.pool)
+    && player.pool.every(row => Array.isArray(row) && row.length === 2 && typeof row[0] === 'string' && typeof row[1] === 'number' && Number.isFinite(row[1])))
+}
+
+function isTest(value: unknown, depth = 0): boolean {
+  if (!isRecord(value) || depth > 64) return false
+  if ('any' in value) return Array.isArray(value.any) && value.any.every(test => isTest(test, depth + 1))
+  if ('all' in value) return Array.isArray(value.all) && value.all.every(test => isTest(test, depth + 1))
+  if ('tag' in value) return isStrings(value.tag)
+  return typeof value.trait === 'string' && (value.min === undefined || (typeof value.min === 'number' && Number.isFinite(value.min)))
+    && (value.max === undefined || (typeof value.max === 'number' && Number.isFinite(value.max)))
+}
+
 export function isPlan(value: unknown): value is Plan {
-  const p = value as Plan
-  return !!p && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.short === 'string' && Array.isArray(p.requires)
-    && p.requires.every(r => r && Array.isArray(r.roles) && typeof r.count === 'number' && !!r.test)
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.name !== 'string' || typeof value.short !== 'string'
+    || typeof value.does !== 'string' || !isStrings(value.choices) || !Array.isArray(value.requires)) return false
+  return value.requires.every(r => isRecord(r) && typeof r.id === 'string' && typeof r.label === 'string' && isStrings(r.roles)
+    && r.roles.every(role => ['top', 'jungle', 'mid', 'bot', 'support'].includes(role))
+    && typeof r.count === 'number' && Number.isFinite(r.count) && ['pro', 'soloq', 'tag'].includes(r.evidence as string) && isTest(r.test))
 }
 
 /** A file name for an exported prep. */

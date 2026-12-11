@@ -189,6 +189,23 @@ function Workspace({ base }: { base: Pack }) {
     }
   }, [suggesting, waiting, prep.order, prep.repeats, pack, series, us, parsed, plans, theirBurns, setPrep, pushToast])
 
+  // a matchup opened with no prep gets a suggested order once the simulation's likely burns are in
+  const autoSuggested = useRef(new Set<string>())
+  const autoSuggest = params.get('suggest') !== '0'
+  useEffect(() => {
+    if (!autoSuggest || view !== 'plan' || waiting || store.preps[key] || autoSuggested.current.has(key)) return
+    if (firstOpenGame(series) > series.bestOf) return
+    if (firstOpenGame(series) < series.bestOf && !outlook?.burnsBefore) return
+    autoSuggested.current.add(key)
+    let live = true
+    void suggest(pack, series, us, parsed.constraints, plans, { theirBurns, distinct: true }).then(found => {
+      if (!live || !found) return
+      setStore(st => (st.preps[key] ? st : { ...st, preps: { ...st.preps, [key]: { ...emptyPrep(), order: found.order, updated: Date.now() } } }))
+      pushToast('Burn Order suggested an order for this matchup. Change any game, or clear it.', { label: 'Clear', run: () => setPrep(p => ({ ...p, order: {} })) })
+    })
+    return () => { live = false }
+  }, [autoSuggest, view, waiting, store.preps, key, series, outlook, pack, us, parsed, plans, theirBurns, pushToast, setPrep])
+
   // share, export, import
   const shared = useCallback((): Shared => ({
     v: 1, us, them, series, prep, view,

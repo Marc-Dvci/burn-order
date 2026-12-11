@@ -203,7 +203,12 @@ export function burnOrder(pack: Pack, series: SeriesState, team: string, order: 
     const keeps = comfortable.open
       ? (Object.values(comfortable.best).filter(Boolean) as string[])
         .filter(c => !picked.includes(c) && lean[i].has(c))
-        .map(c => ({ champion: c, games: lean[i].get(c)!.games }))
+        .map(c => ({ champion: c, games: lean[i].get(c)!.games.filter(game => {
+          const j = filed.findIndex(f => f.game === game)
+          const candidates = withoutChampions(filed[j].inputs.candidates, burnedBefore(filed, cells, j))
+          return filed[j].plan.requires.some(req => carriers(req, candidates).some(carrier => carrier.champion === c))
+        }) }))
+        .filter(keep => keep.games.length > 0)
       : []
     steps.push({ game, plan: f.plan, cell, alone, costs, keeps })
   }
@@ -278,7 +283,11 @@ export async function suggest(pack: Pack, series: SeriesState, team: string, con
     }
     await walk(0, none, {}, 0, 0)
     const hit = found as { order: Order; total: number; breadth: number } | null
-    if (hit) return { ...hit, floor: bar, steps: burnOrder(pack, series, team, hit.order, constraints, plans, { theirBurns }), explored }
+    if (hit) {
+      // report the order as it plays with steering, which is what the strip shows
+      const steps = burnOrder(pack, series, team, hit.order, constraints, plans, { theirBurns })
+      return { order: hit.order, ...scoreOf(steps), steps, explored }
+    }
   }
   return null
 }

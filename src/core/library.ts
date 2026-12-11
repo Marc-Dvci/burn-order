@@ -34,7 +34,7 @@ const everyChampion = new WeakMap<Pack, string[]>()
  * the rest of Data Dragon's list. The forecast gives the others no probability, but the draft,
  * the pools and the plan board take them like any other.
  */
-export function allChampions(pack: Pack): string[] {
+export function allChampions(pack: Pack): readonly string[] {
   let list = everyChampion.get(pack)
   if (!list) {
     list = [...new Set([...pack.champions, ...Object.keys(ddragon.ids)])].sort((a, b) => a.localeCompare(b))
@@ -96,7 +96,8 @@ export function augment(pack: Pack, teams: readonly LibraryTeam[] = [], edits: P
       if (!p) continue
       const id = `${team.id}:${role}`
       roster[role] = id
-      memory.players[id] = { name: p.name || role, games: p.games, pool: Object.fromEntries(p.pool) }
+      // a typed team's champions have no stage games yet: count each once so the forecast's pool features see them
+      memory.players[id] = { name: p.name || role, games: p.games, pool: Object.fromEntries(p.pool.map(([c, n]) => [c, team.custom ? Math.max(n, 1) : n])) }
       out[role] = { player: id, name: p.name || role, pool: p.pool.map(([c, n]) => [c, n, 0] as PoolRow) }
     }
     memory.rosters[team.id] = roster
@@ -115,9 +116,11 @@ export function augment(pack: Pack, teams: readonly LibraryTeam[] = [], edits: P
       const player = memory.players[entry.player]
       if (player) {
         const counts = { ...player.pool }
-        for (const c of edit.drop ?? []) delete counts[c]
-        for (const c of edit.add ?? []) counts[c] = Math.max(counts[c] ?? 0, 1)
-        memory.players[entry.player] = { ...player, pool: counts }
+        const drop = new Set(edit.drop ?? [])
+        for (const c of drop) delete counts[c]
+        // as in editPool: a champion both added and dropped stays out
+        for (const c of edit.add ?? []) if (!drop.has(c)) counts[c] = Math.max(counts[c] ?? 0, 1)
+        memory.players[entry.player] = { ...player, name: edit.name || player.name, pool: counts }
       }
     }
     pools[team] = next

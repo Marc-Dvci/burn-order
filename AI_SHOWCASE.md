@@ -11,7 +11,8 @@ it went into the repository.
 | Fixes with regression tests | Junie CLI | 5.8 min | USD 0.16 | 9 findings fixed in 8 changes, 9 new tests, no forecast probability changed |
 | Strict types for the Python pipeline | Junie in Air, inside PyCharm | 5.1 min | USD 0.17 | mypy errors 55 to 0; pack and parity fixture byte-identical |
 | Qodana's findings in the pipeline | Junie CLI | 30.0 min | USD 0.59 | 14 findings fixed; Qodana's own linter reports none |
-| **Five sessions** | | **59.6 min** | **USD 1.65** | |
+| Property tests and review of the burn order, shared preps and the library merge | Junie CLI | 11.1 min | USD 1.03 | 31 properties; 3 bugs fixed, 1 confirmed by turning its property red without the fix; 2 more reported and fixed by me |
+| **Six sessions** | | **70.7 min** | **USD 2.68** | |
 
 ## The setup
 
@@ -43,9 +44,9 @@ Junie read the rules module and the existing tests, pinned fast-check 4.11.0, an
 | The series ends exactly at a winning majority | 100 series |
 | Undo returns exactly the previous state | 100 series |
 | Every unavailable champion is refused at every slot | 100 series |
+| Each shipped calibration stays inside (0, 1) and rises with the simulated share | 1,000 cases |
 
 The six series properties share one seed, so each checks the same 100 generated series.
-| Each shipped calibration stays inside (0, 1) and rises with the simulated share | 1,000 cases |
 
 It found no counterexample. To make sure the properties catch a broken rule, I broke `series.ts` three ways:
 Game 1 picks never burned, a series that runs past its majority, and an undo that drops the wrong action.
@@ -112,6 +113,35 @@ Junie fixed them with annotations, casts and narrowing checks, then ran Qodana's
 (`jetbrains/qodana-python-community:2026.3`) locally to confirm zero findings, with mypy, Ruff and pytest
 passing. I rebuilt the data pack and the parity fixture once more: both are byte-identical.
 
+## Session 6: properties for the burn order, shared preps and the library
+
+The product pass of 11 December added the burn order (`src/core/burn.ts`), shared preps and the saved store
+(`src/core/prep.ts`) and the merge of library teams and pool edits into the pack (`src/core/library.ts`). I
+gave Junie the three modules with the same rules as before: write properties with a fixed seed, do not weaken a
+failing one, fix a real bug with the smallest change and keep the property as its regression test, and change
+no forecast probability and no number the README quotes. The prompt, shortened, is at the end of this page.
+
+Junie wrote [`burn.property.test.ts`](tests/unit/burn.property.test.ts) (200 random orders over the showcase
+series, with and without the opponent's likely burns, and 1,000 share maps),
+[`prep.property.test.ts`](tests/unit/prep.property.test.ts) (19 properties of share links and the saved store,
+200 runs each) and [`library.property.test.ts`](tests/unit/library.property.test.ts) (10 properties, 1,000 runs).
+What they found:
+
+- **A stale "Keeps" line.** In Game 1 of the showcase with mid-jungle, topside, split and early filed, the strip
+  said a draft kept Ambessa for a later game that an earlier filed draft had already spent her in. Junie now
+  checks each kept game against the champions burned before it. I put the old line back: the property fails on
+  the same counterexample, and passes with the fix.
+- **Shared preps and the saved store trusted too much.** Shrunk cases included a null notes field, an outsider as
+  first drafter, a plan whose test was `true`, `replay: false`, and a saved store with `preps: null`. Each is now
+  rejected or dropped field by field, keeping the valid entries.
+- **A renamed player kept the old name in the forecast's memory.** Fixed in the merge.
+
+Junie also reported two things it left alone to keep forecast probabilities unchanged: a champion both added and
+dropped in one edit stayed in the forecast's pool while the board dropped it, and the suggestion's score was
+computed on unsteered drafts. Neither changes a shipped number, so I fixed both: drops now win in both places,
+and the suggestion reports the score of the order as the strip shows it. I also gave a typed team's champions
+one game each in the forecast's pools, since a team typed in has no stage games yet.
+
 ## PyCharm's inspector and Qodana
 
 PyCharm's command-line inspector ran the project's inspection profile (then named `Fogless`) over the Python pipeline. It found names shadowed
@@ -157,5 +187,15 @@ chance is exactly 0 when the event cannot happen; (4) the series chance is at le
 Games 3 to 5; (7) ban explanations name the opponent's player; (8) the double space in "banned earlier this
 series". One regression test each. Do not change the forecast, the simulation, the calibration, the data or the
 parity fixture.
+
+**Session 6.** Add property-based tests for the burn order, the shared-prep codec and the library merge, then
+review those three modules. For random burn orders over the showcase series: no champion drafted in two filed
+games or burned by the real games; every filed draft executes its plan; a filed game is never deeper than the
+same plan with only the real burns; every cost points to a later game with fewer bans after than before; every
+kept champion is outside the draft and needed later; with the opponent's likely burns given, no draft uses one.
+Shares to likely burns: the rounded sum, in descending order. Share links round-trip and `asShared` never throws.
+The merge never changes the pack it is given, and drops and adds land where they should. If a property fails, do
+not weaken it: fix a real bug with the smallest change and keep the property. Change no forecast probability and
+no number the README quotes. Run `npx tsc -b` and `npm test`.
 
 </details>

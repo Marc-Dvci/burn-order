@@ -25,7 +25,7 @@ test('a first visit opens the four-step guide once', async ({ page }) => {
 })
 
 test('the burn order counts our own earlier drafts and says what each one costs', async ({ page }) => {
-  await page.goto('/?view=plan&game=1&slot=0')
+  await page.goto('/?view=plan&game=1&slot=0&suggest=0')
   await page.getByLabel('Plan for Game 1').selectOption({ label: 'Engage' })
   await page.getByLabel('Plan for Game 2').selectOption({ label: 'Mid-jungle' })
   const g1 = page.locator('.burn-game').nth(0)
@@ -38,7 +38,7 @@ test('the burn order counts our own earlier drafts and says what each one costs'
 })
 
 test('a suggested burn order fills every game ahead and can be undone', async ({ page }) => {
-  await page.goto('/?view=plan&game=3&slot=0')
+  await page.goto('/?view=plan&game=3&slot=0&suggest=0')
   await expect(page.locator('.burn-lede')).toContainText('likeliest picks', { timeout: 20_000 })
   await page.getByRole('button', { name: 'Suggest an order' }).click()
   await expect(toast(page, 'Suggested an order')).toBeVisible({ timeout: 15_000 })
@@ -49,7 +49,7 @@ test('a suggested burn order fills every game ahead and can be undone', async ({
 })
 
 test('Ctrl+K finds a team in the league library and starts a series against it', async ({ page }) => {
-  await page.goto('/?view=plan&game=4&slot=0')
+  await page.goto('/?view=plan&game=4&slot=0&suggest=0')
   await board(page)
   await page.keyboard.press('Control+k')
   const box = page.getByRole('combobox', { name: 'Search commands' })
@@ -65,7 +65,7 @@ test('Ctrl+K finds a team in the league library and starts a series against it',
 })
 
 test('a new series against any team is set up from the dialog', async ({ page }) => {
-  await page.goto('/?view=plan&game=4&slot=0')
+  await page.goto('/?view=plan&game=4&slot=0&suggest=0')
   await board(page)
   await page.keyboard.press('n')
   const dialog = page.getByRole('dialog', { name: 'New series' })
@@ -82,7 +82,7 @@ test('a new series against any team is set up from the dialog', async ({ page })
 })
 
 test('dropping a champion from a pool closes the plan that hung on it, and practising one reopens it', async ({ page }) => {
-  await page.goto('/?view=plan&game=5&slot=0')
+  await page.goto('/?view=plan&game=5&slot=0&suggest=0')
   await expect(page.getByRole('button', { name: /^Split, Game 5: FlyQuest closes it with 1 ban/ })).toBeVisible()
   await page.locator('table.plan-board.is-us').getByRole('button', { name: 'Edit pools' }).click()
   const dialog = page.getByRole('dialog', { name: 'Cloud9 Kia: player pools' })
@@ -98,7 +98,7 @@ test('dropping a champion from a pool closes the plan that hung on it, and pract
 })
 
 test('a plan written by the coach joins both boards', async ({ page }) => {
-  await page.goto('/?view=plan&game=4&slot=0')
+  await page.goto('/?view=plan&game=4&slot=0&suggest=0')
   await page.getByRole('button', { name: 'Edit plans' }).click()
   const dialog = page.getByRole('dialog', { name: 'Plans' })
   await dialog.getByRole('button', { name: 'New plan' }).click()
@@ -113,7 +113,7 @@ test('a plan written by the coach joins both boards', async ({ page }) => {
 
 test('a shared link carries the burn order and the limits to another browser', async ({ page, context, browser }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.goto('/?view=plan&game=4&slot=0')
+  await page.goto('/?view=plan&game=4&slot=0&suggest=0')
   await page.getByLabel('Plan for Game 5').selectOption({ label: 'Engage' })
   await limits(page).fill('Thanatos: melee only')
   await page.locator('h1').click()
@@ -133,7 +133,7 @@ test('a shared link carries the burn order and the limits to another browser', a
 })
 
 test('the board works from the keyboard', async ({ page }) => {
-  await page.goto('/?view=plan&game=4&slot=0')
+  await page.goto('/?view=plan&game=4&slot=0&suggest=0')
   await page.locator('table.plan-board.is-us').getByRole('button', { name: /^Mid-jungle, Game 4:/ }).click()
   await page.keyboard.press('ArrowRight')
   await expect(page.locator('table.plan-board.is-us').getByRole('button', { name: /^Mid-jungle, Game 5:/ })).toBeFocused()
@@ -152,7 +152,7 @@ test('the board works from the keyboard', async ({ page }) => {
 })
 
 test('in practice mode the opponent drafts itself', async ({ page }) => {
-  await page.goto('/?view=draft&game=4&slot=0')
+  await page.goto('/?view=draft&game=4&slot=0&suggest=0')
   await page.getByRole('checkbox', { name: /Practice: FlyQuest drafts itself/ }).check()
   const search = page.getByRole('textbox', { name: 'Find a champion' })
   await search.fill('ahri')
@@ -162,9 +162,21 @@ test('in practice mode the opponent drafts itself', async ({ page }) => {
 })
 
 test('a champion outside the GRID games can still be drafted', async ({ page }) => {
-  await page.goto('/?view=draft&game=4&slot=0')
+  await page.goto('/?view=draft&game=4&slot=0&suggest=0')
   const search = page.getByRole('textbox', { name: 'Find a champion' })
   await search.fill('kayn')
   await search.press('Enter')
   await expect(page.locator('.slot.is-done .slot-name')).toHaveText('Kayn')
+})
+
+test('a matchup opened with no prep comes with a suggested burn order, which Clear empties', async ({ page }) => {
+  await page.goto('/?view=plan&game=3&slot=0')
+  await expect(toast(page, 'suggested an order for this matchup')).toBeVisible({ timeout: 20_000 })
+  for (const g of [3, 4, 5]) await expect(page.getByLabel(`Plan for Game ${g}`)).not.toHaveValue('')
+  await expect(page.locator('.burn-summary')).toBeVisible()
+  await toast(page, 'suggested an order for this matchup').getByRole('button', { name: 'Clear' }).click()
+  for (const g of [3, 4, 5]) await expect(page.getByLabel(`Plan for Game ${g}`)).toHaveValue('')
+  await page.reload()
+  await page.waitForTimeout(3000)
+  for (const g of [3, 4, 5]) await expect(page.getByLabel(`Plan for Game ${g}`)).toHaveValue('')
 })
