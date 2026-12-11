@@ -5,7 +5,8 @@ import { ROLES, type Kind, type Pack, type Role } from './pack'
 import type { Outlook } from './simulate'
 import { current, otherTeam, picksOf, turnOf, unavailable, type SeriesState } from './series'
 
-export type Proof = { player: string; role: Role; games: number; wins: number }
+/** A player's games on a champion; `wins` is null when the games come from pools without results (league library, edits). */
+export type Proof = { player: string; role: Role; games: number; wins: number | null }
 
 export type Want = {
   champion: string
@@ -21,10 +22,21 @@ export type Want = {
   takeable: boolean
 }
 
+/** For a team outside the GRID data: the player whose pool has the champion, with its stage games. */
+function poolProof(pack: Pack, team: string, champion: string, roles: readonly Role[]): Proof | null {
+  let best: Proof | null = null
+  for (const role of roles) {
+    const entry = pack.plans?.pools[team]?.[role]
+    const hit = entry?.pool.find(([c]) => c === champion)
+    if (entry && hit && hit[1] >= 1 && (!best || hit[1] > best.games)) best = { player: entry.name, role, games: hit[1], wins: null }
+  }
+  return best
+}
+
 /** Season games and wins of a team's player on a champion, from the scouting tables. */
 export function proof(pack: Pack, team: string, champion: string, roles: readonly Role[] = ROLES): Proof | null {
   const scout = pack.scout[team]
-  if (!scout) return null
+  if (!scout) return poolProof(pack, team, champion, roles)
   let best: Proof | null = null
   for (const [player, row] of Object.entries(scout.players)) {
     for (const role of roles) {

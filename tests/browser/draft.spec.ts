@@ -51,8 +51,9 @@ test('playing the real draft ranks each action and undo restores the slot', asyn
 
 test('typing a name and pressing Enter enters it', async ({ page }) => {
   await page.goto('/?view=series&game=4&slot=0')
-  await page.getByPlaceholder('Enter any legal ban').fill('ahr')
-  await page.getByPlaceholder('Enter any legal ban').press('Enter')
+  const search = page.getByRole('textbox', { name: 'Find a champion' })
+  await search.fill('ahr')
+  await search.press('Enter')
   await expect(page.locator('.slot.is-done .slot-name')).toHaveText('Ahri')
 })
 

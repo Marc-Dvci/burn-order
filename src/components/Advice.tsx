@@ -52,11 +52,11 @@ function WantRow({ want, next, slots }: { want: Want; next: 'pick' | 'ban' | nul
       <Portrait champion={want.champion} size={36} eager decorative />
       <span className="want-main">
         <span className="want-name">{want.champion}</span>
-        <span className="want-proof">{theirs ? `${theirs.player} · ${ROLE_LABEL[theirs.role]} · ${games(theirs.games)}, ${theirs.wins}–${theirs.games - theirs.wins}` : 'not in their pools this season'}</span>
+        <span className="want-proof">{theirs ? `${theirs.player} · ${ROLE_LABEL[theirs.role]} · ${games(theirs.games)}${theirs.wins === null ? '' : `, ${theirs.wins}–${theirs.games - theirs.wins}`}` : 'not in their pools this season'}</span>
         <span className="want-option">
           <b>{option.label}</b>
           {option.kind === 'take' || option.kind === 'ban or take'
-            ? <> · {ours!.player} {games(ours!.games)}, {ours!.wins}–{ours!.games - ours!.wins} · you would play it later in {percent(want.ourLater)}</>
+            ? <> · {ours!.player} {games(ours!.games)}{ours!.wins === null ? '' : `, ${ours!.wins}–${ours!.games - ours!.wins}`} · you would play it later in {percent(want.ourLater)}</>
             : option.kind === 'expect' ? ' · no ban left for you this game' : ours ? ` · ${ours.player} ${games(ours.games)}` : ''}
         </span>
       </span>

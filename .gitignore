@@ -29,6 +29,7 @@ stl-grid-starter/
 *.sqlite
 *.duckdb
 /03_*.md
+/04_*.md
 /film/
 .coverage
 coverage-python.md

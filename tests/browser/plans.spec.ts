@@ -33,12 +33,12 @@ test('a player limit typed by the coach closes the plan it breaks', async ({ pag
   await expect(page.locator('.limit-chips li.is-error')).toContainText('Faker')
 })
 
-test('a plan filed on the board follows the draft live in the Series view', async ({ page }) => {
+test('a plan filed on the board follows the draft live in the Draft view', async ({ page }) => {
   await page.goto('/?game=5&slot=6')
   await page.getByRole('button', { name: /^Split, Game 5:/ }).first().click()
   await page.getByRole('button', { name: 'File for Game 5' }).click()
   await expect(page.locator('table.plan-board.is-us thead')).toContainText('Split')
-  await page.getByRole('button', { name: 'Series', exact: true }).click()
+  await page.getByRole('button', { name: 'Draft', exact: true }).click()
   const live = page.locator('.plan-live')
   await expect(live).toContainText('Split')
   await expect(live).toContainText('1 ban to close')

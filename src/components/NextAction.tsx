@@ -5,6 +5,8 @@ import type { Pack, Role } from '../core/pack'
 import { percent, ROLE_LABEL } from '../core/scout'
 import type { Unavailable } from '../core/series'
 import { Portrait } from './Portrait'
+import { searchChampions } from '../core/search'
+import { allChampions } from '../core/library'
 
 type Props = {
   pack: Pack
@@ -27,18 +29,18 @@ export function NextAction({ pack, state, us, gone, real, onCommit }: Props) {
   const team = pack.memory.teams[state.team]?.name ?? state.team
   const enemy = pack.memory.teams[state.enemy]?.name ?? state.enemy
   const verb = state.kind === 'pick' ? 'pick' : 'ban'
-  const filtered = pack.champions.filter(c =>
-    c.toLowerCase().includes(query.trim().toLowerCase())
-    && (role === 'all' || (pack.priors[c]?.[role] ?? 0) >= 0.1))
-  const q = query.trim().toLowerCase()
-  const legal = filtered.filter(c => !gone.has(c)).sort((a, b) => Number(!a.toLowerCase().startsWith(q)) - Number(!b.toLowerCase().startsWith(q)))
+  const inRole = (c: string) => role === 'all' || (pack.priors[c]?.[role] ?? 0) >= 0.1
+  const everyone = allChampions(pack)
+  const found = useMemo(() => (query.trim() ? searchChampions(query, everyone, 200) : null), [query, everyone])
+  const filtered = (found ?? everyone).filter(c => inRole(c) || (role !== 'all' && !pack.priors[c]))
+  const legal = filtered.filter(c => !gone.has(c))
   const reason = (u: Unavailable) => u.reason === 'burned' ? `Played in Game ${u.game}` : u.reason === 'banned' ? 'Banned this game' : 'Picked this game'
   return (
     <section className="next" aria-labelledby="next-title">
       <header className="next-head">
         <p className="eyebrow">Slot {state.index + 1} of 20 · Game {state.number}</p>
         <h2 id="next-title"><span className={ours ? 'us' : 'them'}>{team}</span> to {verb}</h2>
-        <p className="next-sub">{ours ? `What ${enemy} can expect from you, from your own drafts` : `What Fogless expects ${team} to ${verb}`}</p>
+        <p className="next-sub">{ours ? `What ${enemy} can expect from you, from your own drafts` : `What Burn Order expects ${team} to ${verb}`}</p>
       </header>
       <ol className="forecast" aria-label="Forecast">
         {top.map((choice, i) => (
@@ -61,7 +63,8 @@ export function NextAction({ pack, state, us, gone, real, onCommit }: Props) {
         <div className="picker-controls">
           <label className="search">
             <span className="sr-only">Find a champion</span>
-            <input value={query} onChange={e => setQuery(e.target.value)} placeholder={`Enter any legal ${verb}`}
+            <input value={query} onChange={e => setQuery(e.target.value)} placeholder={`Find any legal ${verb}: name or short name (tf, j4)`} aria-keyshortcuts="/"
+              aria-describedby="picker-hint" 
               onKeyDown={e => { if (e.key === 'Enter' && legal[0]) { onCommit(legal[0]); setQuery('') } }} />
           </label>
           <div className="roles" role="group" aria-label="Filter by role">
@@ -77,6 +80,7 @@ export function NextAction({ pack, state, us, gone, real, onCommit }: Props) {
             </button>
           )}
         </div>
+        <p id="picker-hint" className="picker-hint">{query.trim() ? (legal[0] ? <>Enter {verb}s <b>{legal[0]}</b></> : 'No legal champion matches') : 'Press / to search; Enter commits the first match'}</p>
         <ul className="picker-grid" aria-label="Champions">
           {filtered.map(c => {
             const u = gone.get(c)

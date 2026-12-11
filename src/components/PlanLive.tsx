@@ -3,16 +3,17 @@ import { ourNext } from '../core/advice'
 import { cellFor, habitShare, inputsFor, tier, type Cell } from '../core/board'
 import type { Constraint } from '../core/constraints'
 import type { Pack } from '../core/pack'
-import { PLANS } from '../core/plans'
+import type { Plan } from '../core/plans'
+import type { Order } from '../core/burn'
 import { otherTeam, type SeriesState } from '../core/series'
 import { Portrait } from './Portrait'
 
-type Props = { pack: Pack; series: SeriesState; us: string; constraints: Constraint[]; filed: Record<number, string>; onPlans: () => void }
+type Props = { pack: Pack; series: SeriesState; us: string; constraints: Constraint[]; order: Order; plans: Plan[]; onPlans: () => void }
 
 const bansText = (c: Cell) => (!c.open ? 'closed' : c.bans === null ? '5+ bans to close' : `${c.bans} ban${c.bans === 1 ? '' : 's'} to close`)
 
 /** The filed plan and the opponent's likeliest plan, live at the current slot of the draft. */
-export function PlanLive({ pack, series, us, constraints, filed, onPlans }: Props) {
+export function PlanLive({ pack, series, us, constraints, order: filed, plans: PLANS, onPlans }: Props) {
   const them = otherTeam(series, us)
   const name = (team: string) => pack.memory.teams[team]?.name ?? team
   const index = series.games.length - 1
@@ -20,11 +21,11 @@ export function PlanLive({ pack, series, us, constraints, filed, onPlans }: Prop
   const ours = useMemo(() => {
     const inputs = inputsFor(pack, series, us, index, constraints)
     return { inputs, cells: PLANS.map(p => cellFor(p, game, inputs)) }
-  }, [pack, series, us, index, game, constraints])
+  }, [pack, series, us, index, game, constraints, PLANS])
   const theirs = useMemo(() => {
     const inputs = inputsFor(pack, series, them, index)
     return PLANS.map(p => cellFor(p, game, inputs))
-  }, [pack, series, them, index, game])
+  }, [pack, series, them, index, game, PLANS])
   if (!pack.plans || series.games[index].winner) return null
   const filedIndex = PLANS.findIndex(p => p.id === filed[game])
   const depth = (c: Cell) => (!c.open ? -1 : c.bans ?? 6)

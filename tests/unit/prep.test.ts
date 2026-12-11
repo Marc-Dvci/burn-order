@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest'
+import { rank } from '../../src/components/Palette'
+import { asShared, decodeShared, emptyPrep, emptyStore, encodeShared, fileName, isPlan, loadStore, matchKey, remember, saveStore, type Shared } from '../../src/core/prep'
+import { PLANS } from '../../src/core/plans'
+
+class Memory {
+  data = new Map<string, string>()
+  getItem(k: string) { return this.data.get(k) ?? null }
+  setItem(k: string, v: string) { this.data.set(k, v) }
+  removeItem(k: string) { this.data.delete(k) }
+}
+
+const shared: Shared = {
+  v: 1, us: 'a', them: 'b',
+  series: { bestOf: 5, teams: ['a', 'b'], games: [{ blue: 'b', first: 'a', actions: [{ team: 'a', kind: 'ban', champion: 'Rell' }], winner: null }] },
+  prep: { ...emptyPrep(), order: { 1: 'engage', 3: 'pick' }, constraints: 'Thanatos: melee only', notes: 'Ban Rell first.' },
+  pools: { a: { top: { add: ['Jax'] } } },
+  plans: [{ ...PLANS[0], id: 'my-mid', short: 'Mid*' }],
+  view: 'plan',
+}
+
+describe('the prep store', () => {
+  it('carries over what the earlier version kept, then forgets the old keys', () => {
+    const storage = new Memory()
+    storage.setItem('fogless.constraints', 'mid: no assassins')
+    storage.setItem('fogless.filed', JSON.stringify({ 4: 'split' }))
+    const store = loadStore(storage, matchKey('a', 'b'))
+    expect(store.preps['a|b']).toMatchObject({ constraints: 'mid: no assassins', order: { 4: 'split' } })
+    saveStore(storage, store)
+    expect(storage.getItem('fogless.filed')).toBeNull()
+    expect(loadStore(storage).preps['a|b'].constraints).toBe('mid: no assassins')
+  })
+
+  it('starts empty on a damaged store and keeps the eight most recent matchups, newest first', () => {
+    const storage = new Memory()
+    storage.setItem('burnorder.v1', '{not json')
+    let store = loadStore(storage)
+    expect(store).toEqual(emptyStore())
+    for (let i = 0; i < 10; i++) store = remember(store, { us: 'a', them: `t${i}`, bestOf: 5 }, i)
+    store = remember(store, { us: 'a', them: 't3', bestOf: 3 }, 99)
+    expect(store.recent.length).toBe(8)
+    expect(store.recent[0]).toMatchObject({ them: 't3', bestOf: 3 })
+    expect(store.recent.filter(r => r.them === 't3').length).toBe(1)
+  })
+})
+
+describe('shared preps', () => {
+  it('survive a round trip through a link', async () => {
+    const code = await encodeShared(shared)
+    expect(code).toMatch(/^[A-Za-z0-9_-]+$/)
+    expect(await decodeShared(code)).toEqual({ ...shared, teams: undefined })
+  })
+
+  it('refuse cut links and foreign objects', async () => {
+    const code = await encodeShared(shared)
+    expect(await decodeShared(code.slice(0, code.length / 2))).toBeNull()
+    expect(await decodeShared('not a prep')).toBeNull()
+    expect(asShared({ v: 2 })).toBeNull()
+    expect(asShared({ ...shared, them: 'a' })).toBeNull()
+    expect(asShared({ ...shared, series: { ...shared.series, teams: ['a', 'c'] } })).toBeNull()
+    expect(asShared({ ...shared, series: { ...shared.series, games: [{ blue: 'b', first: 'a', actions: [{ kind: 'steal' }] }] } })).toBeNull()
+  })
+
+  it('drops plans that are not plans', () => {
+    const read = asShared({ ...shared, plans: [PLANS[1], { id: 'x' }] })!
+    expect(read.plans!.map(p => p.id)).toEqual([PLANS[1].id])
+    expect(isPlan(PLANS[0])).toBe(true)
+  })
+
+  it('names an exported file after the teams', () => {
+    expect(fileName('Cloud9 Kia', 'Gen.G')).toBe('burn-order-cloud9-kia-vs-gen.g.json')
+  })
+})
+
+describe('palette ranking', () => {
+  it('puts word starts before substrings before scattered letters', () => {
+    expect(rank('', 'anything')).toBe(0)
+    expect(rank('gen', 'Gen.G')).toBe(0)
+    expect(rank('geng', 'Gen.G')).toBe(0)
+    expect(rank('burn', 'Suggest a burn order')).toBe(1)
+    expect(rank('urn', 'Suggest a burn order')).toBe(2)
+    expect(rank('sbo', 'Suggest a burn order')).toBe(3)
+    expect(rank('zzz', 'Suggest a burn order')).toBeNull()
+  })
+})

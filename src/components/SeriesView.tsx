@@ -7,11 +7,12 @@ import { Advice } from './Advice'
 import { DraftBoard } from './DraftBoard'
 import { EarlyGame } from './EarlyGame'
 import { Ledger } from './Ledger'
-import { NewSeries } from './NewSeries'
 import { NextAction } from './NextAction'
 import { PlanLive } from './PlanLive'
 import { Portrait } from './Portrait'
 import type { Constraint } from '../core/constraints'
+import type { Order } from '../core/burn'
+import type { Plan } from '../core/plans'
 
 type Props = {
   pack: Pack
@@ -26,12 +27,15 @@ type Props = {
   onUndo: () => void
   onRedo: () => void
   onScout: () => void
-  onStart: (series: SeriesState, us: string) => void
+  onNewSeries: () => void
   onSwap: () => void
+  practice: boolean
+  onPractice: (on: boolean) => void
   canUndo: boolean
   canRedo: boolean
   constraints: Constraint[]
-  filed: Record<number, string>
+  order: Order
+  plans: Plan[]
   onPlans: () => void
 }
 
@@ -73,10 +77,13 @@ export function SeriesView(props: Props) {
           <span className="them">{name(them)}</span>
         </div>
         <div className="match-meta">
-          {replaying && show ? `${show.event.replace(' - ', ' · ')} · ${show.stage} · ${show.date} · Patch ${show.patch} · Best of ${series.bestOf}` : `Practice series · Best of ${series.bestOf} · data as of ${pack.asOf}`}
+          {replaying && show ? `${show.event.replace(' - ', ' · ')} · ${show.stage} · ${show.date} · Patch ${show.patch} · Best of ${series.bestOf}` : `Your series · Best of ${series.bestOf} · forecast data as of ${pack.asOf}`}
           <span className="match-tools">
             <button type="button" className="link" onClick={props.onSwap}>View as {name(them)}</button>
-            <NewSeries pack={pack} us={us} them={them} onStart={props.onStart} />
+            <button type="button" className="link" onClick={props.onNewSeries}>New series</button>
+            <label className="switch" title={`${name(them)} drafts from the forecast, sampling its five likeliest choices`}>
+              <input type="checkbox" checked={props.practice} onChange={e => props.onPractice(e.target.checked)} /> Practice: {name(them)} drafts itself
+            </label>
           </span>
         </div>
         <nav className="games" aria-label="Games">
@@ -122,7 +129,7 @@ export function SeriesView(props: Props) {
             : <GameEnd {...props} />}
         </div>
         <div className="col-advice">
-          <PlanLive pack={pack} series={series} us={us} constraints={props.constraints} filed={props.filed} onPlans={props.onPlans} />
+          <PlanLive pack={pack} series={series} us={us} constraints={props.constraints} order={props.order} plans={props.plans} onPlans={props.onPlans} />
           <Advice pack={pack} series={series} us={us} outlook={props.outlook} pending={props.pending} />
           <EarlyGame pack={pack} series={series} us={us} onScout={props.onScout} />
         </div>

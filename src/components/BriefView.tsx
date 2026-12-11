@@ -4,11 +4,17 @@ import { fearlessShift, percent, poolsInSeries, repeatedBans, ROLE_LABEL } from 
 import { burned, current, otherTeam, unavailable, wins, type SeriesState } from '../core/series'
 import type { Outlook } from '../core/simulate'
 import { Portrait } from './Portrait'
+import { ourBansLeft } from '../core/advice'
+import { bansAgainst } from '../core/board'
+import { depth, depthText, type BurnStep } from '../core/burn'
+import { ROLES } from '../core/pack'
+import type { Plan } from '../core/plans'
+import { PRODUCT } from './Brand'
 
-type Props = { pack: Pack; series: SeriesState; us: string; outlook: Outlook | null }
+type Props = { pack: Pack; series: SeriesState; us: string; outlook: Outlook | null; plans: Plan[]; steps: BurnStep[]; notes: string }
 
 /** One printable page for the next game: what is gone, what they want with one option each, who runs thin. */
-export function BriefView({ pack, series, us, outlook }: Props) {
+export function BriefView({ pack, series, us, outlook, plans, steps, notes }: Props) {
   const them = otherTeam(series, us)
   const name = (team: string) => pack.memory.teams[team]?.name ?? team
   const game = current(series)
@@ -20,7 +26,10 @@ export function BriefView({ pack, series, us, outlook }: Props) {
   const macro = scout?.macro[side]
   const thin = (team: string) => poolsInSeries(pack, team, gone).sort((a, b) => a.left - b.left).slice(0, 3)
   const bans = scout ? repeatedBans(scout, 60).filter(b => !gone.has(b.champion)).slice(0, 5) : []
-  const want = outlook ? wanted(pack, series, outlook, us, 8) : null
+  const filed = steps.filter(st => st.plan && st.cell)
+  const want = outlook ? wanted(pack, series, outlook, us, filed.length ? 6 : 8) : null
+  const closers = bansAgainst(pack, series, them, game.winner ? 5 : ourBansLeft(series, us).length, plans, 2)
+  const short = (id: string) => plans.find(p => p.id === id)?.short ?? id
   const later = scout ? fearlessShift(scout, 12).late.filter(r => !gone.has(r.champion)).slice(0, 5) : []
   const games = (n: number) => `${n} ${n === 1 ? 'game' : 'games'}`
   return (
@@ -37,6 +46,24 @@ export function BriefView({ pack, series, us, outlook }: Props) {
         <h2>Burned</h2>
         <p className="brief-burned">{lockouts.map(([c, g]) => <span key={c}><Portrait champion={c} size={20} state="burned" decorative />{c} <small>G{g}</small></span>)}</p>
       </section>
+      {filed.length > 0 && (
+        <section>
+          <h2>Burn order · bans {name(them)} needs to close each</h2>
+          <table className="brief-wants brief-burn">
+            <tbody>
+              {filed.map(st => (
+                <tr key={st.game}>
+                  <th scope="row">Game {st.game}</th>
+                  <td><b>{st.plan!.short}</b></td>
+                  <td>{depth(st.cell) === 0 ? 'no draft left' : `${depthText(depth(st.cell))} bans`}</td>
+                  <td>{ROLES.map(r => st.cell!.best[r]).filter(Boolean).join(' · ')}</td>
+                  <td>{st.costs[0] ? `takes ${st.costs[0].champions.join(', ') || 'champions'} from G${st.costs[0].game}` : ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
       <section>
         <h2>What {name(them)} wants{want?.next ? ` · your next action is a ${want.next}` : ''}</h2>
         {want ? (
@@ -74,6 +101,18 @@ export function BriefView({ pack, series, us, outlook }: Props) {
               : <p>No late-series pick of theirs is still available.</p>}
           </section>
         )}
+        {closers.length > 0 && (
+          <section>
+            <h2>Bans that close their plans</h2>
+            <ol>{closers.map(c => <li key={c.champions.join()}><b>{c.champions.join(' + ')}</b> closes {c.closes.map(short).join(', ')}</li>)}</ol>
+          </section>
+        )}
+        {notes.trim() && (
+          <section>
+            <h2>Notes</h2>
+            <p className="brief-notes">{notes.trim()}</p>
+          </section>
+        )}
         <section>
           <h2>Who runs thin</h2>
           {[them, us].map(team => (
@@ -94,7 +133,7 @@ export function BriefView({ pack, series, us, outlook }: Props) {
           </section>
         )}
       </div>
-      <footer>Fogless · GRID official match data, {pack.source.games.toLocaleString('en-US')} games before {pack.asOf}</footer>
+      <footer>{PRODUCT} · GRID official match data, {pack.source.games.toLocaleString('en-US')} games before {pack.asOf}</footer>
     </article>
   )
 }

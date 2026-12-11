@@ -14,7 +14,7 @@ export function ScoutView({ pack, team, us, onTeam }: Props) {
   const [side, setSide] = useState<'blue' | 'red'>('blue')
   const [layer, setLayer] = useState<'kills' | 'jungle'>('jungle')
   const teams = Object.entries(pack.scout).sort((a, b) => a[1].region.localeCompare(b[1].region) || a[1].name.localeCompare(b[1].name))
-  if (!scout) return <p className="empty">No 2026 games for this team before {pack.asOf}.</p>
+  if (!scout) return <PoolsOnly pack={pack} team={team} />
   const self = team === us
   const bans = repeatedBans(scout)
   const picks = repeatedPicks(scout)
@@ -195,3 +195,37 @@ function MacroFacts({ macro }: { macro: SideMacro }) {
 }
 
 const signed = (n: number) => `${n > 0 ? '+' : ''}${(n / 1000).toFixed(1)}k`
+
+/** A team outside the GRID data: no scouting report, but the pools the plan board and the draft use. */
+function PoolsOnly({ pack, team }: { pack: Pack; team: string }) {
+  const name = pack.memory.teams[team]?.name ?? team
+  const pools = pack.plans?.pools[team] ?? {}
+  return (
+    <div className="scout">
+      <header className="scout-head">
+        <div>
+          <p className="eyebrow">Player pools · Leaguepedia stage games and your edits</p>
+          <h1>{name}</h1>
+          <p className="muted">Scouting reports (repeated bans, Games 3 to 5, the first fifteen minutes) need GRID official match data, which covers the LCS and LEC teams. For {name}, the plan board, the burn order, the draft forecast and the Brief run on these pools.</p>
+        </div>
+      </header>
+      <section className="scout-section">
+        <h2>Player pools</h2>
+        <ul className="ledger-list">
+          {(['top', 'jungle', 'mid', 'bot', 'support'] as const).map(role => {
+            const entry = pools[role]
+            if (!entry) return null
+            return (
+              <li key={role} className="ledger-row">
+                <span className="ledger-who"><span className="ledger-role">{ROLE_LABEL[role]}</span>{entry.name}<small>{entry.pool.reduce((n, [, g]) => n + g, 0)} games</small></span>
+                <span className="ledger-pool">
+                  {entry.pool.slice(0, 12).map(([c, g, q]) => <Portrait key={c} champion={c} size={34} tag={g ? String(g) : q ? 'sq' : '+'} label={`${c}: ${g} stage games${q ? `, ${q} solo queue` : ''}`} />)}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+    </div>
+  )
+}

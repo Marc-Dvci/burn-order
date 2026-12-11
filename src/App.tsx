@@ -1,60 +1,126 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { BrandMark, PRODUCT } from './components/Brand'
 import { BriefView } from './components/BriefView'
+import { Guide, Shortcuts } from './components/Guide'
+import { Palette, type Command } from './components/Palette'
+import { PlanEditor } from './components/PlanEditor'
 import { PlansView } from './components/PlansView'
+import { PoolEditor } from './components/PoolEditor'
 import { ScoutView } from './components/ScoutView'
 import { SeriesView } from './components/SeriesView'
-import type { Pack } from './core/pack'
-import { act, current, fromShowcase, isShowcase, open, otherTeam, record, showcaseGame, type SeriesState } from './core/series'
-import { usePack, useOutlook } from './data'
+import { SetupDialog } from './components/SetupDialog'
+import { Toasts, useToasts } from './components/Toasts'
+import { boardFor, inputsFor } from './core/board'
+import { burnOrder, firstOpenGame, likelyBurns, suggest, type Order } from './core/burn'
 import { parse } from './core/constraints'
-import { ROLES } from './core/pack'
+import { forecast } from './core/forecast'
+import { allChampions, augment, blankTeam, teamOptions, type LibraryTeam, type PoolEdit } from './core/library'
+import { ROLES, type Pack, type Role } from './core/pack'
+import { PLANS, type Plan } from './core/plans'
+import { asShared, decodeShared, emptyPrep, encodeShared, fileName, loadStore, matchKey, remember, saveStore, type Prep, type Shared, type Store } from './core/prep'
+import { searchChampions } from './core/search'
+import { act, current, decision, fromShowcase, isShowcase, nextTurn, open, otherTeam, record, showcaseGame, unavailable, type SeriesState } from './core/series'
+import { useLibrary, useOutlook, usePack, type Extra } from './data'
 
-type View = 'plans' | 'series' | 'scout' | 'brief'
-const VIEWS: { id: View; label: string }[] = [
-  { id: 'plans', label: 'Plans' },
-  { id: 'series', label: 'Series' },
-  { id: 'scout', label: 'Scout' },
-  { id: 'brief', label: 'Brief' },
+type View = 'plan' | 'draft' | 'scout' | 'brief'
+const VIEWS: { id: View; label: string; key: string }[] = [
+  { id: 'plan', label: 'Plan', key: '1' },
+  { id: 'draft', label: 'Draft', key: '2' },
+  { id: 'scout', label: 'Scout', key: '3' },
+  { id: 'brief', label: 'Brief', key: '4' },
 ]
+const VIEW_OF: Record<string, View> = { plan: 'plan', plans: 'plan', draft: 'draft', series: 'draft', scout: 'scout', brief: 'brief' }
+const SESSION_KEY = 'burnorder.session'
+type Session = { series: SeriesState; us: string; view: View }
 
 const params = new URLSearchParams(window.location.search)
 
-function initialSeries(pack: Pack) {
-  const game = Math.min(Math.max(Number(params.get('game') ?? 4) || 4, 1), pack.showcase?.games.length ?? 1)
+function readSession(): Session | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null') as Session | null
+    return s && s.series?.games?.length && s.us ? s : null
+  } catch {
+    return null
+  }
+}
+
+/** Where a visit starts: a showcase deep link, else the last session, else Game 4 of the showcase. */
+function initialState(pack: Pack): Session {
+  const show = pack.showcase!
+  const defaultUs = show.teams.find(t => show.names[t] === 'Cloud9 Kia') ?? show.teams[0]
+  const view = VIEW_OF[params.get('view') ?? ''] ?? 'plan'
+  const session = readSession()
+  if (session && !params.has('game') && !params.has('slot')) return { ...session, view: VIEW_OF[params.get('view') ?? ''] ?? session.view }
+  const game = Math.min(Math.max(Number(params.get('game') ?? 4) || 4, 1), show.games.length)
   const slot = Math.min(Math.max(Number(params.get('slot') ?? 0) || 0, 0), 20)
-  return fromShowcase(pack, game, slot)
+  const us = params.get('us') ?? defaultUs
+  return { series: fromShowcase(pack, game, slot), us: show.teams.includes(us) ? us : defaultUs, view }
+}
+
+const typing = (target: EventTarget | null) => {
+  const el = target as HTMLElement | null
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
 }
 
 export function App() {
   const { pack, error } = usePack()
-  if (error) return <main className="loading"><p>{error}</p></main>
-  if (!pack) return <main className="loading" aria-busy="true"><p>Loading GRID scouting data…</p></main>
-  return <Workspace pack={pack} />
+  if (error) return <main className="loading"><p>The data pack did not load: {error} <button type="button" className="link" onClick={() => window.location.reload()}>Try again</button></p></main>
+  if (!pack) return <main className="loading" aria-busy="true"><BrandMark size={40} /><p>Loading the scouting data…</p></main>
+  return <Workspace base={pack} />
 }
 
-function Workspace({ pack }: { pack: Pack }) {
-  const show = pack.showcase!
-  const defaultUs = show.teams.find(t => show.names[t] === 'Cloud9 Kia') ?? show.teams[0]
-  const [view, setView] = useState<View>((params.get('view') as View) ?? 'plans')
-  const [us, setUs] = useState(params.get('us') ?? defaultUs)
-  const [history, setHistory] = useState<{ past: SeriesState[]; now: SeriesState; future: SeriesState[] }>(() => ({ past: [], now: initialSeries(pack), future: [] }))
-  const [scoutTeam, setScoutTeam] = useState(params.get('team') ?? show.teams.find(t => t !== us) ?? us)
-  const [notice, setNotice] = useState<string | null>(null)
-  const [constraints, setConstraints] = useState(() => localStorage.getItem('fogless.constraints') ?? '')
-  const [filed, setFiled] = useState<Record<number, string>>(() => JSON.parse(localStorage.getItem('fogless.filed') ?? '{}') as Record<number, string>)
-  useEffect(() => { localStorage.setItem('fogless.constraints', constraints) }, [constraints])
-  useEffect(() => { localStorage.setItem('fogless.filed', JSON.stringify(filed)) }, [filed])
-  const parsedConstraints = useMemo(() => parse(constraints, Object.fromEntries(ROLES.map(r => [r, pack.plans?.pools[us]?.[r]?.name ?? ''])), pack.champions).constraints, [constraints, pack, us])
-  const file = useCallback((game: number, plan: string | null) => setFiled(f => {
-    const next = { ...f }
-    if (plan) next[game] = plan
-    else delete next[game]
-    return next
-  }), [])
+function Workspace({ base }: { base: Pack }) {
+  const show = base.showcase!
+  const start = useMemo(() => initialState(base), [base])
+  const toasts = useToasts()
+  const pushToast = toasts.push
+  const [view, setView] = useState<View>(start.view)
+  const [us, setUs] = useState(start.us)
+  const [history, setHistory] = useState<{ past: SeriesState[]; now: SeriesState; future: SeriesState[] }>(() => ({ past: [], now: start.series, future: [] }))
   const series = history.now
-  const projectFor = useMemo(() => ({ [us]: parsedConstraints }), [us, parsedConstraints])
-  const { outlook, pending } = useOutlook(view === 'scout' ? null : series, 400, projectFor)
+  const them = otherTeam(series, us)
+  const [store, setStore] = useState<Store>(() => loadStore(localStorage, matchKey(start.us, otherTeam(start.series, start.us))))
+  useEffect(() => saveStore(localStorage, store), [store])
+  useEffect(() => {
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify({ series, us, view })) } catch { /* private window: this visit only */ }
+  }, [series, us, view])
 
+  const [dialog, setDialog] = useState<null | 'palette' | 'setup' | 'pools' | 'plans' | 'guide' | 'keys'>(() => (store.guided || window.location.search || window.location.hash ? null : 'guide'))
+  const [poolTeam, setPoolTeam] = useState<string>(us)
+  const [draftTeam, setDraftTeam] = useState<LibraryTeam | null>(null)
+  const [scoutTeam, setScoutTeam] = useState(params.get('team') ?? them)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [suggesting, setSuggesting] = useState(false)
+
+  const [wantLibrary, setWantLibrary] = useState(() => series.teams.some(t => t.startsWith('lp:')))
+  const { library, failed: libraryFailed } = useLibrary(wantLibrary)
+  useEffect(() => { const t = window.setTimeout(() => setWantLibrary(true), 2500); return () => window.clearTimeout(t) }, [])
+
+  const extraTeams = useMemo(() => {
+    const ids = new Set(series.teams)
+    return [...store.teams, ...(library?.teams.filter(t => ids.has(t.id)) ?? [])]
+  }, [store.teams, library, series.teams])
+  const pack = useMemo(() => augment(base, extraTeams, store.pools), [base, extraTeams, store.pools])
+  const unedited = useMemo(() => augment(base, extraTeams, {}), [base, extraTeams])
+  const plans = useMemo<Plan[]>(() => [...PLANS.filter(p => !store.hidden.includes(p.id)), ...store.plans], [store.hidden, store.plans])
+  const name = useCallback((team: string) => pack.memory.teams[team]?.name ?? show.names[team] ?? team, [pack, show])
+  const waiting = series.teams.some(t => !pack.memory.teams[t])
+
+  const key = matchKey(us, them)
+  const prep = store.preps[key] ?? emptyPrep()
+  const setPrep = useCallback((f: (p: Prep) => Prep) => setStore(s => ({ ...s, preps: { ...s.preps, [key]: { ...f(s.preps[key] ?? emptyPrep()), updated: Date.now() } } })), [key])
+  const players = useMemo(() => Object.fromEntries(ROLES.map(r => [r, pack.plans?.pools[us]?.[r]?.name ?? ''])), [pack, us])
+  const champions = useMemo(() => allChampions(base), [base])
+  const parsed = useMemo(() => parse(prep.constraints, players, champions), [prep.constraints, players, champions])
+  const projectFor = useMemo(() => ({ [us]: parsed.constraints }), [us, parsed])
+  const extra = useMemo<Extra | null>(() => (extraTeams.length || Object.keys(store.pools).length || store.plans.length || store.hidden.length
+    ? { teams: extraTeams, pools: store.pools, plans } : null), [extraTeams, store.pools, store.plans, store.hidden, plans])
+  const { outlook, pending } = useOutlook(view === 'scout' || waiting ? null : series, 400, projectFor, extra)
+  const theirBurns = useMemo(() => likelyBurns(outlook?.burnsBefore?.[them]), [outlook, them])
+  const steps = useMemo(() => (waiting ? [] : burnOrder(pack, series, us, prep.order, parsed.constraints, plans, { theirBurns })),
+    [waiting, pack, series, us, prep.order, parsed, plans, theirBurns])
+
+  // the draft's history
   const push = useCallback((next: SeriesState) => setHistory(h => ({ past: [...h.past, h.now], now: next, future: [] })), [])
   const commit = useCallback((champion: string) => {
     try {
@@ -64,29 +130,23 @@ function Workspace({ pack }: { pack: Pack }) {
       setNotice((reason as Error).message)
     }
   }, [history.now, push])
-  const undo = useCallback(() => setHistory(h => h.past.length ? { past: h.past.slice(0, -1), now: h.past[h.past.length - 1], future: [h.now, ...h.future] } : h), [])
-  const redo = useCallback(() => setHistory(h => h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h), [])
+  const undo = useCallback(() => setHistory(h => (h.past.length ? { past: h.past.slice(0, -1), now: h.past[h.past.length - 1], future: [h.now, ...h.future] } : h)), [])
+  const redo = useCallback(() => setHistory(h => (h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h)), [])
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || (event.target as HTMLElement).tagName === 'INPUT') return
-      if (event.key.toLowerCase() === 'z') { event.preventDefault(); if (event.shiftKey) redo(); else undo() }
-      if (event.key.toLowerCase() === 'y') { event.preventDefault(); redo() }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [undo, redo])
-
-  useEffect(() => {
-    const url = new URL(window.location.href)
-    url.searchParams.set('view', view)
-    url.searchParams.set('game', String(series.games.length))
-    url.searchParams.set('slot', String(current(series).actions.length))
-    url.searchParams.set('us', us)
-    if (view === 'scout') url.searchParams.set('team', scoutTeam)
-    else url.searchParams.delete('team')
-    window.history.replaceState(null, '', url)
-  }, [view, series, scoutTeam, us])
+  const startSeries = useCallback((next: SeriesState, team: string, quiet = false) => {
+    setUs(team)
+    setScoutTeam(otherTeam(next, team))
+    setHistory({ past: [], now: next, future: [] })
+    setStore(s => remember(s, { us: team, them: otherTeam(next, team), bestOf: next.bestOf }))
+    setDialog(null)
+    if (!quiet) pushToast('New series started. File a plan per game, or press S for a suggested burn order.')
+  }, [pushToast])
+  const versus = useCallback((opponent: string, mine = us) => startSeries({ bestOf: 5, teams: [mine, opponent], games: [{ blue: opponent, first: mine, actions: [], winner: null }] }, mine), [startSeries, us])
+  const showcase = useCallback(() => {
+    const c9 = show.teams.find(t => show.names[t] === 'Cloud9 Kia') ?? show.teams[0]
+    startSeries(fromShowcase(base, 4, 0), c9, true)
+    setView('plan')
+  }, [base, show, startSeries])
 
   const nextGame = () => {
     const finished = current(series)
@@ -100,43 +160,316 @@ function Workspace({ pack }: { pack: Pack }) {
     }
   }
 
-  const them = otherTeam(series, us)
-  const title = useMemo(() => `Fogless · ${pack.memory.teams[us]?.name ?? us} vs ${pack.memory.teams[them]?.name ?? them}`, [pack, us, them])
+  const setOrder = useCallback((game: number, plan: string | null) => {
+    setPrep(p => {
+      const order = { ...p.order }
+      if (plan) order[game] = plan
+      else delete order[game]
+      return { ...p, order }
+    })
+    if (plan) pushToast(`Filed ${plans.find(p => p.id === plan)?.short.toLowerCase() ?? plan} for Game ${game}.`)
+  }, [setPrep, plans, pushToast])
+
+  const runSuggest = useCallback(async () => {
+    if (suggesting || waiting) return
+    setSuggesting(true)
+    const before = prep.order
+    try {
+      const found = await suggest(pack, series, us, parsed.constraints, plans, { theirBurns, distinct: !prep.repeats })
+      if (!found) {
+        pushToast('No order keeps every game open with these pools and limits.')
+        return
+      }
+      const first = firstOpenGame(series)
+      setPrep(p => ({ ...p, order: { ...Object.fromEntries(Object.entries(p.order).filter(([g]) => Number(g) < first)), ...found.order } }))
+      const weakest = found.floor === 6 ? 'every game needs more than five bans to close' : `the weakest game needs ${found.floor} ban${found.floor === 1 ? '' : 's'} to close`
+      pushToast(`Suggested an order after ${found.explored} plan checks: ${weakest}.`, { label: 'Undo', run: () => setPrep(p => ({ ...p, order: before })) })
+    } finally {
+      setSuggesting(false)
+    }
+  }, [suggesting, waiting, prep.order, prep.repeats, pack, series, us, parsed, plans, theirBurns, setPrep, pushToast])
+
+  // share, export, import
+  const shared = useCallback((): Shared => ({
+    v: 1, us, them, series, prep, view,
+    pools: Object.fromEntries(Object.entries(store.pools).filter(([t]) => t === us || t === them)),
+    plans: store.plans,
+    teams: store.teams.filter(t => series.teams.includes(t.id)),
+  }), [us, them, series, prep, view, store])
+  const applyShared = useCallback((s: Shared, how: string) => {
+    setStore(st => ({
+      ...st,
+      preps: { ...st.preps, [matchKey(s.us, s.them)]: s.prep },
+      pools: { ...st.pools, ...(s.pools ?? {}) },
+      plans: [...st.plans.filter(p => !(s.plans ?? []).some(q => q.id === p.id)), ...(s.plans ?? [])],
+      teams: [...st.teams.filter(t => !(s.teams ?? []).some(q => q.id === t.id)), ...(s.teams ?? [])],
+    }))
+    if (s.series.teams.some(t => t.startsWith('lp:'))) setWantLibrary(true)
+    setUs(s.us)
+    setScoutTeam(s.them)
+    setHistory({ past: [], now: s.series, future: [] })
+    if (s.view && VIEW_OF[s.view]) setView(VIEW_OF[s.view])
+    setDialog(null)
+    pushToast(`Opened the ${how} prep.`)
+  }, [pushToast])
+  const shareLink = useCallback(async () => {
+    const code = await encodeShared(shared())
+    const url = `${window.location.origin}${window.location.pathname}#p=${code}`
+    try {
+      await navigator.clipboard.writeText(url)
+      pushToast('Link copied. The whole prep travels inside the link; nothing is stored on a server.')
+    } catch {
+      window.prompt('Copy this link', url)
+    }
+  }, [shared, pushToast])
+  const exportFile = useCallback(() => {
+    const blob = new Blob([JSON.stringify(shared(), null, 2)], { type: 'application/json' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = fileName(name(us), name(them))
+    a.click()
+    window.setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    pushToast(`Saved ${a.download}.`)
+  }, [shared, name, us, them, pushToast])
+  const fileInput = useRef<HTMLInputElement>(null)
+  const importFile = useCallback(async (file: File) => {
+    let read: Shared | null = null
+    try { read = asShared(JSON.parse(await file.text())) } catch { read = null }
+    if (read) applyShared(read, 'imported')
+    else pushToast(`${file.name} is not a Burn Order prep.`)
+  }, [applyShared, pushToast])
+  const arrived = useRef(false)
+  useEffect(() => {
+    if (arrived.current) return
+    arrived.current = true
+    const hash = window.location.hash
+    if (!hash.startsWith('#p=')) return
+    void decodeShared(hash.slice(3)).then(s => {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+      if (s) applyShared(s, 'shared')
+      else pushToast('This link is cut or damaged: the prep could not be read.')
+    })
+  }, [applyShared, pushToast])
+
+  // pools and typed teams
+  const editPools = useCallback((team: string) => { setPoolTeam(team); setDraftTeam(null); setDialog('pools') }, [])
+  const newTeam = useCallback(() => {
+    setDraftTeam(blankTeam('My team', [...store.teams.map(t => t.id), ...Object.keys(base.memory.teams)]))
+    setDialog('pools')
+  }, [store.teams, base])
+  const customTeam = draftTeam ?? store.teams.find(t => t.id === poolTeam)
+  const poolBase = useMemo(() => {
+    const out: Partial<Record<Role, { name: string; pool: [string, number, number][] }>> = {}
+    if (customTeam) {
+      for (const role of ROLES) out[role] = { name: customTeam.players[role]?.name ?? '', pool: (customTeam.players[role]?.pool ?? []).map(([c, n]) => [c, n, 0]) }
+      return out
+    }
+    const block = unedited.plans?.pools[poolTeam] ?? {}
+    for (const role of ROLES) if (block[role]) out[role] = { name: block[role]!.name, pool: block[role]!.pool }
+    return out
+  }, [customTeam, unedited, poolTeam])
+  const poolEdits = useMemo(() => (customTeam ? {} : store.pools[poolTeam] ?? {}), [customTeam, store.pools, poolTeam])
+
+  // practice: the opponent drafts itself from the forecast
+  useEffect(() => {
+    if (!store.practice || view !== 'draft' || waiting) return
+    const turn = nextTurn(series)
+    if (!turn || turn.team !== them) return
+    const state = decision(series)
+    if (!state) return
+    const timer = window.setTimeout(() => {
+      const top = forecast(pack, state).slice(0, 5)
+      const total = top.reduce((sum, c) => sum + c.p, 0)
+      let r = Math.random() * total
+      const choice = top.find(c => (r -= c.p) <= 0) ?? top[0]
+      if (choice) commit(choice.champion)
+    }, 700)
+    return () => window.clearTimeout(timer)
+  }, [store.practice, view, waiting, series, them, pack, commit])
+
+  // URL: the showcase is a deep link; other series live in this browser
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    url.search = ''
+    url.searchParams.set('view', view)
+    if (isShowcase(pack, series)) {
+      url.searchParams.set('game', String(series.games.length))
+      url.searchParams.set('slot', String(current(series).actions.length))
+      url.searchParams.set('us', us)
+    }
+    if (view === 'scout') url.searchParams.set('team', scoutTeam)
+    window.history.replaceState(null, '', url)
+  }, [view, series, scoutTeam, us, pack])
+
+  const title = `${PRODUCT} · ${name(us)} vs ${name(them)}`
   useEffect(() => { document.title = title }, [title])
+
+  const options = useMemo(() => teamOptions(base, library, store.teams), [base, library, store.teams])
+  const firstGame = firstOpenGame(series)
+  const teamName = useCallback((id: string) => pack.memory.teams[id]?.name ?? options.find(o => o.id === id)?.name ?? id, [pack, options])
+
+  // the palette
+  const commands = useMemo<Command[]>(() => [
+    ...VIEWS.map(v => ({ id: `view-${v.id}`, group: 'Views', label: `${v.label}${v.id === 'plan' ? ' board and burn order' : v.id === 'brief' ? ': one printable page' : ''}`, keys: v.key, run: () => setView(v.id) })),
+    { id: 'new', group: 'Series', label: 'New series', keys: 'N', keywords: 'matchup opponent team', run: () => { setWantLibrary(true); setDialog('setup') } },
+    { id: 'showcase', group: 'Series', label: 'Open the showcase: Cloud9 Kia vs FlyQuest, LCS 2026', run: showcase },
+    { id: 'swap', group: 'Series', label: `View the series as ${name(them)}`, run: () => { setUs(them); setScoutTeam(us) } },
+    { id: 'practice', group: 'Series', label: store.practice ? 'Practice off: draft both teams yourself' : `Practice on: ${name(them)} drafts itself`, keywords: 'scrim mock opponent auto', run: () => setStore(s => ({ ...s, practice: !s.practice })) },
+    { id: 'undo', group: 'Series', label: 'Undo the last draft action', keys: 'Ctrl Z', run: undo },
+    { id: 'suggest', group: 'Burn order', label: 'Suggest a burn order', keys: 'S', run: () => { setView('plan'); void runSuggest() } },
+    { id: 'clear', group: 'Burn order', label: 'Clear the burn order', run: () => setPrep(p => ({ ...p, order: {} })) },
+    ...plans.flatMap(p => Array.from({ length: Math.max(0, series.bestOf - firstGame + 1) }, (_, i) => firstGame + i).map(g => ({
+      id: `file-${p.id}-${g}`, group: 'Burn order', label: `File ${p.short.toLowerCase()} for Game ${g}`, keywords: p.name, run: () => setOrder(g, p.id),
+    }))),
+    { id: 'pools-us', group: 'Pools and plans', label: `Edit ${name(us)}'s pools`, keywords: 'champions practice', run: () => editPools(us) },
+    { id: 'pools-them', group: 'Pools and plans', label: `Edit ${name(them)}'s pools`, keywords: 'champions', run: () => editPools(them) },
+    { id: 'plans', group: 'Pools and plans', label: 'Edit plans', keywords: 'library custom', run: () => setDialog('plans') },
+    { id: 'team', group: 'Pools and plans', label: 'Type in a new team', keywords: 'custom amateur academy', run: newTeam },
+    { id: 'share', group: 'Share', label: 'Copy a link to this prep', keywords: 'share url', run: () => void shareLink() },
+    { id: 'export', group: 'Share', label: 'Save the prep as a file', keywords: 'export download json', run: exportFile },
+    { id: 'import', group: 'Share', label: 'Open a prep file', keywords: 'import upload', run: () => fileInput.current?.click() },
+    { id: 'print', group: 'Share', label: 'Print the brief or save it as PDF', keywords: 'pdf', run: () => { setView('brief'); window.setTimeout(() => window.print(), 300) } },
+    { id: 'keys', group: 'Help', label: 'Keyboard shortcuts', keys: '?', run: () => setDialog('keys') },
+    { id: 'guide', group: 'Help', label: 'How Burn Order works', run: () => setDialog('guide') },
+    ...store.recent.filter(r => r.us !== us || r.them !== them).map(r => ({
+      id: `recent-${r.us}-${r.them}`, group: 'Recent', label: `${teamName(r.us)} vs ${teamName(r.them)}`,
+      run: () => { if (r.us.startsWith('lp:') || r.them.startsWith('lp:')) setWantLibrary(true); startSeries({ bestOf: r.bestOf, teams: [r.us, r.them], games: [{ blue: r.them, first: r.us, actions: [], winner: null }] }, r.us) },
+    })),
+    ...options.filter(o => o.id !== us && o.id !== them).map(o => ({
+      id: `team-${o.id}`, group: 'Teams', label: o.name, hint: `${o.league} · new series against ${name(us)}`, keywords: o.league, run: () => versus(o.id),
+    })),
+  ], [plans, series.bestOf, firstGame, name, teamName, us, them, store.practice, store.recent, options, showcase, undo, runSuggest, setPrep, setOrder, editPools, newTeam, shareLink, exportFile, startSeries, versus])
+  const searchCommands = useCallback((q: string): Command[] => {
+    const state = decision(series)
+    if (!state || view !== 'draft') return []
+    const gone = unavailable(series)
+    const legal = champions.filter(c => !gone.has(c))
+    const verb = state.kind === 'pick' ? 'Pick' : 'Ban'
+    return searchChampions(q, legal, 4).map(c => ({ id: `champ-${c}`, group: `${name(state.team)} to ${state.kind}`, label: `${verb} ${c}`, run: () => commit(c) }))
+  }, [series, view, champions, name, commit])
+
+  // keyboard
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey
+      if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setWantLibrary(true); setDialog(d => (d === 'palette' ? null : 'palette')); return }
+      if (typing(e.target) || dialog || e.altKey) return
+      if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return }
+      if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return }
+      if (mod) return
+      const v = VIEWS.find(x => x.key === e.key)
+      if (v) { setView(v.id); return }
+      if (e.key === '?') { setDialog('keys'); return }
+      if (e.key === 'n' || e.key === 'N') { setWantLibrary(true); setDialog('setup'); return }
+      if ((e.key === 's' || e.key === 'S') && view === 'plan') { void runSuggest(); return }
+      if (e.key === '/' && view === 'draft') {
+        const input = document.querySelector<HTMLInputElement>('.picker input')
+        if (input) { e.preventDefault(); input.focus() }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [dialog, undo, redo, view, runSuggest])
+
+  const played = useMemo(() => {
+    if (waiting) return []
+    const rows = boardFor(pack, series, us, parsed.constraints, plans)
+    return series.games.slice(0, firstGame - 1).map((g, i) => ({ game: i + 1, ran: g.winner ? plans.filter((_, k) => rows[k][i]?.ran).map(p => p.id) : [] }))
+  }, [waiting, pack, series, us, parsed, plans, firstGame])
+  const editorCandidates = useMemo(() => (waiting ? {} : inputsFor(pack, series, us, series.games.length - 1, parsed.constraints).candidates), [waiting, pack, series, us, parsed])
+  const openSetup = () => { setWantLibrary(true); setDialog('setup') }
 
   return (
     <div className="app">
+      <a className="skip" href="#main">Skip to the content</a>
       <header className="topbar">
-        <a className="brand" href="./" aria-label="Fogless home">
-          <svg viewBox="0 0 32 32" aria-hidden><circle cx="16" cy="16" r="13" className="brand-ring" /><path d="M7 13c3-2.5 6 2.5 9 0s6-2.5 9 0M7 19c3-2.5 6 2.5 9 0s6-2.5 9 0" className="brand-fog" /></svg>
-          Fogless
-        </a>
+        <a className="brand" href="./" aria-label={`${PRODUCT} home`}><BrandMark />{PRODUCT}</a>
         <nav aria-label="Views">
           {VIEWS.map(v => (
-            <button key={v.id} type="button" className={view === v.id ? 'is-on' : ''} aria-current={view === v.id ? 'page' : undefined} onClick={() => setView(v.id)}>{v.label}</button>
+            <button key={v.id} type="button" className={view === v.id ? 'is-on' : ''} aria-current={view === v.id ? 'page' : undefined}
+              aria-keyshortcuts={v.key} onClick={() => setView(v.id)}>{v.label}</button>
           ))}
         </nav>
-        <p className="source">GRID official match data · {pack.source.games.toLocaleString('en-US')} games before {pack.asOf}</p>
+        <div className="topbar-tools">
+          <button type="button" className="matchup" onClick={openSetup} aria-label={`${name(us)} vs ${name(them)}, best of ${series.bestOf}. New series`}>
+            <span className="us">{name(us)}</span><i>vs</i><span className="them">{name(them)}</span><small>Bo{series.bestOf}</small>
+          </button>
+          <button type="button" className="kbd-button" onClick={() => { setWantLibrary(true); setDialog('palette') }} aria-keyshortcuts="Control+K"><span>Search</span><kbd>Ctrl K</kbd></button>
+          <button type="button" className="help-button" onClick={() => setDialog('guide')} aria-label="How Burn Order works">?</button>
+        </div>
       </header>
       {notice && <p className="notice" role="alert">{notice}</p>}
-      <main>
-        {view === 'plans' && <PlansView pack={pack} series={series} us={us} outlook={outlook} constraints={constraints} onConstraints={setConstraints} filed={filed} onFile={file} />}
-        {view === 'series' && (
-          <SeriesView pack={pack} series={series} us={us} outlook={outlook} pending={pending}
-            onCommit={commit} onResult={w => push(record(series, w))} onNextGame={nextGame}
-            onOpenGame={n => { if (isShowcase(pack, series)) push(fromShowcase(pack, n, 0)) }}
-            onStart={(next, team) => { setUs(team); setScoutTeam(otherTeam(next, team)); push(next) }}
-            onSwap={() => { setUs(them); setScoutTeam(us) }}
-            onUndo={undo} onRedo={redo} onScout={() => setView('scout')} canUndo={history.past.length > 0} canRedo={history.future.length > 0}
-            constraints={parsedConstraints} filed={filed} onPlans={() => setView('plans')} />
-        )}
-        {view === 'scout' && <ScoutView pack={pack} team={scoutTeam} us={us} onTeam={setScoutTeam} />}
-        {view === 'brief' && <BriefView pack={pack} series={series} us={us} outlook={outlook} />}
+      <main id="main">
+        {waiting ? (
+          <p className="loading-inline" aria-busy={!libraryFailed}>
+            {libraryFailed ? 'The league library did not load. ' : 'Loading the league library for this matchup…'}
+            {libraryFailed && <button type="button" className="link" onClick={showcase}>Open the showcase instead</button>}
+          </p>
+        ) : <>
+          {view === 'plan' && (
+            <PlansView key={key} pack={pack} series={series} us={us} outlook={outlook} plans={plans}
+              constraints={prep.constraints} onConstraints={text => setPrep(p => ({ ...p, constraints: text }))}
+              notes={prep.notes} onNotes={text => setPrep(p => ({ ...p, notes: text }))}
+              order={prep.order} onOrder={setOrder}
+              burn={{ steps, played, suggesting, onSuggest: () => void runSuggest(), onClear: () => setPrep(p => ({ ...p, order: {} as Order })),
+                repeats: prep.repeats, onRepeats: on => setPrep(p => ({ ...p, repeats: on })), theirBurnsCounted: Object.keys(theirBurns).length > 0 }}
+              onEditPools={editPools} onEditPlans={() => setDialog('plans')} />
+          )}
+          {view === 'draft' && (
+            <SeriesView pack={pack} series={series} us={us} outlook={outlook} pending={pending}
+              onCommit={commit} onResult={w => push(record(series, w))} onNextGame={nextGame}
+              onOpenGame={n => { if (isShowcase(pack, series)) push(fromShowcase(pack, n, 0)) }}
+              onSwap={() => { setUs(them); setScoutTeam(us) }} onNewSeries={openSetup}
+              practice={store.practice} onPractice={on => setStore(s => ({ ...s, practice: on }))}
+              onUndo={undo} onRedo={redo} onScout={() => setView('scout')} canUndo={history.past.length > 0} canRedo={history.future.length > 0}
+              constraints={parsed.constraints} order={prep.order} plans={plans} onPlans={() => setView('plan')} />
+          )}
+          {view === 'scout' && <ScoutView pack={pack} team={scoutTeam} us={us} onTeam={setScoutTeam} />}
+          {view === 'brief' && <BriefView pack={pack} series={series} us={us} outlook={outlook} plans={plans} steps={steps} notes={prep.notes} />}
+        </>}
       </main>
       <footer className="legal">
-        <p>Fogless reads GRID official match data under the Sky's The Limit hackathon licence and ships only aggregates. Player pools draw on Leaguepedia scoreboards (CC BY-SA 3.0) and ranked solo queue from the Riot Games API; champion classes from Meraki Analytics (MIT); champion images from Riot Games Data Dragon.</p>
-        <p>Fogless isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+        <p>{PRODUCT} reads GRID official match data ({base.source.games.toLocaleString('en-US')} games before {base.asOf}) under the Sky's The Limit hackathon licence and ships only aggregates. Player pools draw on Leaguepedia scoreboards (CC BY-SA 3.0){library ? `, ${library.teams.length} teams in ${library.leagues.length} leagues to ${library.asOf}` : ''}, and ranked solo queue from the Riot Games API; champion classes from Meraki Analytics (MIT); champion images from Riot Games Data Dragon. Your prep stays in this browser.</p>
+        <p>{PRODUCT} isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
       </footer>
+
+      <input ref={fileInput} type="file" accept="application/json,.json" hidden aria-hidden tabIndex={-1}
+        onChange={e => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = '' }} />
+      <Palette open={dialog === 'palette'} onClose={() => setDialog(null)} commands={commands} search={searchCommands} />
+      <SetupDialog open={dialog === 'setup'} onClose={() => setDialog(null)} options={options} loading={!library && !libraryFailed}
+        us={us} them={them} onStart={startSeries} onShowcase={showcase} onNewTeam={newTeam} />
+      <PoolEditor open={dialog === 'pools'} onClose={() => { setDialog(null); setDraftTeam(null) }}
+        teamName={customTeam?.name ?? name(poolTeam)} base={poolBase} edits={poolEdits} champions={champions} custom={customTeam}
+        onSave={(edits: Partial<Record<Role, PoolEdit>>) => {
+          setStore(s => {
+            const pools = { ...s.pools }
+            if (Object.keys(edits).length) pools[poolTeam] = edits
+            else delete pools[poolTeam]
+            return { ...s, pools }
+          })
+          setDialog(null)
+          pushToast(`Saved ${name(poolTeam)}'s pools. Every board now uses them.`)
+        }}
+        onSaveTeam={team => {
+          const isNew = !store.teams.some(t => t.id === team.id)
+          setStore(s => ({ ...s, teams: [...s.teams.filter(t => t.id !== team.id), team] }))
+          setDraftTeam(null)
+          setDialog(null)
+          if (isNew) versus(them, team.id)
+          else pushToast(`Saved ${team.name}.`)
+        }}
+        onDeleteTeam={customTeam && !draftTeam ? () => {
+          setStore(s => ({ ...s, teams: s.teams.filter(t => t.id !== customTeam.id) }))
+          setDialog(null)
+          if (series.teams.includes(customTeam.id)) showcase()
+          pushToast(`Deleted ${customTeam.name}.`)
+        } : undefined} />
+      <PlanEditor open={dialog === 'plans'} onClose={() => setDialog(null)} builtIn={PLANS} custom={store.plans} hidden={store.hidden}
+        candidates={editorCandidates} teamName={name(us)}
+        onSave={(custom, hidden) => { setStore(s => ({ ...s, plans: custom, hidden })); setDialog(null); pushToast('Saved the plans. The boards and the burn order use them now.') }} />
+      <Guide open={dialog === 'guide'} onClose={() => { setDialog(null); setStore(s => (s.guided ? s : { ...s, guided: true })) }} />
+      <Shortcuts open={dialog === 'keys'} onClose={() => setDialog(null)} />
+      <Toasts toasts={toasts.toasts} dismiss={toasts.dismiss} />
     </div>
   )
 }
