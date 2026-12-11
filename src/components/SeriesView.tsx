@@ -9,7 +9,9 @@ import { EarlyGame } from './EarlyGame'
 import { Ledger } from './Ledger'
 import { NewSeries } from './NewSeries'
 import { NextAction } from './NextAction'
+import { PlanLive } from './PlanLive'
 import { Portrait } from './Portrait'
+import type { Constraint } from '../core/constraints'
 
 type Props = {
   pack: Pack
@@ -28,6 +30,9 @@ type Props = {
   onSwap: () => void
   canUndo: boolean
   canRedo: boolean
+  constraints: Constraint[]
+  filed: Record<number, string>
+  onPlans: () => void
 }
 
 /** Rebuild the series up to each action so every committed slot can show its forecast rank. */
@@ -67,13 +72,13 @@ export function SeriesView(props: Props) {
           <b>{score[us]}<i>–</i>{score[them]}</b>
           <span className="them">{name(them)}</span>
         </div>
-        <p className="match-meta">
+        <div className="match-meta">
           {replaying && show ? `${show.event.replace(' - ', ' · ')} · ${show.stage} · ${show.date} · Patch ${show.patch} · Best of ${series.bestOf}` : `Practice series · Best of ${series.bestOf} · data as of ${pack.asOf}`}
           <span className="match-tools">
             <button type="button" className="link" onClick={props.onSwap}>View as {name(them)}</button>
             <NewSeries pack={pack} us={us} them={them} onStart={props.onStart} />
           </span>
-        </p>
+        </div>
         <nav className="games" aria-label="Games">
           {Array.from({ length: series.bestOf }, (_, i) => i + 1).map(n => {
             const g = series.games[n - 1]
@@ -117,6 +122,7 @@ export function SeriesView(props: Props) {
             : <GameEnd {...props} />}
         </div>
         <div className="col-advice">
+          <PlanLive pack={pack} series={series} us={us} constraints={props.constraints} filed={props.filed} onPlans={props.onPlans} />
           <Advice pack={pack} series={series} us={us} outlook={props.outlook} pending={props.pending} />
           <EarlyGame pack={pack} series={series} us={us} onScout={props.onScout} />
         </div>

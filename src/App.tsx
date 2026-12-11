@@ -6,6 +6,8 @@ import { SeriesView } from './components/SeriesView'
 import type { Pack } from './core/pack'
 import { act, current, fromShowcase, isShowcase, open, otherTeam, record, showcaseGame, type SeriesState } from './core/series'
 import { usePack, useOutlook } from './data'
+import { parse } from './core/constraints'
+import { ROLES } from './core/pack'
 
 type View = 'plans' | 'series' | 'scout' | 'brief'
 const VIEWS: { id: View; label: string }[] = [
@@ -42,6 +44,7 @@ function Workspace({ pack }: { pack: Pack }) {
   const [filed, setFiled] = useState<Record<number, string>>(() => JSON.parse(localStorage.getItem('fogless.filed') ?? '{}') as Record<number, string>)
   useEffect(() => { localStorage.setItem('fogless.constraints', constraints) }, [constraints])
   useEffect(() => { localStorage.setItem('fogless.filed', JSON.stringify(filed)) }, [filed])
+  const parsedConstraints = useMemo(() => parse(constraints, Object.fromEntries(ROLES.map(r => [r, pack.plans?.pools[us]?.[r]?.name ?? ''])), pack.champions).constraints, [constraints, pack, us])
   const file = useCallback((game: number, plan: string | null) => setFiled(f => {
     const next = { ...f }
     if (plan) next[game] = plan
@@ -123,7 +126,8 @@ function Workspace({ pack }: { pack: Pack }) {
             onOpenGame={n => { if (isShowcase(pack, series)) push(fromShowcase(pack, n, 0)) }}
             onStart={(next, team) => { setUs(team); setScoutTeam(otherTeam(next, team)); push(next) }}
             onSwap={() => { setUs(them); setScoutTeam(us) }}
-            onUndo={undo} onRedo={redo} onScout={() => setView('scout')} canUndo={history.past.length > 0} canRedo={history.future.length > 0} />
+            onUndo={undo} onRedo={redo} onScout={() => setView('scout')} canUndo={history.past.length > 0} canRedo={history.future.length > 0}
+            constraints={parsedConstraints} filed={filed} onPlans={() => setView('plans')} />
         )}
         {view === 'scout' && <ScoutView pack={pack} team={scoutTeam} us={us} onTeam={setScoutTeam} />}
         {view === 'brief' && <BriefView pack={pack} series={series} us={us} outlook={outlook} />}

@@ -430,3 +430,9 @@ td.is-later .plan-cell { opacity: 0.72; }
 .named { display: grid; justify-items: center; gap: 3px; }
 .named small { font-size: 11px; color: var(--text-2); max-width: 64px; text-align: center; }
 .ban-names { font-weight: 650; }
+.plan-live { padding: 0 0 18px; margin-bottom: 18px; border-bottom: 1px solid var(--rule); }
+.plan-live-row { display: grid; gap: 6px; padding: 10px 0 4px; }
+.plan-live-row > span:first-child { font-weight: 650; font-size: 13px; }
+.plan-chip { font-family: var(--mono); font-size: 12px; padding: 1px 8px; border-radius: 999px; margin-left: 6px; }
+.plan-keep { font-size: 13.5px; color: var(--text); }
+.link.inline { margin: 0; }
