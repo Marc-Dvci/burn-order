@@ -1,0 +1,286 @@
+"""Whose pool runs dry in a Fearless series, and whether it costs games. Written to docs/dry-pools.json.
+
+A champion is proven for a player with two or more stage games on it, in the role, in the 365 days before the series. Only
+established players are read: 15 or more stage games in the role and five or more proven champions before the series. A
+series counts as Fearless when it is complete, has the same two teams throughout and no champion is picked twice.
+
+1. Prevalence: the share of team-games whose thinnest player has three or fewer proven champions left when the draft starts
+   (three is one ban phase), by game number.
+2. Use: how many of those champions the other team bans, and how often it bans them all.
+3. Outcome: for those team-games in Games 2 to 5, a logistic regression of the other team's win on the Elo difference, the
+   side, and whether the thin player ended up on a champion that is not proven. 95% interval by resampling series. The test,
+   its sample and its controls were written down before it was first run.
+
+Source: Leaguepedia scoreboards (CC BY-SA 3.0), every league, read from ``.cache/bulk/leaguepedia``. Usage:
+    python -m pipeline.dry_pools
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import random
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from numpy.typing import NDArray
+
+from pipeline.library import read_rows
+from pipeline.pools import LP_ROLE, PROVEN, STAGE_DAYS, player_key
+
+ROOT = Path(__file__).resolve().parents[1]
+BULK = ROOT / ".cache" / "bulk" / "leaguepedia"
+OUT = ROOT / "docs" / "dry-pools.json"
+SINCE = "2025-07-01"
+BAN_PHASE = 3
+ESTABLISHED_GAMES = 15
+ESTABLISHED_PROVEN = 5
+ELO_K = 24.0
+MAJOR = ("LCK/", "LPL/", "LEC/", "LCS/", "LTA", "World Championship", "Mid-Season", "First Stand")
+
+Stage = Mapping[str, Sequence[tuple[str, str, str]]]
+
+
+@dataclass
+class Side:
+    blue: bool
+    won: bool
+    players: dict[str, tuple[str, str]] = field(default_factory=dict)  # role -> (player, champion)
+    bans: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Game:
+    id: str
+    match: str
+    number: int
+    when: str
+    page: str
+    sides: dict[str, Side] = field(default_factory=dict)
+
+
+def game_number(game_id: str) -> int:
+    tail = game_id.rsplit("_", 1)[-1]
+    return int(tail) if tail.isdigit() else 0
+
+
+def read_games(players: Iterable[dict[str, Any]], scoreboards: Iterable[dict[str, Any]]) -> dict[str, Game]:
+    """Games with both line-ups and both teams' bans, from the two Leaguepedia tables."""
+    games: dict[str, Game] = {}
+    for r in players:
+        role = LP_ROLE.get(r.get("Role") or "")
+        if not (role and r.get("Champion") and r.get("Link")):
+            continue
+        g = games.setdefault(
+            r["GameId"],
+            Game(r["GameId"], r["MatchId"], game_number(r["GameId"]), r["DateTime UTC"], r.get("OverviewPage") or ""),
+        )
+        side = g.sides.setdefault(r["Team"], Side(blue=r.get("Side") == "1", won=r.get("PlayerWin") == "Yes"))
+        side.players[role] = (player_key(r["Link"]), r["Champion"])
+    for r in scoreboards:
+        found = games.get(r["GameId"])
+        if not found:
+            continue
+        for n in ("1", "2"):
+            team = found.sides.get(r.get(f"Team{n}") or "")
+            if team:
+                team.bans = [b.strip() for b in (r.get(f"Team{n}Bans") or "").split(",") if b.strip() not in ("", "None")]
+    return games
+
+
+def stage_history(games: Iterable[Game]) -> dict[str, list[tuple[str, str, str]]]:
+    """Each player's stage games: (day, role, champion)."""
+    out: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
+    for g in games:
+        for side in g.sides.values():
+            for role, (player, champion) in side.players.items():
+                out[player].append((g.when[:10], role, champion))
+    return out
+
+
+def elo_before(games: Iterable[Game]) -> dict[str, dict[str, float]]:
+    """Both teams' Elo before each game, from every result so far."""
+    rating: dict[str, float] = defaultdict(lambda: 1500.0)
+    out: dict[str, dict[str, float]] = {}
+    for g in sorted(games, key=lambda x: (x.when, x.number)):
+        if len(g.sides) != 2:
+            continue
+        (a, sa), (b, sb) = g.sides.items()
+        out[g.id] = {a: rating[a], b: rating[b]}
+        if sa.won == sb.won:
+            continue
+        expected = 1 / (1 + 10 ** ((rating[b] - rating[a]) / 400))
+        change = ELO_K * ((1.0 if sa.won else 0.0) - expected)
+        rating[a] += change
+        rating[b] -= change
+    return out
+
+
+def fearless_series(games: Iterable[Game], since: str = SINCE) -> list[list[Game]]:
+    """Complete multi-game series since a date in which no champion is picked twice."""
+    by_match: dict[str, list[Game]] = defaultdict(list)
+    for g in games:
+        if len(g.sides) == 2 and all(len(s.players) == 5 for s in g.sides.values()):
+            by_match[g.match].append(g)
+    out = []
+    for series in by_match.values():
+        series.sort(key=lambda g: g.number)
+        picks = [c for g in series for s in g.sides.values() for _, c in s.players.values()]
+        if (
+            series[0].when[:10] >= since
+            and len(series) >= 2
+            and [g.number for g in series] == list(range(1, len(series) + 1))
+            and len({frozenset(g.sides) for g in series}) == 1
+            and len(picks) == len(set(picks))
+        ):
+            out.append(series)
+    return sorted(out, key=lambda s: (s[0].when, s[0].id))
+
+
+def proven_before(stage: Stage, player: str, role: str, day: str) -> set[str] | None:
+    """The player's proven champions before a day, or None when the player is not established in the role."""
+    low = (date.fromisoformat(day) - timedelta(days=STAGE_DAYS)).isoformat()
+    counts = Counter(c for d, r, c in stage.get(player, ()) if low <= d < day and r == role)
+    proven = {c for c, n in counts.items() if n >= PROVEN}
+    return proven if sum(counts.values()) >= ESTABLISHED_GAMES and len(proven) >= ESTABLISHED_PROVEN else None
+
+
+@dataclass(frozen=True)
+class Thin:
+    """One team-game: its thinnest established player when the draft starts."""
+
+    match: str
+    number: int
+    major: bool
+    role: str
+    left: int
+    banned: int
+    off: bool
+    other_won: bool
+    elo: float
+    other_blue: bool
+
+
+def thinnest(series: Iterable[list[Game]], stage: Stage, elo: Mapping[str, Mapping[str, float]]) -> list[Thin]:
+    """The thinnest player of every team-game with at least four established players."""
+    out = []
+    for games in series:
+        day = games[0].when[:10]
+        known: dict[tuple[str, str], set[str] | None] = {}
+        burned: set[str] = set()
+        for g in games:
+            for team, side in g.sides.items():
+                other = next(t for t in g.sides if t != team)
+                left: dict[str, set[str]] = {}
+                for role, (player, _) in side.players.items():
+                    if (player, role) not in known:
+                        known[(player, role)] = proven_before(stage, player, role, day)
+                    proven = known[(player, role)]
+                    if proven is not None:
+                        left[role] = proven - burned
+                if len(left) < 4:
+                    continue
+                role = min(left, key=lambda r: (len(left[r]), r))
+                out.append(
+                    Thin(
+                        match=g.match,
+                        number=g.number,
+                        major=any(page in g.page for page in MAJOR),
+                        role=role,
+                        left=len(left[role]),
+                        banned=len(left[role] & set(g.sides[other].bans)),
+                        off=side.players[role][1] not in left[role],
+                        other_won=g.sides[other].won,
+                        elo=(elo[g.id][other] - elo[g.id][team]) / 100,
+                        other_blue=g.sides[other].blue,
+                    )
+                )
+            burned |= {c for s in g.sides.values() for _, c in s.players.values()}
+    return out
+
+
+def logistic(x: NDArray[np.float64], y: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Maximum-likelihood weights by Newton's method."""
+    w = np.zeros(x.shape[1])
+    for _ in range(40):
+        p = 1 / (1 + np.exp(-x @ w))
+        step = np.linalg.solve((x * (p * (1 - p))[:, None]).T @ x + 1e-6 * np.eye(len(w)), x.T @ (y - p))
+        w += step
+        if float(np.abs(step).max()) < 1e-9:
+            break
+    return w
+
+
+def points(log_odds: float) -> float:
+    """A log-odds effect as percentage points of win rate in an even game."""
+    return round(100 / (1 + math.exp(-log_odds)) - 50, 1)
+
+
+def outcome(rows: Sequence[Thin], draws: int = 1000, seed: int = 3) -> dict[str, Any]:
+    """What it is worth to the other team when the thin player ends up off his proven champions."""
+    x = np.array([[1.0, r.elo, 1.0 if r.other_blue else -1.0, float(r.off)] for r in rows])
+    y = np.array([float(r.other_won) for r in rows])
+    effect = float(logistic(x, y)[3])
+    index: dict[str, list[int]] = defaultdict(list)
+    for i, r in enumerate(rows):
+        index[r.match].append(i)
+    keys = sorted(index)
+    rng = random.Random(seed)
+    boot = []
+    for _ in range(draws):
+        pick = [i for k in rng.choices(keys, k=len(keys)) for i in index[k]]
+        boot.append(float(logistic(x[pick], y[pick])[3]))
+    boot.sort()
+    low, high = boot[int(0.025 * draws)], boot[int(0.975 * draws) - 1]
+    return {
+        "teamGames": len(rows),
+        "series": len(keys),
+        "offProven": round(float(np.mean(x[:, 3])), 3),
+        "logOdds": round(effect, 3),
+        "interval": [round(low, 3), round(high, 3)],
+        "points": points(effect),
+        "pointsInterval": [points(low), points(high)],
+    }
+
+
+def report(rows: Sequence[Thin]) -> dict[str, Any]:
+    def share(chosen: Sequence[Thin]) -> dict[str, Any]:
+        thin = [r for r in chosen if r.left <= BAN_PHASE]
+        return {"teamGames": len(chosen), "thin": len(thin), "share": round(len(thin) / len(chosen), 3) if chosen else None}
+
+    numbers = sorted({r.number for r in rows})
+    thin = [r for r in rows if r.left <= BAN_PHASE]
+    late = [r for r in thin if r.number >= 3]
+    return {
+        "since": SINCE,
+        "proven": f"{PROVEN} or more stage games in the role in the {STAGE_DAYS} days before the series",
+        "established": f"{ESTABLISHED_GAMES} or more stage games and {ESTABLISHED_PROVEN} or more proven champions",
+        "series": len({r.match for r in rows}),
+        "byGame": {str(n): share([r for r in rows if r.number == n]) for n in numbers},
+        "byGameMajorLeagues": {str(n): share([r for r in rows if r.number == n and r.major]) for n in numbers},
+        "thinnestRole": dict(Counter(r.role for r in thin).most_common()),
+        "games3to5": {
+            "teamGames": len(late),
+            "provenLeft": round(sum(r.left for r in late) / len(late), 2) if late else None,
+            "banned": round(sum(r.banned for r in late) / len(late), 2) if late else None,
+            "allBanned": round(sum(r.banned >= r.left for r in late) / len(late), 3) if late else None,
+        },
+        "offProvenPicks": outcome([r for r in thin if r.number >= 2]),
+    }
+
+
+def main() -> None:
+    games = read_games(read_rows(BULK / "ScoreboardPlayers.jsonl"), read_rows(BULK / "ScoreboardGames.jsonl"))
+    rows = thinnest(fearless_series(games.values()), stage_history(games.values()), elo_before(games.values()))
+    result = {"source": "Leaguepedia scoreboards (CC BY-SA 3.0), every league", **report(rows)}
+    OUT.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
+    print(json.dumps(result, indent=1))
+
+
+if __name__ == "__main__":
+    main()

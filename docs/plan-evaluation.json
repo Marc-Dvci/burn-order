@@ -3,145 +3,145 @@
   {
    "role": "bot",
    "trait": "frontline",
-   "n": 869,
+   "n": 870,
    "series": 205,
-   "r": 0.487,
-   "low": 0.445,
-   "high": 0.536
+   "r": 0.483,
+   "low": 0.441,
+   "high": 0.53
   },
   {
    "role": "bot",
    "trait": "roam",
-   "n": 869,
+   "n": 870,
    "series": 205,
-   "r": 0.132,
-   "low": 0.072,
-   "high": 0.201
+   "r": 0.118,
+   "low": 0.059,
+   "high": 0.188
   },
   {
    "role": "bot",
    "trait": "spike",
-   "n": 869,
+   "n": 870,
    "series": 205,
-   "r": 0.226,
-   "low": 0.16,
-   "high": 0.294
+   "r": 0.215,
+   "low": 0.152,
+   "high": 0.282
   },
   {
    "role": "bot",
    "trait": "split",
-   "n": 869,
+   "n": 870,
    "series": 205,
-   "r": 0.105,
-   "low": 0.048,
-   "high": 0.162
+   "r": 0.106,
+   "low": 0.045,
+   "high": 0.168
   },
   {
    "role": "jungle",
    "trait": "frontline",
    "n": 870,
    "series": 205,
-   "r": 0.573,
-   "low": 0.529,
-   "high": 0.613
+   "r": 0.575,
+   "low": 0.532,
+   "high": 0.617
   },
   {
    "role": "jungle",
    "trait": "spike",
    "n": 870,
    "series": 205,
-   "r": 0.301,
-   "low": 0.237,
-   "high": 0.354
+   "r": 0.29,
+   "low": 0.227,
+   "high": 0.344
   },
   {
    "role": "jungle",
    "trait": "split",
    "n": 870,
    "series": 205,
-   "r": 0.116,
-   "low": 0.052,
-   "high": 0.179
+   "r": 0.076,
+   "low": 0.012,
+   "high": 0.141
   },
   {
    "role": "jungle",
    "trait": "topside",
    "n": 870,
    "series": 205,
-   "r": 0.045,
-   "low": -0.031,
-   "high": 0.125
+   "r": 0.032,
+   "low": -0.047,
+   "high": 0.111
   },
   {
    "role": "mid",
    "trait": "frontline",
    "n": 870,
    "series": 205,
-   "r": 0.704,
-   "low": 0.671,
-   "high": 0.731
+   "r": 0.715,
+   "low": 0.682,
+   "high": 0.743
   },
   {
    "role": "mid",
    "trait": "roam",
    "n": 870,
    "series": 205,
-   "r": 0.398,
-   "low": 0.344,
-   "high": 0.456
+   "r": 0.401,
+   "low": 0.348,
+   "high": 0.458
   },
   {
    "role": "mid",
    "trait": "spike",
    "n": 870,
    "series": 205,
-   "r": 0.18,
-   "low": 0.108,
-   "high": 0.247
+   "r": 0.185,
+   "low": 0.111,
+   "high": 0.249
   },
   {
    "role": "mid",
    "trait": "split",
    "n": 870,
    "series": 205,
-   "r": 0.186,
-   "low": 0.122,
-   "high": 0.255
+   "r": 0.181,
+   "low": 0.113,
+   "high": 0.25
   },
   {
    "role": "support",
    "trait": "frontline",
    "n": 869,
    "series": 205,
-   "r": 0.664,
+   "r": 0.663,
    "low": 0.625,
-   "high": 0.701
+   "high": 0.7
   },
   {
    "role": "support",
    "trait": "roam",
    "n": 869,
    "series": 205,
-   "r": 0.441,
-   "low": 0.389,
-   "high": 0.49
+   "r": 0.435,
+   "low": 0.382,
+   "high": 0.484
   },
   {
    "role": "top",
    "trait": "frontline",
    "n": 870,
    "series": 205,
-   "r": 0.733,
-   "low": 0.703,
-   "high": 0.759
+   "r": 0.729,
+   "low": 0.7,
+   "high": 0.757
   },
   {
    "role": "top",
    "trait": "roam",
    "n": 870,
    "series": 205,
-   "r": 0.229,
-   "low": 0.16,
+   "r": 0.227,
+   "low": 0.164,
    "high": 0.291
   },
   {
@@ -149,137 +149,116 @@
    "trait": "spike",
    "n": 870,
    "series": 205,
-   "r": 0.304,
-   "low": 0.25,
-   "high": 0.363
+   "r": 0.288,
+   "low": 0.235,
+   "high": 0.349
   },
   {
    "role": "top",
    "trait": "split",
    "n": 870,
    "series": 205,
-   "r": 0.254,
-   "low": 0.207,
-   "high": 0.298
+   "r": 0.247,
+   "low": 0.202,
+   "high": 0.293
   }
  ],
  "fearlessBurn": {
   "from": "2025-07-01",
+  "stageGamesToCount": 2,
   "series": 345,
   "meanBansToClose": {
    "mid-jungle": {
     "1": {
-     "mean": 5.09,
+     "mean": 4.0,
      "n": 649
     },
     "2": {
-     "mean": 4.45,
+     "mean": 3.4,
      "n": 512
     },
     "3": {
-     "mean": 3.86,
+     "mean": 2.76,
      "n": 308
     },
     "4": {
-     "mean": 3.31,
+     "mean": 2.17,
      "n": 89
     },
     "5": {
-     "mean": 2.45,
-     "n": 33
+     "mean": 1.62,
+     "n": 32
     }
    },
    "topside": {
     "1": {
-     "mean": 4.74,
+     "mean": 4.85,
      "n": 649
     },
     "2": {
-     "mean": 4.53,
+     "mean": 4.12,
      "n": 512
     },
     "3": {
-     "mean": 3.95,
+     "mean": 3.21,
      "n": 308
     },
     "4": {
-     "mean": 3.66,
-     "n": 89
-    },
-    "5": {
-     "mean": 3.12,
-     "n": 33
-    }
-   },
-   "protect": {
-    "1": {
-     "mean": 5.04,
-     "n": 649
-    },
-    "2": {
-     "mean": 4.69,
-     "n": 512
-    },
-    "3": {
-     "mean": 4.05,
-     "n": 308
-    },
-    "4": {
-     "mean": 3.75,
-     "n": 89
-    },
-    "5": {
-     "mean": 3.06,
-     "n": 33
-    }
-   },
-   "engage": {
-    "1": {
-     "mean": 5.9,
-     "n": 649
-    },
-    "2": {
-     "mean": 5.87,
-     "n": 512
-    },
-    "3": {
-     "mean": 5.78,
-     "n": 308
-    },
-    "4": {
-     "mean": 5.52,
-     "n": 89
-    },
-    "5": {
-     "mean": 4.7,
-     "n": 33
-    }
-   },
-   "pick": {
-    "1": {
-     "mean": 5.12,
-     "n": 649
-    },
-    "2": {
-     "mean": 4.44,
-     "n": 512
-    },
-    "3": {
-     "mean": 3.67,
-     "n": 308
-    },
-    "4": {
-     "mean": 2.97,
+     "mean": 2.81,
      "n": 89
     },
     "5": {
      "mean": 2.0,
-     "n": 33
+     "n": 32
     }
    },
-   "split": {
+   "protect": {
     "1": {
-     "mean": 4.54,
+     "mean": 4.68,
+     "n": 649
+    },
+    "2": {
+     "mean": 4.17,
+     "n": 512
+    },
+    "3": {
+     "mean": 3.56,
+     "n": 308
+    },
+    "4": {
+     "mean": 3.19,
+     "n": 89
+    },
+    "5": {
+     "mean": 2.47,
+     "n": 32
+    }
+   },
+   "engage": {
+    "1": {
+     "mean": 5.8,
+     "n": 649
+    },
+    "2": {
+     "mean": 5.6,
+     "n": 512
+    },
+    "3": {
+     "mean": 5.11,
+     "n": 308
+    },
+    "4": {
+     "mean": 4.36,
+     "n": 89
+    },
+    "5": {
+     "mean": 3.28,
+     "n": 32
+    }
+   },
+   "pick": {
+    "1": {
+     "mean": 5.15,
      "n": 649
     },
     "2": {
@@ -287,161 +266,480 @@
      "n": 512
     },
     "3": {
-     "mean": 3.97,
+     "mean": 3.44,
      "n": 308
     },
     "4": {
-     "mean": 3.73,
+     "mean": 2.47,
      "n": 89
     },
     "5": {
-     "mean": 2.94,
-     "n": 33
+     "mean": 1.44,
+     "n": 32
+    }
+   },
+   "split": {
+    "1": {
+     "mean": 3.28,
+     "n": 649
+    },
+    "2": {
+     "mean": 2.95,
+     "n": 512
+    },
+    "3": {
+     "mean": 2.66,
+     "n": 308
+    },
+    "4": {
+     "mean": 2.43,
+     "n": 89
+    },
+    "5": {
+     "mean": 1.88,
+     "n": 32
     }
    },
    "poke": {
     "1": {
-     "mean": 5.73,
+     "mean": 5.23,
      "n": 649
     },
     "2": {
-     "mean": 5.47,
+     "mean": 4.57,
      "n": 512
     },
     "3": {
-     "mean": 4.9,
+     "mean": 3.79,
      "n": 308
     },
     "4": {
-     "mean": 4.43,
+     "mean": 3.13,
      "n": 89
     },
     "5": {
-     "mean": 3.58,
-     "n": 33
+     "mean": 2.34,
+     "n": 32
     }
    },
    "early": {
     "1": {
-     "mean": 5.44,
+     "mean": 3.79,
      "n": 649
     },
     "2": {
-     "mean": 5.2,
+     "mean": 3.28,
      "n": 512
     },
     "3": {
-     "mean": 4.76,
+     "mean": 2.69,
      "n": 308
     },
     "4": {
-     "mean": 4.27,
+     "mean": 2.29,
      "n": 89
     },
     "5": {
-     "mean": 3.79,
-     "n": 33
+     "mean": 1.88,
+     "n": 32
     }
    }
   },
   "plansNeedingThreeBans": {
    "1": {
-    "mean": 7.54,
-    "teamGames": 649
+    "mean": 7.15,
+    "teamGames": 649,
+    "closedShare": 0.003
    },
    "2": {
-    "mean": 7.39,
-    "teamGames": 512
+    "mean": 6.59,
+    "teamGames": 512,
+    "closedShare": 0.008
    },
    "3": {
-    "mean": 6.85,
-    "teamGames": 308
+    "mean": 5.38,
+    "teamGames": 308,
+    "closedShare": 0.019
    },
    "4": {
-    "mean": 6.26,
-    "teamGames": 89
+    "mean": 4.28,
+    "teamGames": 89,
+    "closedShare": 0.035
    },
    "5": {
-    "mean": 4.97,
-    "teamGames": 33
+    "mean": 2.59,
+    "teamGames": 32,
+    "closedShare": 0.117
    }
   },
   "habits": {
    "games1to2": {
     "n": 1230,
     "share": {
-     "mid-jungle": 0.145,
-     "topside": 0.219,
-     "protect": 0.17,
-     "engage": 0.494,
-     "pick": 0.18,
-     "split": 0.139,
-     "poke": 0.148,
-     "early": 0.053
+     "mid-jungle": 0.219,
+     "topside": 0.499,
+     "protect": 0.255,
+     "engage": 0.498,
+     "pick": 0.226,
+     "split": 0.119,
+     "poke": 0.204,
+     "early": 0.027
     }
    },
    "games3to5": {
     "n": 456,
     "share": {
-     "mid-jungle": 0.147,
-     "topside": 0.254,
-     "protect": 0.182,
-     "engage": 0.515,
-     "pick": 0.204,
-     "split": 0.195,
-     "poke": 0.173,
-     "early": 0.066
+     "mid-jungle": 0.23,
+     "topside": 0.351,
+     "protect": 0.252,
+     "engage": 0.518,
+     "pick": 0.274,
+     "split": 0.171,
+     "poke": 0.169,
+     "early": 0.044
     }
    }
   }
  },
  "selfBurn": {
   "from": "2025-07-01",
+  "stageGamesToCount": 2,
   "series": 277,
   "all": {
-   "cells": 7490,
-   "depthLost": 4866,
-   "ownShare": 0.522,
-   "intoOneBanPhase": 530,
-   "ownPicksAloneDidIt": 152,
-   "opponentAloneDidIt": 124,
+   "cells": 7496,
+   "depthLost": 6951,
+   "ownShare": 0.529,
+   "intoOneBanPhase": 1236,
+   "ownPicksAloneDidIt": 382,
+   "opponentAloneDidIt": 267,
    "ownShareInterval": [
-    0.508,
-    0.533
+    0.519,
+    0.541
    ]
   },
   "byGame": {
    "2": {
-    "cells": 4072,
-    "depthLost": 1423,
-    "ownShare": 0.509,
-    "intoOneBanPhase": 101,
-    "ownPicksAloneDidIt": 42,
-    "opponentAloneDidIt": 37
+    "cells": 4074,
+    "depthLost": 2180,
+    "ownShare": 0.534,
+    "intoOneBanPhase": 287,
+    "ownPicksAloneDidIt": 107,
+    "opponentAloneDidIt": 92
    },
    "3": {
-    "cells": 2450,
-    "depthLost": 2015,
-    "ownShare": 0.52,
-    "intoOneBanPhase": 215,
-    "ownPicksAloneDidIt": 55,
-    "opponentAloneDidIt": 45
+    "cells": 2452,
+    "depthLost": 2840,
+    "ownShare": 0.528,
+    "intoOneBanPhase": 533,
+    "ownPicksAloneDidIt": 168,
+    "opponentAloneDidIt": 115
    },
    "4": {
-    "cells": 709,
-    "depthLost": 923,
-    "ownShare": 0.539,
-    "intoOneBanPhase": 130,
-    "ownPicksAloneDidIt": 34,
-    "opponentAloneDidIt": 26
+    "cells": 710,
+    "depthLost": 1283,
+    "ownShare": 0.531,
+    "intoOneBanPhase": 270,
+    "ownPicksAloneDidIt": 75,
+    "opponentAloneDidIt": 40
    },
    "5": {
-    "cells": 259,
-    "depthLost": 505,
-    "ownShare": 0.535,
-    "intoOneBanPhase": 84,
-    "ownPicksAloneDidIt": 21,
-    "opponentAloneDidIt": 16
+    "cells": 260,
+    "depthLost": 648,
+    "ownShare": 0.519,
+    "intoOneBanPhase": 146,
+    "ownPicksAloneDidIt": 32,
+    "opponentAloneDidIt": 20
+   }
+  }
+ },
+ "everyStagePick": {
+  "fearlessBurn": {
+   "from": "2025-07-01",
+   "stageGamesToCount": 1,
+   "series": 345,
+   "meanBansToClose": {
+    "mid-jungle": {
+     "1": {
+      "mean": 5.24,
+      "n": 649
+     },
+     "2": {
+      "mean": 4.71,
+      "n": 512
+     },
+     "3": {
+      "mean": 4.12,
+      "n": 308
+     },
+     "4": {
+      "mean": 3.53,
+      "n": 89
+     },
+     "5": {
+      "mean": 2.64,
+      "n": 33
+     }
+    },
+    "topside": {
+     "1": {
+      "mean": 5.64,
+      "n": 649
+     },
+     "2": {
+      "mean": 5.31,
+      "n": 512
+     },
+     "3": {
+      "mean": 4.58,
+      "n": 308
+     },
+     "4": {
+      "mean": 4.13,
+      "n": 89
+     },
+     "5": {
+      "mean": 3.48,
+      "n": 33
+     }
+    },
+    "protect": {
+     "1": {
+      "mean": 5.5,
+      "n": 649
+     },
+     "2": {
+      "mean": 5.29,
+      "n": 512
+     },
+     "3": {
+      "mean": 4.84,
+      "n": 308
+     },
+     "4": {
+      "mean": 4.52,
+      "n": 89
+     },
+     "5": {
+      "mean": 3.94,
+      "n": 33
+     }
+    },
+    "engage": {
+     "1": {
+      "mean": 5.9,
+      "n": 649
+     },
+     "2": {
+      "mean": 5.86,
+      "n": 512
+     },
+     "3": {
+      "mean": 5.76,
+      "n": 308
+     },
+     "4": {
+      "mean": 5.47,
+      "n": 89
+     },
+     "5": {
+      "mean": 4.76,
+      "n": 33
+     }
+    },
+    "pick": {
+     "1": {
+      "mean": 5.68,
+      "n": 649
+     },
+     "2": {
+      "mean": 5.18,
+      "n": 512
+     },
+     "3": {
+      "mean": 4.46,
+      "n": 308
+     },
+     "4": {
+      "mean": 3.47,
+      "n": 89
+     },
+     "5": {
+      "mean": 2.12,
+      "n": 33
+     }
+    },
+    "split": {
+     "1": {
+      "mean": 4.32,
+      "n": 649
+     },
+     "2": {
+      "mean": 4.03,
+      "n": 512
+     },
+     "3": {
+      "mean": 3.66,
+      "n": 308
+     },
+     "4": {
+      "mean": 3.53,
+      "n": 89
+     },
+     "5": {
+      "mean": 2.85,
+      "n": 33
+     }
+    },
+    "poke": {
+     "1": {
+      "mean": 5.79,
+      "n": 649
+     },
+     "2": {
+      "mean": 5.51,
+      "n": 512
+     },
+     "3": {
+      "mean": 4.97,
+      "n": 308
+     },
+     "4": {
+      "mean": 4.47,
+      "n": 89
+     },
+     "5": {
+      "mean": 3.76,
+      "n": 33
+     }
+    },
+    "early": {
+     "1": {
+      "mean": 5.34,
+      "n": 649
+     },
+     "2": {
+      "mean": 4.98,
+      "n": 512
+     },
+     "3": {
+      "mean": 4.51,
+      "n": 308
+     },
+     "4": {
+      "mean": 4.17,
+      "n": 89
+     },
+     "5": {
+      "mean": 3.61,
+      "n": 33
+     }
+    }
+   },
+   "plansNeedingThreeBans": {
+    "1": {
+     "mean": 7.71,
+     "teamGames": 649,
+     "closedShare": 0.001
+    },
+    "2": {
+     "mean": 7.6,
+     "teamGames": 512,
+     "closedShare": 0.004
+    },
+    "3": {
+     "mean": 7.17,
+     "teamGames": 308,
+     "closedShare": 0.006
+    },
+    "4": {
+     "mean": 6.64,
+     "teamGames": 89,
+     "closedShare": 0.011
+    },
+    "5": {
+     "mean": 5.36,
+     "teamGames": 33,
+     "closedShare": 0.042
+    }
+   },
+   "habits": {
+    "games1to2": {
+     "n": 1230,
+     "share": {
+      "mid-jungle": 0.219,
+      "topside": 0.499,
+      "protect": 0.255,
+      "engage": 0.498,
+      "pick": 0.226,
+      "split": 0.119,
+      "poke": 0.204,
+      "early": 0.027
+     }
+    },
+    "games3to5": {
+     "n": 456,
+     "share": {
+      "mid-jungle": 0.23,
+      "topside": 0.351,
+      "protect": 0.252,
+      "engage": 0.518,
+      "pick": 0.274,
+      "split": 0.171,
+      "poke": 0.169,
+      "early": 0.044
+     }
+    }
+   }
+  },
+  "selfBurn": {
+   "from": "2025-07-01",
+   "stageGamesToCount": 1,
+   "series": 277,
+   "all": {
+    "cells": 7515,
+    "depthLost": 4813,
+    "ownShare": 0.512,
+    "intoOneBanPhase": 450,
+    "ownPicksAloneDidIt": 119,
+    "opponentAloneDidIt": 86,
+    "ownShareInterval": [
+     0.501,
+     0.525
+    ]
+   },
+   "byGame": {
+    "2": {
+     "cells": 4085,
+     "depthLost": 1348,
+     "ownShare": 0.504,
+     "intoOneBanPhase": 82,
+     "ownPicksAloneDidIt": 33,
+     "opponentAloneDidIt": 30
+    },
+    "3": {
+     "cells": 2457,
+     "depthLost": 1982,
+     "ownShare": 0.512,
+     "intoOneBanPhase": 178,
+     "ownPicksAloneDidIt": 50,
+     "opponentAloneDidIt": 31
+    },
+    "4": {
+     "cells": 711,
+     "depthLost": 958,
+     "ownShare": 0.515,
+     "intoOneBanPhase": 112,
+     "ownPicksAloneDidIt": 21,
+     "opponentAloneDidIt": 14
+    },
+    "5": {
+     "cells": 262,
+     "depthLost": 525,
+     "ownShare": 0.529,
+     "intoOneBanPhase": 78,
+     "ownPicksAloneDidIt": 15,
+     "opponentAloneDidIt": 11
+    }
    }
   }
  }

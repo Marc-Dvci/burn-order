@@ -190,25 +190,61 @@ def sources(riot: Path = RIOT) -> list[tuple[Path, Path]]:
     return pairs
 
 
+CHALLENGES = (
+    "laningPhaseGoldExpAdvantage",
+    "turretPlatesTaken",
+    "enemyChampionImmobilizations",
+    "effectiveHealAndShielding",
+    "damageTakenOnTeamPercentage",
+    "teamDamagePercentage",
+    "pickKillWithAlly",
+    "killsNearEnemyTurret",
+    "skillshotsHit",
+)
+
+
+def slim(match: dict[str, Any]) -> dict[str, Any]:
+    """A match reduced to the fields the traits read, so a region's games fit in memory."""
+    players = [
+        {
+            "pos": p.get("pos"),
+            "champion": p.get("champion"),
+            "team": p.get("team"),
+            "win": p.get("win"),
+            "ch": {k: v for k, v in (p.get("ch") or {}).items() if k in CHALLENGES},
+        }
+        for p in match["participants"]
+    ]
+    return {"queue": match.get("queue"), "duration": match.get("duration"), "participants": players}
+
+
 def collect(riot: Path = RIOT, big: set[int] | None = None) -> tuple[list[dict[str, Any]], dict[str, int]]:
-    """Every player row of every distinct ranked game in the downloaded files."""
+    """Every player row of every distinct ranked game. Timelines are read one at a time and dropped."""
     big = big if big is not None else legendary_items()
     rows: list[dict[str, Any]] = []
     seen: set[str] = set()
     stats = {"games": 0, "with_timeline": 0}
+
+    def add(match: dict[str, Any], timeline: dict[str, Any] | None) -> None:
+        got = participant_features(match, timeline, big)
+        if got:
+            stats["games"] += 1
+            stats["with_timeline"] += timeline is not None
+            rows.extend(got)
+
     for mpath, tpath in sources(riot):
-        timelines = {t["id"]: t for t in read_jsonl(tpath)} if tpath.exists() else {}
+        waiting: dict[str, dict[str, Any]] = {}
         for m in read_jsonl(mpath):
             mid = m.get("id")
-            if not mid or mid in seen:
-                continue
-            seen.add(mid)
-            t = timelines.get(mid)
-            got = participant_features(m, t, big)
-            if got:
-                stats["games"] += 1
-                stats["with_timeline"] += t is not None
-                rows += got
+            if mid and mid not in seen:
+                seen.add(mid)
+                waiting[mid] = slim(m)
+        for t in read_jsonl(tpath) if tpath.exists() else ():
+            match = waiting.pop(t["id"], None)
+            if match is not None:
+                add(match, t)
+        for match in waiting.values():
+            add(match, None)
     return rows, stats
 
 

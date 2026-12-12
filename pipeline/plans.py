@@ -202,6 +202,23 @@ class Board:
             self._flex_cache = frozenset(c for c, n in seen.items() if n > 1)
         return self._flex_cache
 
+    def outlasts(self, draft: list[str], removed: frozenset[str], k: int, locked: set[str]) -> bool:
+        """Whether more than ``k`` open drafts exist that share no bannable champion, starting from ``draft``.
+
+        Every closing set hits each of them, so more than ``k`` such drafts means ``k`` bans are not enough.
+        """
+        gone, found, following = set(removed), 1, cast("list[str] | None", draft)
+        while following is not None:
+            if found > k:
+                return True
+            bannable = set(following) - locked
+            if not bannable:
+                return True
+            gone |= bannable
+            following = self.witness(frozenset(gone))
+            found += 1
+        return False
+
     def upper_bound(self, locked: set[str]) -> int:
         """Bans that surely close the plan: empty its thinnest role or requirement."""
         best = min((len([c for c in lst if c not in locked]) if not (set(lst) & locked) else 10**6) for lst in self.lists)
@@ -243,7 +260,7 @@ def bans_to_close(
         draft = board.witness(removed)
         if draft is None:
             return []
-        if k == 0 or (removed, k) in failed:
+        if k == 0 or (removed, k) in failed or board.outlasts(draft, removed, k, fixed):
             return None
         for i, champion in enumerate(draft):
             if champion in fixed:

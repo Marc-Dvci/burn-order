@@ -1,0 +1,89 @@
+{
+ "source": "Leaguepedia scoreboards (CC BY-SA 3.0), every league",
+ "since": "2025-07-01",
+ "proven": "2 or more stage games in the role in the 365 days before the series",
+ "established": "15 or more stage games and 5 or more proven champions",
+ "series": 4736,
+ "byGame": {
+  "1": {
+   "teamGames": 8224,
+   "thin": 0,
+   "share": 0.0
+  },
+  "2": {
+   "teamGames": 8230,
+   "thin": 250,
+   "share": 0.03
+  },
+  "3": {
+   "teamGames": 4453,
+   "thin": 670,
+   "share": 0.15
+  },
+  "4": {
+   "teamGames": 1372,
+   "thin": 411,
+   "share": 0.3
+  },
+  "5": {
+   "teamGames": 587,
+   "thin": 292,
+   "share": 0.497
+  }
+ },
+ "byGameMajorLeagues": {
+  "1": {
+   "teamGames": 2047,
+   "thin": 0,
+   "share": 0.0
+  },
+  "2": {
+   "teamGames": 2047,
+   "thin": 14,
+   "share": 0.007
+  },
+  "3": {
+   "teamGames": 1193,
+   "thin": 50,
+   "share": 0.042
+  },
+  "4": {
+   "teamGames": 351,
+   "thin": 41,
+   "share": 0.117
+  },
+  "5": {
+   "teamGames": 147,
+   "thin": 35,
+   "share": 0.238
+  }
+ },
+ "thinnestRole": {
+  "support": 407,
+  "jungle": 346,
+  "bot": 308,
+  "top": 305,
+  "mid": 257
+ },
+ "games3to5": {
+  "teamGames": 1373,
+  "provenLeft": 2.47,
+  "banned": 0.44,
+  "allBanned": 0.06
+ },
+ "offProvenPicks": {
+  "teamGames": 1623,
+  "series": 942,
+  "offProven": 0.592,
+  "logOdds": 0.214,
+  "interval": [
+   0.02,
+   0.413
+  ],
+  "points": 5.3,
+  "pointsInterval": [
+   0.5,
+   10.2
+  ]
+ }
+}

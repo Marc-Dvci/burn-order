@@ -4,8 +4,8 @@
    percentile and what it did in 2026 GRID pro games (positions every 5 s, box scores). Solo
    queue never sees a pro game, so every pro game is held out. Series-resampled 95% intervals.
 2. Fearless burns plans: for every team-game of GRID series from July 2025 on, each plan's bans
-   to close with the team's pools as of the series date, after the champions burned by earlier
-   games of the series. Mean by game number, and plans out of reach of one ban phase (3+ bans).
+   to close with the team's proven pools (two or more stage games in the year) as of the series date, after
+   the champions burned by earlier games of the series. The same with every stage pick counted. Mean by game number, and plans out of reach of one ban phase (3+ bans).
 3. What teams run: share of drafts executing each plan in Games 1-2 and in Games 3-5.
 4. Who burns a team's plans: for every team-game from Game 2 on, each plan's depth with no burns,
    with only the team's own earlier picks burned, with only the opponent's, and with both; the
@@ -28,7 +28,7 @@ from typing import Any
 
 from pipeline.games import load
 from pipeline.plans import ROLES, analyse, bans_to_close, load_plans, load_traits, plans_of
-from pipeline.pools import pool, soloq_games, stage_games
+from pipeline.pools import PROVEN, pool, proven, soloq_games, stage_games
 from pipeline.rift import half, territory, zone
 from pipeline.traits import legendary_items
 
@@ -155,7 +155,7 @@ def carry(rows: list[tuple[str, str, str, str, float, float]], draws: int = 400,
     return out
 
 
-def burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
+def burn(all_games: list[dict[str, Any]], stage_min: int = PROVEN) -> dict[str, Any]:
     """Each plan's bans to close, game by game, for every team of every series since FROM."""
     plans, traits = load_plans(), load_traits()
     stage, soloq = stage_games(), soloq_games()
@@ -178,7 +178,9 @@ def burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
                 if len(lineup) != 5:
                     continue
                 cands = {
-                    role: [c for c, _s, _q in pool(names.get(pid, ""), role, day, stage, soloq) if c not in burned]
+                    role: [
+                        c for c, _s, _q in proven(pool(names.get(pid, ""), role, day, stage, soloq), stage_min) if c not in burned
+                    ]
                     for role, pid in lineup.items()
                 }
                 if all(cands[r] for r in ROLES):
@@ -219,6 +221,7 @@ def burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
         }
     return {
         "from": FROM,
+        "stageGamesToCount": stage_min,
         "series": len({c["series"] for c in cells}),
         "meanBansToClose": per_plan,
         "plansNeedingThreeBans": reach,
@@ -236,7 +239,7 @@ def _depth(plan: dict[str, Any], base: dict[str, list[str]], gone: set[str], tra
     return 6 if k is None else k
 
 
-def self_burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
+def self_burn(all_games: list[dict[str, Any]], stage_min: int = PROVEN) -> dict[str, Any]:
     """How much of the depth a team's plans lose across a series its own earlier picks take."""
     plans, traits = load_plans(), load_traits()
     stage, soloq = stage_games(), soloq_games()
@@ -259,7 +262,7 @@ def self_burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
                     if len(lineup) != 5:
                         continue
                     base = {
-                        role: [c for c, _s, _q in pool(names.get(pid, ""), role, day, stage, soloq)]
+                        role: [c for c, _s, _q in proven(pool(names.get(pid, ""), role, day, stage, soloq), stage_min)]
                         for role, pid in lineup.items()
                     }
                     own = set(picked[team])
@@ -298,6 +301,7 @@ def self_burn(all_games: list[dict[str, Any]]) -> dict[str, Any]:
 
     out: dict[str, Any] = {
         "from": FROM,
+        "stageGamesToCount": stage_min,
         "series": len({r["series"] for r in rows}),
         "all": split(rows),
         "byGame": {str(n): split([r for r in rows if r["game"] == n]) for n in sorted({r["game"] for r in rows})},
@@ -334,6 +338,7 @@ def main() -> None:
         "traitsCarryToPro": carry(pro_rows({g["game_id"]: g for g in all_games}, traits)),
         "fearlessBurn": burn(all_games),
         "selfBurn": self_burn(all_games),
+        "everyStagePick": {"fearlessBurn": burn(all_games, 1), "selfBurn": self_burn(all_games, 1)},
     }
     OUT.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     for row in result["traitsCarryToPro"]:

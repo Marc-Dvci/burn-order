@@ -27,6 +27,8 @@ POS = {"TOP": "top", "JUNGLE": "jungle", "MIDDLE": "mid", "BOTTOM": "bot", "UTIL
 STAGE_DAYS = 365
 SOLOQ_DAYS = 60
 SOLOQ_MIN = 3
+PROVEN = 2  # stage games that make a champion proven, as in src/core/library.ts
+PROVEN_FLOOR = 3
 
 
 def player_key(name: str) -> str:
@@ -94,6 +96,15 @@ def pool(
     sq = Counter(c for day, r, c in soloq.get(key, []) if lo_sq <= day < as_of and r == role)
     champs = set(st) | {c for c, n in sq.items() if n >= SOLOQ_MIN}
     return sorted(([c, st.get(c, 0), sq.get(c, 0)] for c in champs), key=lambda e: (-e[1], -e[2], e[0]))
+
+
+def proven(rows: list[list[Any]], stage: int = PROVEN) -> list[list[Any]]:
+    """The champions a coach would count on: ``stage`` or more stage games in the year.
+
+    A player with fewer than PROVEN_FLOOR such champions (a rookie, a role swap) keeps the whole pool.
+    """
+    kept = [row for row in rows if row[1] >= stage]
+    return kept if len(kept) >= PROVEN_FLOOR else rows
 
 
 def habits(games: list[dict[str, Any]], teams: Iterable[str]) -> dict[str, Any]:
