@@ -76,3 +76,6 @@ export function poolsInSeries(pack: Pack, team: string, gone: ReadonlyMap<string
 export const ROLE_LABEL: Record<Role, string> = { top: 'Top', jungle: 'Jungle', mid: 'Mid', bot: 'Bot', support: 'Support' }
 
 export const percent = (value: number, digits = 0) => `${(value * 100).toFixed(digits)}%`
+
+/** 2026-05-23 as "23 May 2026". */
+export const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })

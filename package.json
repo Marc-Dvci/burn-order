@@ -15,6 +15,7 @@
     "test:browser": "playwright test",
     "check:simulation": "vitest run --config vitest.eval.config.ts",
     "data": "python pipeline/extract.py && python pipeline/pack.py --as-of 2026-05-23 --showcase 2953533 --out public/data/pack.json && python pipeline/parity.py",
+    "data:outlooks": "vitest run --config vitest.eval.config.ts tests/eval/outlooks.eval.ts",
     "check:burn": "vitest run --config vitest.eval.config.ts tests/eval/burn.eval.ts"
   },
   "dependencies": {
@@ -36,5 +37,5 @@
     "vite": "8.3.8",
     "vitest": "5.1.0"
   },
-  "description": "Fearless draft planning for League of Legends coaching staffs: the plan board, the burn order and the draft, from GRID official match data."
+  "description": "Whose champion pool runs dry in a Fearless series, which bans finish the job, and which game plan to keep: draft planning for League of Legends coaching staffs."
 }

@@ -70,13 +70,25 @@ export function editPool(pool: readonly PoolRow[], edit: PoolEdit | undefined): 
   return out
 }
 
+/** Stage games in the year that make a champion proven; the boards count only proven champions unless a coach says otherwise. */
+export const PROVEN = 2
+/** A player with fewer proven champions than this (a rookie, a role swap) keeps the whole pool. */
+const PROVEN_FLOOR = 3
+
+/** The rows of a pool a coach would count on. The Python twin is `proven` in pipeline/pools.py. */
+export function provenPool(pool: readonly PoolRow[], stage: number): PoolRow[] {
+  const kept = pool.filter(([, n]) => n >= stage)
+  return kept.length >= PROVEN_FLOOR ? kept : [...pool]
+}
+
 /**
- * The pack with extra teams and pool edits merged in. GRID teams keep every field; a library or
+ * The pack with extra teams and pool edits merged in, and every measured pool cut to the champions with
+ * `stage` or more stage games. A pick the coach adds always counts, and so does a typed team's pool. GRID teams keep every field; a library or
  * typed team gets a roster, player pools (for the forecast's pool features and the plan board) and
  * a name. Nothing in the pack object passed in is changed.
  */
-export function augment(pack: Pack, teams: readonly LibraryTeam[] = [], edits: PoolEdits = {}): Pack {
-  if (!teams.length && !Object.keys(edits).length) return pack
+export function augment(pack: Pack, teams: readonly LibraryTeam[] = [], edits: PoolEdits = {}, stage = 1): Pack {
+  if (!teams.length && !Object.keys(edits).length && stage <= 1) return pack
   const memory = {
     ...pack.memory,
     teams: { ...pack.memory.teams },
@@ -102,6 +114,13 @@ export function augment(pack: Pack, teams: readonly LibraryTeam[] = [], edits: P
     }
     memory.rosters[team.id] = roster
     pools[team.id] = out
+  }
+  if (stage > 1) {
+    const typed = new Set(teams.filter(t => t.custom).map(t => t.id))
+    for (const team of Object.keys(pools)) {
+      if (typed.has(team)) continue
+      pools[team] = Object.fromEntries(Object.entries(pools[team]).map(([role, entry]) => [role, { ...entry!, pool: provenPool(entry!.pool, stage) }]))
+    }
   }
   for (const [team, byRole] of Object.entries(edits)) {
     const current = pools[team]

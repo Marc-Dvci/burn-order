@@ -62,7 +62,6 @@ export class Model {
   constructor(readonly pack: Pack) {
     this.champions = pack.champions
     this.champions.forEach((c, i) => this.index.set(c, i))
-    const n = this.champions.length
     this.share = ROLES.map(role => Float64Array.from(this.champions, c => pack.priors[c]?.[role] ?? 0))
     this.flex = Float64Array.from(this.champions, c => Object.values(pack.priors[c] ?? {}).filter(v => (v ?? 0) >= 0.15).length > 1 ? 1 : 0)
     this.one = Float64Array.from(this.champions, c => pack.memory.pairs.one[c] ?? 0)
@@ -78,7 +77,6 @@ export class Model {
       }
     }
     this.games2 = Math.max(pack.memory.leagueGames * 2, 1)
-    void n
   }
 
   /** Meta, phase, region and team terms for one acting team, cached per team and phase. */
@@ -186,6 +184,113 @@ export class Model {
     let total = 0
     for (const e of exps) total += e
     return { names, weights, candidates, rows, p: exps.map(e => e / total) }
+  }
+
+  private readonly fixedCache = new Map<string, Float64Array>()
+  private readonly roleCache = new Map<string, number[]>()
+  private liftTable: Record<'with' | 'into', Float64Array> | null = null
+
+  /** The part of every champion's score that depends only on the action, the phase and the team. */
+  private fixed(kind: Kind, phase: string, team: string) {
+    const key = `${kind}${phase}|${team}`
+    const hit = this.fixedCache.get(key)
+    if (hit) return hit
+    const cols = this.base(kind, phase, team)
+    const w = this.pack.weights[kind]
+    const out = Float64Array.from(this.champions, (_, i) =>
+      cols[0][i] * w.meta + cols[1][i] * w.phase + cols[2][i] * w.region + cols[3][i] * w.team + (kind === 'pick' ? this.flex[i] * this.pack.weights.pick.flex : 0))
+    this.fixedCache.set(key, out)
+    return out
+  }
+
+  /** Every pairwise lift, once per pack. */
+  private lifts() {
+    if (this.liftTable) return this.liftTable
+    const n = this.champions.length
+    const table = { with: new Float64Array(n * n), into: new Float64Array(n * n) }
+    for (const relation of ['with', 'into'] as const) {
+      for (let i = 0; i < n; i++) for (let o = 0; o < n; o++) table[relation][i * n + o] = this.lift(relation, i, [o])
+    }
+    return this.liftTable = table
+  }
+
+  /** A champion's role shares as bits and weights, the way `openRoles` reads them. */
+  private rolesOf(champion: string) {
+    let hit = this.roleCache.get(champion)
+    if (!hit) {
+      const options = this.pack.priors[champion] ?? Object.fromEntries(ROLES.map(role => [role, 0.2]))
+      hit = ROLES.map(role => { const share = options[role] ?? 0; return share > 0.02 ? share : 0 })
+      this.roleCache.set(champion, hit)
+    }
+    return hit
+  }
+
+  /** Role assignments after one more pick: weights over the 32 sets of filled roles. */
+  assign(taken: Float64Array, champion: string) {
+    const shares = this.rolesOf(champion)
+    const grown = new Float64Array(32)
+    let any = false
+    for (let set = 0; set < 32; set++) {
+      if (!taken[set]) continue
+      for (let r = 0; r < 5; r++) {
+        if (set & (1 << r) || !shares[r]) continue
+        grown[set | (1 << r)] += taken[set] * shares[r]
+        any = true
+      }
+    }
+    return any ? grown : taken
+  }
+
+  openFrom(taken: Float64Array) {
+    let total = 0
+    for (let set = 0; set < 32; set++) total += taken[set]
+    total ||= 1
+    const open = [0, 0, 0, 0, 0]
+    for (let set = 0; set < 32; set++) if (taken[set]) for (let r = 0; r < 5; r++) if (!(set & (1 << r))) open[r] += taken[set]
+    for (let r = 0; r < 5; r++) open[r] /= total
+    return open
+  }
+
+  /**
+   * The same probabilities as `probabilities`, without the feature rows: what the simulation draws
+   * from thousands of times. `blocked` marks the champions that cannot be chosen.
+   */
+  chances(turn: { kind: Kind; index: number; number: number; team: string; enemy: string }, blocked: Uint8Array,
+    own: { picks: readonly number[]; open: readonly number[] }, enemy: { picks: readonly number[]; open: readonly number[] }, seriesBans: Float64Array, out: Float64Array) {
+    const n = this.champions.length
+    const pick = turn.kind === 'pick'
+    const fixed = this.fixed(turn.kind, turn.index < 12 ? '1' : '2', turn.team)
+    const weights = this.pack.weights[turn.kind] as Record<string, number>
+    const late = turn.number >= 3 ? 1 : 0
+    const pools = this.pools(pick ? turn.team : turn.enemy)
+    const side = pick ? own : enemy
+    const other = pick ? enemy : own
+    const wPool = (pick ? weights.own_pool : weights.enemy_pool) + late * weights.late_pool
+    const wFit = pick ? weights.role_fit : weights.enemy_role_fit
+    const wWith = pick ? weights.synergy : weights.enemy_synergy
+    const wInto = pick ? weights.answer : weights.threat
+    const wReban = pick ? 0 : weights.reban
+    const lifts = this.lifts()
+    const [s0, s1, s2, s3, s4] = this.share
+    const [o0, o1, o2, o3, o4] = side.open
+    let top = -Infinity
+    for (let i = 0; i < n; i++) {
+      if (blocked[i]) { out[i] = -Infinity; continue }
+      const fit = s0[i] * o0 + s1[i] * o1 + s2[i] * o2 + s3[i] * o3 + s4[i] * o4
+      let pool = 0
+      for (let r = 0; r < 5; r++) { const v = pools[r][i] * side.open[r]; if (v > pool) pool = v }
+      let together = 0
+      for (const o of side.picks) { const v = lifts.with[i * n + o]; if (v > together) together = v }
+      let against = 0
+      for (const o of other.picks) { const v = lifts.into[i * n + o]; if (v > against) against = v }
+      const score = fixed[i] + wPool * Math.log1p(pool) + wFit * Math.log(0.05 + fit) + wReban * seriesBans[i] + wWith * together + wInto * against
+      out[i] = score
+      if (score > top) top = score
+    }
+    let total = 0
+    for (let i = 0; i < n; i++) total += out[i] = Math.exp(out[i] - top)
+    for (let i = 0; i < n; i++) out[i] /= total
+    return out
   }
 
   /** The distribution over every legal champion, highest first, with each feature's share of the score. */

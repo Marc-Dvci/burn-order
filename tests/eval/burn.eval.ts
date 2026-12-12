@@ -4,7 +4,9 @@
  * burns from 120 simulated finishes of the series. Four orders per matchup, each played forward by `burnOrder`
  * (own earlier drafts burned, drafts steered, the same likely burns):
  *
- *   suggested     `suggest` with each plan once
+ * Pools are the players' proven champions, as the app counts them.
+ *
+ *   suggested     what the app files for a new matchup (each plan once)
  *   best now      each game files the plan that is deepest at that game given the orders before it
  *                 ("play our best plan"), each plan once
  *   one plan      the plan deepest in Game 1, filed for all five games
@@ -15,13 +17,14 @@
 import { writeFileSync } from 'node:fs'
 import { it } from 'vitest'
 import packJson from '../../public/data/pack.json'
-import { burnOrder, burnsFrom, depth, likelyBurns, scoreOf, suggest, type Order } from '../../src/core/burn'
+import { burnOrder, burnsFrom, depth, likelyBurns, scoreOf, suggestAny, type Order } from '../../src/core/burn'
+import { augment, PROVEN } from '../../src/core/library'
 import type { Pack } from '../../src/core/pack'
 import { PLANS } from '../../src/core/plans'
 import { rng, simulate } from '../../src/core/simulate'
 import type { SeriesState } from '../../src/core/series'
 
-const pack = packJson as unknown as Pack
+const pack = augment(packJson as unknown as Pack, [], {}, PROVEN)
 type Row = { floor: number; total: number; thin: number; weakestDrafts: number }
 
 function rowOf(order: Order, series: SeriesState, team: string, theirBurns: Record<number, string[]>): Row {
@@ -44,10 +47,9 @@ it('compares the suggested burn order with orders a staff would file without it'
       const starts: SeriesState[] = []
       simulate(pack, series, 120, 11, s => { starts.push(s) })
       const theirBurns = likelyBurns(burnsFrom(starts, series)[them])
-      const found = await suggest(pack, series, us, [], PLANS, { theirBurns, distinct: true, yieldEvery: 1e9 })
-      if (!found) continue
+      const order = await suggestAny(pack, series, us, [], PLANS, { theirBurns, distinct: true })
       matchups++
-      rows.suggested.push(rowOf(found.order, series, us, theirBurns))
+      rows.suggested.push(rowOf(order, series, us, theirBurns))
       // best now: game by game, the deepest plan not used yet, given the games filed before it
       const best: Order = {}
       for (let g = 1; g <= 5; g++) {

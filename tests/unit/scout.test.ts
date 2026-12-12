@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import packJson from '../../public/data/pack.json'
 import type { Pack } from '../../src/core/pack'
+import { PLANS } from '../../src/core/plans'
 import { comfortCurve, fearlessShift, percent, poolsInSeries, repeatedBans, repeatedPicks, share } from '../../src/core/scout'
 import { fromShowcase, unavailable } from '../../src/core/series'
 
@@ -50,7 +51,7 @@ describe('scouting selectors', () => {
         const shift = fearlessShift(scout)
         expect.soft(shift).toMatchObject({ g1Games: 3, g3Games: 0, early: [], late: [] })
         const viewPack = { ...pack, scout: { ...pack.scout, [fly]: scout } }
-        const html = renderToStaticMarkup(createElement(ScoutView, { pack: viewPack, team: fly, us: fly, onTeam: () => {} }))
+        const html = renderToStaticMarkup(createElement(ScoutView, { pack: viewPack, team: fly, us: fly, plans: PLANS, onTeam: () => {} }))
         const section = html.split('aria-labelledby="late-title"')[1].split('</section>')[0]
         expect.soft(section).toContain('>No Games 3 to 5 in the data yet.</p>')
         expect.soft(section).not.toContain('No champion moves by two games or more.')
@@ -61,12 +62,12 @@ describe('scouting selectors', () => {
       expect(populated.early.map(row => row.champion)).toEqual(['Early'])
       expect(populated.late.map(row => row.champion)).toEqual(['Late'])
       const populatedPack = { ...pack, scout: { ...pack.scout, [fly]: { ...original, numbers: { g1: 3, g3: 2 }, picks } } }
-      const populatedHtml = renderToStaticMarkup(createElement(ScoutView, { pack: populatedPack, team: fly, us: fly, onTeam: () => {} }))
+      const populatedHtml = renderToStaticMarkup(createElement(ScoutView, { pack: populatedPack, team: fly, us: fly, plans: PLANS, onTeam: () => {} }))
       expect(populatedHtml).toContain('G1 3/3 · G3+ 0/2')
       expect(populatedHtml).toContain('G3+ 2/2 · G1 0/3')
       const noMoves = { ...original, numbers: { g1: 3, g3: 2 }, picks: {} }
       const viewPack = { ...pack, scout: { ...pack.scout, [fly]: noMoves } }
-      const html = renderToStaticMarkup(createElement(ScoutView, { pack: viewPack, team: fly, us: fly, onTeam: () => {} }))
+      const html = renderToStaticMarkup(createElement(ScoutView, { pack: viewPack, team: fly, us: fly, plans: PLANS, onTeam: () => {} }))
       expect(html).toContain('No champion moves by two games or more.')
       expect(html).not.toContain('No Games 3 to 5 in the data yet.')
     } finally {

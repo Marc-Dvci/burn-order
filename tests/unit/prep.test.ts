@@ -44,6 +44,31 @@ describe('the prep store', () => {
   })
 })
 
+describe('what counts as proven', () => {
+  it('is two stage games unless the coach says otherwise, and a damaged value falls back to it', () => {
+    const storage = new Memory()
+    expect(loadStore(storage).proven).toBe(2)
+    saveStore(storage, { ...emptyStore(), proven: 3 })
+    expect(loadStore(storage).proven).toBe(3)
+    storage.setItem('burnorder.v1', JSON.stringify({ v: 1, proven: 'many' }))
+    expect(loadStore(storage).proven).toBe(2)
+  })
+
+  it('travels with a shared prep, and only as a value the app offers', () => {
+    expect(asShared({ ...shared, proven: 1 })!.proven).toBe(1)
+    expect(asShared({ ...shared, proven: 7 })!.proven).toBeUndefined()
+  })
+})
+
+describe('a suggested order', () => {
+  it('is remembered as suggested, so it can follow the series until the coach changes it', () => {
+    const storage = new Memory()
+    saveStore(storage, { ...emptyStore(), preps: { 'a|b': { ...emptyPrep(), order: { 1: 'engage' }, auto: true } } })
+    expect(loadStore(storage).preps['a|b'].auto).toBe(true)
+    expect(asShared({ ...shared, prep: { ...shared.prep, auto: 'yes' } })).toBeNull()
+  })
+})
+
 describe('shared preps', () => {
   it('survive a round trip through a link', async () => {
     const code = await encodeShared(shared)

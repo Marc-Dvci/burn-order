@@ -6,42 +6,42 @@
  "note": "Bans to close counted as in the app: more than five as 6, closed as 0. Each plan once, except \"one plan\".",
  "summary": {
   "suggested": {
-   "meanWeakestGameBans": 5.537,
-   "meanTotalBans": 29.253,
-   "meanGamesClosableInOneBanPhase": 0,
-   "medianWeakestGameDrafts": 36135
+   "meanWeakestGameBans": 3.603,
+   "meanTotalBans": 24.134,
+   "meanGamesClosableInOneBanPhase": 0.411,
+   "medianWeakestGameDrafts": 4080
   },
   "bestNow": {
-   "meanWeakestGameBans": 4.316,
-   "meanTotalBans": 27.474,
-   "meanGamesClosableInOneBanPhase": 0.032,
-   "medianWeakestGameDrafts": 22608
+   "meanWeakestGameBans": 2.684,
+   "meanTotalBans": 22.4,
+   "meanGamesClosableInOneBanPhase": 0.624,
+   "medianWeakestGameDrafts": 2754
   },
   "onePlan": {
-   "meanWeakestGameBans": 4.808,
-   "meanTotalBans": 27.995,
-   "meanGamesClosableInOneBanPhase": 0.155,
-   "medianWeakestGameDrafts": 30510
+   "meanWeakestGameBans": 2.726,
+   "meanTotalBans": 22.618,
+   "meanGamesClosableInOneBanPhase": 0.839,
+   "medianWeakestGameDrafts": 2576
   },
   "random": {
-   "meanWeakestGameBans": 3.032,
-   "meanTotalBans": 24.175,
-   "meanGamesClosableInOneBanPhase": 0.372,
-   "medianWeakestGameDrafts": 41815.2
+   "meanWeakestGameBans": 1.941,
+   "meanTotalBans": 18.499,
+   "meanGamesClosableInOneBanPhase": 1.253,
+   "medianWeakestGameDrafts": 3072.6
   }
  },
  "suggestedAgainstBestNow": {
-  "weakestGameDeeper": 285,
-  "same": 92,
-  "weakestGameShallower": 3,
-  "fewerClosableGames": 12,
-  "moreClosableGames": 0
+  "weakestGameDeeper": 252,
+  "same": 123,
+  "weakestGameShallower": 5,
+  "fewerClosableGames": 83,
+  "moreClosableGames": 6
  },
  "suggestedAgainstOnePlan": {
-  "weakestGameDeeper": 145,
-  "same": 187,
-  "weakestGameShallower": 48,
-  "fewerClosableGames": 44,
-  "moreClosableGames": 0
+  "weakestGameDeeper": 213,
+  "same": 130,
+  "weakestGameShallower": 37,
+  "fewerClosableGames": 123,
+  "moreClosableGames": 7
  }
 }

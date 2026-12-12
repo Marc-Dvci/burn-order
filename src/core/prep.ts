@@ -1,5 +1,5 @@
 import type { Order } from './burn'
-import type { LibraryTeam, PoolEdits } from './library'
+import { PROVEN, type LibraryTeam, type PoolEdits } from './library'
 import type { Plan } from './plans'
 import type { SeriesState } from './series'
 
@@ -9,7 +9,8 @@ import type { SeriesState } from './series'
  * travel as a link (compressed into the URL fragment, which never reaches a server) or a file.
  */
 
-export type Prep = { order: Order; constraints: string; repeats: boolean; notes: string; updated: number }
+/** `auto` marks an order Burn Order suggested and the coach has not touched: it follows the series as games are played. */
+export type Prep = { order: Order; constraints: string; repeats: boolean; notes: string; updated: number; auto?: boolean }
 export type Recent = { us: string; them: string; bestOf: 3 | 5; at: number }
 
 export type Store = {
@@ -22,11 +23,13 @@ export type Store = {
   recent: Recent[]
   guided: boolean
   practice: boolean
+  /** Stage games in the year a champion needs before the boards count it. */
+  proven: number
 }
 
 export const STORE_KEY = 'burnorder.v1'
 export const emptyPrep = (): Prep => ({ order: {}, constraints: '', repeats: false, notes: '', updated: 0 })
-export const emptyStore = (): Store => ({ v: 1, preps: {}, pools: {}, plans: [], hidden: [], teams: [], recent: [], guided: false, practice: false })
+export const emptyStore = (): Store => ({ v: 1, preps: {}, pools: {}, plans: [], hidden: [], teams: [], recent: [], guided: false, practice: false, proven: PROVEN })
 export const matchKey = (us: string, them: string) => `${us}|${them}`
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
@@ -41,12 +44,14 @@ function parseJson<T>(text: string | null, fallback: T): T {
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+const isProven = (value: unknown): value is number => value === 1 || value === 2 || value === 3
 const isStrings = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string')
 const isOrder = (value: unknown): value is Order => isRecord(value) && Object.values(value).every(item => typeof item === 'string')
 
 function asPrep(value: unknown): Prep | null {
   if (!isRecord(value) || typeof value.constraints !== 'string' || !isOrder(value.order)
     || (value.notes !== undefined && typeof value.notes !== 'string') || (value.repeats !== undefined && typeof value.repeats !== 'boolean')
+    || (value.auto !== undefined && typeof value.auto !== 'boolean')
     || (value.updated !== undefined && (typeof value.updated !== 'number' || !Number.isFinite(value.updated)))) return null
   return { ...emptyPrep(), ...value } as Prep
 }
@@ -73,6 +78,7 @@ export function loadStore(storage: StorageLike, legacyMatch?: string): Store {
       recent: Array.isArray(saved.recent) ? saved.recent.filter(isRecent) : [],
       guided: saved.guided === true,
       practice: saved.practice === true,
+      proven: isProven(saved.proven) ? saved.proven : PROVEN,
     }
     const store = emptyStore()
     const constraints = storage.getItem('fogless.constraints')
@@ -112,6 +118,7 @@ export type Shared = {
   pools?: PoolEdits
   plans?: Plan[]
   teams?: LibraryTeam[]
+  proven?: number
   view?: string
 }
 
@@ -168,6 +175,7 @@ export function asShared(value: unknown): Shared | null {
     pools: isPools(v.pools) ? v.pools : undefined,
     plans: Array.isArray(v.plans) ? v.plans.filter(isPlan) : undefined,
     teams: Array.isArray(v.teams) ? v.teams.filter(isTeam) : undefined,
+    proven: isProven(v.proven) ? v.proven : undefined,
     view: typeof v.view === 'string' ? v.view : undefined,
   }
 }

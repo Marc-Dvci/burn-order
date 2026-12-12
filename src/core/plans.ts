@@ -41,137 +41,224 @@ export function passes(test: Test, champion: string, role: Role, traits: Traits 
   return true
 }
 
-const signature = (plan: Plan, champion: string, role: Role, traits: Traits) =>
-  plan.requires.map(req => (req.roles.includes(role) && passes(req.test, champion, role, traits) ? 1 : 0))
-
 const unique = (list: readonly string[] | undefined) => [...new Set(list ?? [])]
+
+/** Which requirements a champion meets in a role, as bits, remembered per plan: the same question comes back thousands of times. */
+const signatures = new WeakMap<Traits, WeakMap<Plan, Map<string, number>>>()
+function signatureOf(plan: Plan, traits: Traits) {
+  let byPlan = signatures.get(traits)
+  if (!byPlan) signatures.set(traits, byPlan = new WeakMap())
+  let known = byPlan.get(plan)
+  if (!known) byPlan.set(plan, known = new Map())
+  const table = known
+  return (champion: string, role: Role) => {
+    const key = `${role}|${champion}`
+    let bits = table.get(key)
+    if (bits === undefined) {
+      bits = 0
+      plan.requires.forEach((req, j) => { if (req.roles.includes(role) && passes(req.test, champion, role, traits)) bits! |= 1 << j })
+      table.set(key, bits)
+    }
+    return bits
+  }
+}
+
+const countBits = (bits: number) => { let n = 0; for (let b = bits; b; b &= b - 1) n++; return n }
 
 export type Answer = { open: boolean; drafts: number; best: Partial<Record<Role, string>>; comfort: number }
 
-/** Is the plan open with these candidates? Count its drafts and find the most comfortable one. */
-export function analyse(plan: Plan, candidates: Candidates, traits: Traits = TRAITS, comfort: Comfort = {}): Answer {
-  const reqs = plan.requires
-  const need = reqs.map(r => r.count)
-  const lists = ROLES.map(role => unique(candidates[role]))
-  const seen = new Map<string, number>()
-  for (const list of lists) for (const c of list) seen.set(c, (seen.get(c) ?? 0) + 1)
-  const flex = new Set([...seen].filter(([, n]) => n > 1).map(([c]) => c))
-  const sigs = lists.map((list, i) => list.map(c => signature(plan, c, ROLES[i], traits)))
-  const score = lists.map((list, i) => list.map(c => comfort[ROLES[i]]?.[c] ?? 0))
-  const reach: number[][] = Array.from({ length: ROLES.length + 1 }, () => reqs.map(() => 0))
-  for (let i = ROLES.length - 1; i >= 0; i--) {
-    reqs.forEach((req, j) => { reach[i][j] = reach[i + 1][j] + (req.roles.includes(ROLES[i]) && sigs[i].some(s => s[j]) ? 1 : 0) })
+/**
+ * One plan against fixed candidate lists, prepared once so many ban sets can be tried fast. Champions
+ * are numbered, what they meet is a bit mask, and the state of a partial draft (how far each
+ * requirement is met, which flexible champions are used) is one number.
+ */
+class Board {
+  readonly need: number[]
+  readonly roles: boolean[][]
+  readonly lists: string[][]
+  readonly ids: number[][]
+  readonly masks: number[][]
+  readonly order: number[][]
+  readonly flex: boolean[]
+  readonly numbers = new Map<string, number>()
+  private readonly radix: number[]
+  private readonly states: number
+
+  constructor(readonly plan: Plan, candidates: Candidates, traits: Traits) {
+    const meets = signatureOf(plan, traits)
+    this.need = plan.requires.map(r => r.count)
+    this.roles = ROLES.map(role => plan.requires.map(r => r.roles.includes(role)))
+    this.lists = ROLES.map(role => unique(candidates[role]))
+    const seen: number[] = []
+    this.ids = this.lists.map(list => list.map(c => {
+      let id = this.numbers.get(c)
+      if (id === undefined) this.numbers.set(c, id = this.numbers.size)
+      seen[id] = (seen[id] ?? 0) + 1
+      return id
+    }))
+    this.flex = seen.map(n => n > 1)
+    this.masks = this.lists.map((list, i) => list.map(c => meets(c, ROLES[i])))
+    // stable sort, like Python's sorted: champions meeting more requirements first
+    this.order = this.masks.map(masks => masks.map((_, k) => k).sort((x, y) => countBits(masks[y]) - countBits(masks[x]) || x - y))
+    let states = 1
+    this.radix = this.need.map(n => { const r = states; states *= n + 1; return r })
+    this.states = states
   }
-  const memo = new Map<string, [number, number, number[]]>()
-  const go = (i: number, have: number[], used: string[]): [number, number, number[]] => {
-    if (have.some((h, j) => h + reach[i][j] < need[j])) return [0, -Infinity, []]
-    if (i === ROLES.length) return [1, 0, []]
-    const key = `${i}|${have.join(',')}|${used.join(',')}`
-    const hit = memo.get(key)
-    if (hit) return hit
-    let total = 0, best = -Infinity, pick: number[] = []
-    const groups = new Map<string, number[]>()
-    lists[i].forEach((c, k) => {
-      if (used.includes(c)) return
-      const g = `${sigs[i][k].join('')}|${flex.has(c) ? 1 : 0}`
-      groups.set(g, [...(groups.get(g) ?? []), k])
-    })
-    for (const [g, members] of groups) {
-      const sig = sigs[i][members[0]]
-      const next = have.map((h, j) => Math.min(need[j], h + sig[j]))
-      if (g.endsWith('|1')) {
-        for (const k of members) {
-          const [n, b, p] = go(i + 1, next, [...used, lists[i][k]].sort())
-          total += n
-          if (n && b + score[i][k] > best) { best = b + score[i][k]; pick = [k, ...p] }
-        }
-      } else {
-        const [n, b, p] = go(i + 1, next, used)
-        if (n) {
-          total += n * members.length
-          const k = members.reduce((a, m) => (score[i][m] > score[i][a] ? m : a), members[0])
-          if (b + score[i][k] > best) { best = b + score[i][k]; pick = [k, ...p] }
-        }
-      }
+
+  none() {
+    return new Uint8Array(this.numbers.size)
+  }
+
+  /** How many champions each requirement can still gain from roles i to the last, one per role. */
+  private reach(removed: Uint8Array) {
+    const n = this.need.length
+    const out: number[][] = Array.from({ length: ROLES.length + 1 }, () => new Array<number>(n).fill(0))
+    for (let i = ROLES.length - 1; i >= 0; i--) {
+      let met = 0
+      for (let k = 0; k < this.ids[i].length; k++) if (!removed[this.ids[i][k]]) met |= this.masks[i][k]
+      for (let j = 0; j < n; j++) out[i][j] = out[i + 1][j] + (this.roles[i][j] && met & (1 << j) ? 1 : 0)
     }
-    const out: [number, number, number[]] = [total, best, pick]
-    memo.set(key, out)
     return out
   }
-  const [total, best, pick] = go(0, reqs.map(() => 0), [])
-  if (!total) return { open: false, drafts: 0, best: {}, comfort: 0 }
-  const draft: Partial<Record<Role, string>> = {}
-  ROLES.forEach((role, i) => { draft[role] = lists[i][pick[i]] })
-  return { open: true, drafts: total, best: draft, comfort: best }
-}
 
-/** One plan against fixed candidate lists, prepared once so many ban sets can be tried fast. */
-class Board {
-  readonly reqs: Requirement[]
-  readonly need: number[]
-  readonly lists: string[][]
-  readonly sigs: number[][][]
-  readonly order: number[][]
-  readonly flex: Set<string>
-
-  constructor(plan: Plan, candidates: Candidates, traits: Traits) {
-    this.reqs = plan.requires
-    this.need = this.reqs.map(r => r.count)
-    this.lists = ROLES.map(role => unique(candidates[role]))
-    this.sigs = this.lists.map((list, i) => list.map(c => signature(plan, c, ROLES[i], traits)))
-    const sum = (s: number[]) => s.reduce((a, b) => a + b, 0)
-    // stable sort, like Python's sorted: champions meeting more requirements first
-    this.order = this.lists.map((list, i) => list.map((_, k) => k).sort((a, b) => sum(this.sigs[i][b]) - sum(this.sigs[i][a]) || a - b))
-    const seen = new Map<string, number>()
-    for (const list of this.lists) for (const c of list) seen.set(c, (seen.get(c) ?? 0) + 1)
-    this.flex = new Set([...seen].filter(([, n]) => n > 1).map(([c]) => c))
+  private short(have: number, reach: number[]) {
+    for (let j = 0; j < this.need.length; j++) if (Math.floor(have / this.radix[j]) % (this.need[j] + 1) + reach[j] < this.need[j]) return true
+    return false
   }
 
-  /** One open draft (champion per role, in ROLES order) avoiding `removed`, or null. */
-  witness(removed: ReadonlySet<string> = new Set()): string[] | null {
-    const { reqs, need, lists, sigs, flex } = this
-    const alive = lists.map((list, i) => this.order[i].filter(k => !removed.has(list[k])))
-    const reach: number[][] = Array.from({ length: ROLES.length + 1 }, () => reqs.map(() => 0))
-    for (let i = ROLES.length - 1; i >= 0; i--) {
-      reqs.forEach((req, j) => { reach[i][j] = reach[i + 1][j] + (req.roles.includes(ROLES[i]) && alive[i].some(k => sigs[i][k][j]) ? 1 : 0) })
-    }
-    const dead = new Set<string>()
-    const go = (i: number, have: number[], used: string[]): string[] | null => {
-      if (have.some((h, j) => h + reach[i][j] < need[j])) return null
-      if (i === ROLES.length) return []
-      const key = `${i}|${have.join(',')}|${used.join(',')}`
-      if (dead.has(key)) return null
-      const tried = new Set<string>()
-      for (const k of alive[i]) {
-        const c = lists[i][k]
-        const sig = sigs[i][k].join('')
-        if (used.includes(c) || (tried.has(sig) && !flex.has(c))) continue
-        if (!flex.has(c)) tried.add(sig)
-        const next = have.map((h, j) => Math.min(need[j], h + sigs[i][k][j]))
-        const rest = go(i + 1, next, flex.has(c) ? [...used, c].sort() : used)
-        if (rest) return [c, ...rest]
+  /** The requirement counts after a champion that meets `bits`, each capped at what is needed. */
+  private after(have: number, bits: number) {
+    for (let j = 0; bits >> j; j++) if (bits & (1 << j) && Math.floor(have / this.radix[j]) % (this.need[j] + 1) < this.need[j]) have += this.radix[j]
+    return have
+  }
+
+  /** One open draft (index of the champion per role, in ROLES order) avoiding `removed`, or null. */
+  witness(removed: Uint8Array): number[] | null {
+    const reach = this.reach(removed)
+    const dead = new Set<string | number>()
+    const pick = [0, 0, 0, 0, 0]
+    const go = (i: number, have: number, used: number[]): boolean => {
+      if (this.short(have, reach[i])) return false
+      if (i === ROLES.length) return true
+      const key = this.key(i, have, used)
+      if (dead.has(key)) return false
+      const ids = this.ids[i]
+      const masks = this.masks[i]
+      const tried: number[] = []
+      for (const k of this.order[i]) {
+        const id = ids[k]
+        if (removed[id]) continue
+        const flex = this.flex[id]
+        if (used.includes(id) || (!flex && tried.includes(masks[k]))) continue
+        if (!flex) tried.push(masks[k])
+        pick[i] = k
+        if (go(i + 1, this.after(have, masks[k]), flex ? [...used, id].sort((x, y) => x - y) : used)) return true
       }
       dead.add(key)
-      return null
+      return false
     }
-    return go(0, reqs.map(() => 0), [])
+    return go(0, 0, []) ? pick : null
+  }
+
+  /**
+   * Whether more than `k` open drafts exist that share no bannable champion, starting from `draft`. Every
+   * closing set has to hit each of them, so more than `k` such drafts means `k` bans are not enough.
+   */
+  outlasts(draft: number[], removed: Uint8Array, k: number, fixed: ReadonlySet<string>) {
+    const gone = removed.slice()
+    let next: number[] | null = draft
+    for (let found = 1; next; found++) {
+      if (found > k) return true
+      let bannable = false
+      next.forEach((at, i) => {
+        if (fixed.has(this.lists[i][at])) return
+        gone[this.ids[i][at]] = 1
+        bannable = true
+      })
+      if (!bannable) return true
+      next = this.witness(gone)
+    }
+    return false
+  }
+
+  private key(i: number, have: number, used: number[]): string | number {
+    if (this.numbers.size > 126 || this.states > 4096) return `${i}|${have}|${used.join(',')}`
+    let u = 0
+    for (const id of used) u = u * 127 + id + 1
+    return (u * this.states + have) * 6 + i
+  }
+
+  /** Every draft counted, and the most comfortable one. */
+  analyse(comfort: Comfort): Answer {
+    const removed = this.none()
+    const reach = this.reach(removed)
+    const score = this.lists.map((list, i) => list.map(c => comfort[ROLES[i]]?.[c] ?? 0))
+    const groups = this.lists.map((_, i) => {
+      const out = new Map<number, number[]>()
+      this.ids[i].forEach((id, k) => {
+        const g = this.masks[i][k] * 2 + (this.flex[id] ? 1 : 0)
+        const members = out.get(g)
+        if (members) members.push(k)
+        else out.set(g, [k])
+      })
+      return [...out]
+    })
+    const memo = new Map<string | number, [number, number, number[]]>()
+    const go = (i: number, have: number, used: number[]): [number, number, number[]] => {
+      if (this.short(have, reach[i])) return [0, -Infinity, []]
+      if (i === ROLES.length) return [1, 0, []]
+      const key = this.key(i, have, used)
+      const hit = memo.get(key)
+      if (hit) return hit
+      let total = 0, best = -Infinity, pick: number[] = []
+      // groups in the order their first usable champion is listed, so ties fall the same way every time
+      const live = used.length
+        ? groups[i].map(([g, members]) => [g, members.filter(k => !used.includes(this.ids[i][k]))] as const).filter(([, m]) => m.length).sort((x, y) => x[1][0] - y[1][0])
+        : groups[i]
+      for (const [g, members] of live) {
+        const next = this.after(have, g >> 1)
+        if (g & 1) {
+          for (const k of members) {
+            const [n, b, p] = go(i + 1, next, [...used, this.ids[i][k]].sort((x, y) => x - y))
+            total += n
+            if (n && b + score[i][k] > best) { best = b + score[i][k]; pick = [k, ...p] }
+          }
+        } else {
+          const [n, b, p] = go(i + 1, next, used)
+          if (n) {
+            total += n * members.length
+            let k = members[0]
+            for (const m of members) if (score[i][m] > score[i][k]) k = m
+            if (b + score[i][k] > best) { best = b + score[i][k]; pick = [k, ...p] }
+          }
+        }
+      }
+      const out: [number, number, number[]] = [total, best, pick]
+      memo.set(key, out)
+      return out
+    }
+    const [total, best, pick] = go(0, 0, [])
+    if (!total) return { open: false, drafts: 0, best: {}, comfort: 0 }
+    const draft: Partial<Record<Role, string>> = {}
+    ROLES.forEach((role, i) => { draft[role] = this.lists[i][pick[i]] })
+    return { open: true, drafts: total, best: draft, comfort: best }
   }
 
   /** Bans that surely close the plan: empty its thinnest role or requirement. */
   upperBound(locked: ReadonlySet<string>) {
     let best = Math.min(...this.lists.map(list => (list.some(c => locked.has(c)) ? 1e6 : list.length)))
-    this.reqs.forEach((req, j) => {
+    this.need.forEach((need, j) => {
       const meet = this.meeting(j)
       const have = [...meet].filter(c => locked.has(c)).length
-      if (have < this.need[j]) best = Math.min(best, Math.max(0, meet.size - have - (this.need[j] - have) + 1))
+      if (have < need) best = Math.min(best, Math.max(0, meet.size - have - (need - have) + 1))
     })
     return best
   }
 
   meeting(j: number) {
     const out = new Set<string>()
-    ROLES.forEach((role, i) => {
-      if (this.reqs[j].roles.includes(role)) this.lists[i].forEach((c, k) => { if (this.sigs[i][k][j]) out.add(c) })
+    this.lists.forEach((list, i) => {
+      if (this.roles[i][j]) list.forEach((c, k) => { if (this.masks[i][k] & (1 << j)) out.add(c) })
     })
     return out
   }
@@ -180,7 +267,7 @@ class Board {
     for (const list of this.lists) {
       if (!list.some(c => locked.has(c)) && list.length === ub) return [...list]
     }
-    for (let j = 0; j < this.reqs.length; j++) {
+    for (let j = 0; j < this.need.length; j++) {
       const meet = [...this.meeting(j)]
       const free = meet.filter(c => !locked.has(c))
       const have = meet.length - free.length
@@ -188,6 +275,11 @@ class Board {
     }
     return []
   }
+}
+
+/** Is the plan open with these candidates? Count its drafts and find the most comfortable one. */
+export function analyse(plan: Plan, candidates: Candidates, traits: Traits = TRAITS, comfort: Comfort = {}): Answer {
+  return new Board(plan, candidates, traits).analyse(comfort)
 }
 
 export type Closing = { bans: number | null; champions: string[] }
@@ -202,21 +294,32 @@ export type Closing = { bans: number | null; champions: string[] }
 export function bansToClose(plan: Plan, candidates: Candidates, traits: Traits = TRAITS, locked: Iterable<string> = [], limit = 5): Closing {
   const fixed = new Set(locked)
   const board = new Board(plan, candidates, traits)
-  if (!board.witness()) return { bans: 0, champions: [] }
+  const removed = board.none()
+  if (!board.witness(removed)) return { bans: 0, champions: [] }
   const ub = board.upperBound(fixed)
+  const left = board.ids.map(list => list.length)
   const failed = new Set<string>()
-  const search = (removed: Set<string>, k: number): string[] | null => {
+  const out: number[] = []
+  const search = (k: number): string[] | null => {
     const draft = board.witness(removed)
     if (!draft) return []
-    const key = `${[...removed].sort().join(',')}|${k}`
+    const key = `${[...out].sort((x, y) => x - y).join(',')}|${k}`
     if (k === 0 || failed.has(key)) return null
-    for (let i = 0; i < draft.length; i++) {
-      const champion = draft[i]
+    const at = [...draft]
+    if (board.outlasts(at, removed, k, fixed)) return null
+    for (let i = 0; i < at.length; i++) {
+      const champion = board.lists[i][at[i]]
       if (fixed.has(champion)) continue
-      const kIdx = board.lists[i].indexOf(champion)
-      const roleLeft = board.lists[i].filter(c => !removed.has(c)).length
-      if (!board.sigs[i][kIdx].some(Boolean) && roleLeft > k + ROLES.length) continue
-      const found = search(new Set([...removed, champion]), k - 1)
+      // a champion that meets no requirement is replaceable unless its role can run dry
+      if (!board.masks[i][at[i]] && left[i] > k + ROLES.length) continue
+      const id = board.ids[i][at[i]]
+      removed[id] = 1
+      out.push(id)
+      board.ids.forEach((list, r) => { if (list.includes(id)) left[r]-- })
+      const found = search(k - 1)
+      board.ids.forEach((list, r) => { if (list.includes(id)) left[r]++ })
+      out.pop()
+      removed[id] = 0
       if (found) return [champion, ...found]
     }
     failed.add(key)
@@ -224,7 +327,7 @@ export function bansToClose(plan: Plan, candidates: Candidates, traits: Traits =
   }
   for (let k = 1; k <= Math.min(limit, ub); k++) {
     if (k === ub) break
-    const found = search(new Set(), k)
+    const found = search(k)
     if (found) return { bans: k, champions: found }
   }
   if (ub <= limit) return { bans: ub, champions: board.closingSet(fixed, ub) }
@@ -232,7 +335,10 @@ export function bansToClose(plan: Plan, candidates: Candidates, traits: Traits =
 }
 
 /** Whether some draft from these candidates executes the plan (no counting, for many quick checks). */
-export const isOpen = (plan: Plan, candidates: Candidates, traits: Traits = TRAITS) => new Board(plan, candidates, traits).witness() !== null
+export function isOpen(plan: Plan, candidates: Candidates, traits: Traits = TRAITS) {
+  const board = new Board(plan, candidates, traits)
+  return board.witness(board.none()) !== null
+}
 
 /** Whether a finished draft (role to champion) meets every requirement of the plan. */
 export function fits(plan: Plan, draft: Partial<Record<Role, string>>, traits: Traits = TRAITS) {

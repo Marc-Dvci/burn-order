@@ -22,7 +22,7 @@ export type Order = Record<number, string>
  * bans-to-close a team's plans lost from Game 2 on that its own earlier picks took, in GRID series
  * since July 2025. A unit test holds these to the file.
  */
-export const SELF_BURN = { share: 0.522, low: 0.508, high: 0.533, series: 277 }
+export const SELF_BURN = { share: 0.529, low: 0.519, high: 0.541, series: 277 }
 
 /** What an earlier filed draft costs a later game: its depth with and without that draft burned. */
 export type Cost = { game: number; plan: string; before: number; after: number; champions: string[] }
@@ -100,13 +100,12 @@ function cellOf(plan: Plan, game: number, candidates: Candidates, comfort: Comfo
 
 const draftChampions = (cell: Cell | null) => (cell?.open ? (Object.values(cell.best).filter(Boolean) as string[]) : [])
 
-/**
- * From simulated series starts: for each team and later game, the share of the series reaching that
- * game in which the team had picked each champion since the current game began.
- */
-export function burnsFrom(starts: readonly SeriesState[], series: SeriesState) {
-  const out: Record<string, Record<number, Record<string, number>>> = {}
-  const reached: Record<number, number> = {}
+/** Over simulated series starts: how many reached each later game, and in how many of those each team had picked each champion since the current game began. */
+export type BurnCounts = { reached: Record<number, number>; picked: Record<string, Record<number, Record<string, number>>> }
+
+export function countBurns(starts: readonly SeriesState[], series: SeriesState): BurnCounts {
+  const picked: BurnCounts['picked'] = {}
+  const reached: BurnCounts['reached'] = {}
   const real = series.games.length - 1
   for (const s of starts) {
     const game = s.games.length
@@ -114,18 +113,32 @@ export function burnsFrom(starts: readonly SeriesState[], series: SeriesState) {
     for (const g of s.games.slice(real, -1)) {
       for (const a of g.actions) {
         if (a.kind !== 'pick') continue
-        const row = ((out[a.team] ??= {})[game] ??= {})
+        const row = ((picked[a.team] ??= {})[game] ??= {})
         row[a.champion] = (row[a.champion] ?? 0) + 1
       }
     }
   }
-  for (const team of Object.keys(out)) {
-    for (const game of Object.keys(out[team]).map(Number)) {
-      for (const c of Object.keys(out[team][game])) out[team][game][c] = Math.round((out[team][game][c] / reached[game]) * 1000) / 1000
+  return { reached, picked }
+}
+
+/** For each team and later game, the share of the series reaching that game in which the team had picked each champion. */
+export function burnShares(parts: readonly BurnCounts[]): Record<string, Record<number, Record<string, number>>> {
+  const reached: Record<number, number> = {}
+  const out: BurnCounts['picked'] = {}
+  for (const part of parts) {
+    for (const [game, n] of Object.entries(part.reached)) reached[Number(game)] = (reached[Number(game)] ?? 0) + n
+    for (const [team, games] of Object.entries(part.picked)) for (const [game, row] of Object.entries(games)) {
+      const into = ((out[team] ??= {})[Number(game)] ??= {})
+      for (const [c, n] of Object.entries(row)) into[c] = (into[c] ?? 0) + n
     }
+  }
+  for (const games of Object.values(out)) for (const [game, row] of Object.entries(games)) {
+    for (const c of Object.keys(row)) row[c] = Math.round((row[c] / reached[Number(game)]) * 1000) / 1000
   }
   return out
 }
+
+export const burnsFrom = (starts: readonly SeriesState[], series: SeriesState) => burnShares([countBurns(starts, series)])
 
 /** Champions the other team is expected to burn before each game: its likeliest picks, as many as it makes on average. */
 export function likelyBurns(shares: Record<number, Record<string, number>> | undefined): Record<number, string[]> {
@@ -145,7 +158,12 @@ function plannedInputs(pack: Pack, series: SeriesState, team: string, game: numb
   return { raw, inputs: gone.size ? { ...raw, candidates: withoutChampions(raw.candidates, gone) } : raw }
 }
 
+/** `theirBurns`: champions expected gone before each game besides the real burns, such as the other team's likeliest picks and our own bans of the game at hand. */
 export type Options = { theirBurns?: Record<number, readonly string[]> }
+
+/** Expected burns with our own bans of one game added: a champion we ban is gone for us too, for that game only. */
+export const withOurBans = (burns: Record<number, string[]>, game: number, bans: readonly string[]): Record<number, string[]> =>
+  (bans.length ? { ...burns, [game]: [...new Set([...(burns[game] ?? []), ...bans])] } : burns)
 
 type Filed = { game: number; plan: Plan; inputs: Inputs; raw: Inputs }
 
@@ -224,21 +242,28 @@ function burnedBefore(filed: Filed[], cells: Cell[], i: number) {
 export type Score = { floor: number; total: number; breadth: number }
 export type Suggestion = Score & { order: Order; steps: BurnStep[]; explored: number }
 
-const better = (a: Omit<Score, 'floor'>, b: Omit<Score, 'floor'> | null) => !b || a.total > b.total || (a.total === b.total && a.breadth > b.breadth + 1e-9)
+const higher = (a: Score, b: Score) => a.floor - b.floor || a.total - b.total || (Math.abs(a.breadth - b.breadth) > 1e-9 ? a.breadth - b.breadth : 0)
+
+/** Complete orders kept for the final comparison. */
+const FINALISTS = 30
 
 /**
  * The order in which the weakest game keeps the most bans to close; among those, the most bans in
- * total, then the most drafts left (summed log10 of each game's draft count). The bar starts at the
- * best the weakest game could reach with no planned burns and drops one ban at a time; for each bar
- * a depth-first search tries at each game the plans that thin most by the last game first, so
- * fragile plans are spent early and deep ones kept. Each bar gets `budget` plan checks.
+ * total, then the most drafts left (summed log10 of each game's draft count).
+ *
+ * The search walks the games depth-first with each game's most comfortable draft burned, trying first
+ * the plans that thin most by the last game, so fragile plans are spent early and deep ones kept. A bar
+ * on the weakest game starts at the best it could reach with no planned burns and drops one ban at a
+ * time, with `budget` plan checks each, until orders are found and once more below. The finalists, and
+ * the order a staff gets by playing its deepest plan first, are then played forward exactly as the app
+ * shows them, each draft steered away from what later plans need, and the best of those is the answer.
  */
 export async function suggest(pack: Pack, series: SeriesState, team: string, constraints: readonly Constraint[] = [], plans: Plan[] = PLANS,
-  { budget = 500, yieldEvery = 40, theirBurns, distinct = false }: Options & { budget?: number; yieldEvery?: number; distinct?: boolean } = {}): Promise<Suggestion | null> {
+  { budget = 700, yieldEvery = 40, theirBurns, distinct = false }: Options & { budget?: number; yieldEvery?: number; distinct?: boolean } = {}): Promise<Suggestion | null> {
   const start = firstOpenGame(series)
   const last = series.bestOf
   if (start > last || !plans.length) return null
-  const inputs = Array.from({ length: last - start + 1 }, (_, i) => plannedInputs(pack, series, team, start + i, constraints, theirBurns).inputs)
+  const games = Array.from({ length: last - start + 1 }, (_, i) => ({ game: start + i, ...plannedInputs(pack, series, team, start + i, constraints, theirBurns) }))
   let explored = 0
   const cache = new Map<string, { d: number; breadth: number; picked: string[] }>()
   const evaluate = async (index: number, plan: Plan, gone: ReadonlySet<string>) => {
@@ -247,15 +272,15 @@ export async function suggest(pack: Pack, series: SeriesState, team: string, con
     if (hit) return hit
     explored++
     if (explored % yieldEvery === 0) await new Promise(resolve => setTimeout(resolve, 0))
-    const inp = inputs[index]
-    const cell = cellOf(plan, start + index, withoutChampions(inp.candidates, gone), inp.comfort, inp.locked)
+    const { inputs } = games[index]
+    const cell = cellOf(plan, start + index, withoutChampions(inputs.candidates, gone), inputs.comfort, inputs.locked)
     const out = { d: depth(cell), breadth: Math.log10(cell.drafts + 1), picked: draftChampions(cell) }
     cache.set(key, out)
     return out
   }
   const none = new Set<string>()
   const alone: number[][] = []
-  for (let i = 0; i < inputs.length; i++) {
+  for (let i = 0; i < games.length; i++) {
     const row: number[] = []
     for (const plan of plans) row.push((await evaluate(i, plan, none)).d)
     alone.push(row)
@@ -263,17 +288,16 @@ export async function suggest(pack: Pack, series: SeriesState, team: string, con
   const lastRow = alone[alone.length - 1]
   const tryOrder = plans.map((p, i) => ({ p, i })).sort((a, b) => lastRow[a.i] - lastRow[b.i]).map(x => x.p)
   const upper = Math.min(...alone.map(row => Math.max(...row)))
-  for (let bar = upper; bar >= 1; bar--) {
-    let found: { order: Order; total: number; breadth: number } | null = null
+  const finalists = new Map<string, { order: Order; total: number; breadth: number }>()
+  let bars = 0
+  for (let bar = upper; bar >= 1 && bars < 2; bar--) {
     const stop = explored + budget
     const walk = async (index: number, gone: ReadonlySet<string>, chosen: Order, total: number, breadth: number): Promise<void> => {
       if (explored > stop) return
-      if (index === inputs.length) {
-        if (better({ total, breadth }, found)) found = { order: { ...chosen }, total, breadth }
+      if (index === games.length) {
+        finalists.set(Object.values(chosen).join('|'), { order: { ...chosen }, total, breadth })
         return
       }
-      const f = found as { total: number } | null
-      if (f && total + 6 * (inputs.length - index) < f.total) return
       for (const plan of tryOrder) {
         if (distinct && Object.values(chosen).includes(plan.id)) continue
         const step = await evaluate(index, plan, gone)
@@ -282,18 +306,67 @@ export async function suggest(pack: Pack, series: SeriesState, team: string, con
       }
     }
     await walk(0, none, {}, 0, 0)
-    const hit = found as { order: Order; total: number; breadth: number } | null
-    if (hit) {
-      // report the order as it plays with steering, which is what the strip shows
-      const steps = burnOrder(pack, series, team, hit.order, constraints, plans, { theirBurns })
-      return { order: hit.order, ...scoreOf(steps), steps, explored }
-    }
+    if (finalists.size) bars++
   }
-  return null
+  const byId = new Map(plans.map(p => [p.id, p]))
+  const played = (order: Order): Score => {
+    const { cells } = playForward(games.map(g => ({ ...g, plan: byId.get(order[g.game])! })))
+    return scoreOf(cells.map(cell => ({ cell })))
+  }
+  const greedy = deepestFirst(pack, series, team, constraints, plans, { theirBurns })
+  const candidates = [...finalists.values()].sort((a, b) => b.total - a.total || b.breadth - a.breadth).slice(0, FINALISTS).map(f => f.order)
+  if (greedy.length === games.length) candidates.push(Object.fromEntries(greedy.map(g => [g.game, g.plan])))
+  let best: { order: Order; score: Score } | null = null
+  for (const order of candidates) {
+    const score = played(order)
+    if (score.floor > 0 && (!best || higher(score, best.score) > 0)) best = { order, score }
+    await new Promise(resolve => setTimeout(resolve, 0))
+  }
+  if (!best) return null
+  const steps = burnOrder(pack, series, team, best.order, constraints, plans, { theirBurns })
+  return { order: best.order, ...scoreOf(steps), steps, explored }
+}
+
+/** One game of an order as a staff would play it without looking ahead. */
+export type Greedy = { game: number; plan: string; depth: number }
+
+/**
+ * What most staffs do by default: each game plays the deepest plan still unused, with its most comfortable
+ * draft and no thought for later games. Same pools, limits and likely burns as the burn order, so the two
+ * can be read side by side.
+ */
+export function deepestFirst(pack: Pack, series: SeriesState, team: string, constraints: readonly Constraint[] = [], plans: Plan[] = PLANS, { theirBurns }: Options = {}): Greedy[] {
+  const gone = new Set<string>()
+  const used = new Set<string>()
+  const out: Greedy[] = []
+  for (let game = firstOpenGame(series); game <= series.bestOf; game++) {
+    const { inputs } = plannedInputs(pack, series, team, game, constraints, theirBurns)
+    const candidates = withoutChampions(inputs.candidates, gone)
+    let best: Cell | null = null
+    for (const plan of plans) {
+      if (used.has(plan.id)) continue
+      const cell = cellOf(plan, game, candidates, inputs.comfort, inputs.locked)
+      if (!best || depth(cell) > depth(best) || (depth(cell) === depth(best) && cell.drafts > best.drafts)) best = cell
+    }
+    if (!best) break
+    used.add(best.plan)
+    for (const c of draftChampions(best)) gone.add(c)
+    out.push({ game, plan: best.plan, depth: depth(best) })
+  }
+  return out
+}
+
+/**
+ * An order for a matchup nobody has planned: the suggested one; when thin pools leave some game with
+ * nothing, the same with plans allowed twice; failing that, the games that still have a plan.
+ */
+export async function suggestAny(pack: Pack, series: SeriesState, team: string, constraints: readonly Constraint[] = [], plans: Plan[] = PLANS, options: Options & { distinct?: boolean } = {}): Promise<Order> {
+  const found = await suggest(pack, series, team, constraints, plans, options) ?? (options.distinct ? await suggest(pack, series, team, constraints, plans, { ...options, distinct: false }) : null)
+  return found?.order ?? Object.fromEntries(deepestFirst(pack, series, team, constraints, plans, options).filter(g => g.depth > 0).map(g => [g.game, g.plan]))
 }
 
 /** The score of a filed order, as `suggest` ranks orders (games without a plan count as closed). */
-export function scoreOf(steps: BurnStep[]): Score {
+export function scoreOf(steps: readonly Pick<BurnStep, 'cell'>[]): Score {
   const ds = steps.map(s => depth(s.cell))
   return {
     floor: ds.length ? Math.min(...ds) : 0,
