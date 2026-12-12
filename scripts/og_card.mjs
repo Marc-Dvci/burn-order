@@ -18,7 +18,7 @@ const panel = (await page.screenshot({ clip: { x: head.x - 2, y: head.y - 4, wid
 const logo = readFileSync(new URL('../public/favicon.svg', import.meta.url), 'utf8')
 
 const [W, H] = (process.env.OG_SIZE ?? '1200x630').split('x').map(Number)
-const card = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 })
+const card = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: Number(process.env.OG_SCALE ?? 1) })
 await card.setContent(`<!doctype html><html><head><style>
   @font-face { font-family: Geist; src: url(data:font/woff2;base64,${readFileSync(new URL('../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2', import.meta.url)).toString('base64')}); font-weight: 100 900; }
   html, body { margin: 0; width: ${W}px; height: ${H}px; overflow: hidden; }
