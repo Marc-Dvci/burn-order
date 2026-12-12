@@ -248,36 +248,45 @@ def outcome(rows: Sequence[Thin], draws: int = 1000, seed: int = 3) -> dict[str,
     }
 
 
-def report(rows: Sequence[Thin]) -> dict[str, Any]:
+def late_use(rows: Sequence[Thin]) -> dict[str, Any]:
+    """For thin players in Games 3 to 5: what is left to them, and how much of it the other team bans."""
+    late = [r for r in rows if r.left <= BAN_PHASE and r.number >= 3]
+    n = len(late)
+    return {
+        "teamGames": n,
+        "provenLeft": round(sum(r.left for r in late) / n, 2) if n else None,
+        "banned": round(sum(r.banned for r in late) / n, 2) if n else None,
+        "allBanned": round(sum(r.banned >= r.left for r in late) / n, 3) if n else None,
+    }
+
+
+def report(rows: Sequence[Thin], fearless: int | None = None) -> dict[str, Any]:
     def share(chosen: Sequence[Thin]) -> dict[str, Any]:
         thin = [r for r in chosen if r.left <= BAN_PHASE]
         return {"teamGames": len(chosen), "thin": len(thin), "share": round(len(thin) / len(chosen), 3) if chosen else None}
 
     numbers = sorted({r.number for r in rows})
     thin = [r for r in rows if r.left <= BAN_PHASE]
-    late = [r for r in thin if r.number >= 3]
     return {
         "since": SINCE,
         "proven": f"{PROVEN} or more stage games in the role in the {STAGE_DAYS} days before the series",
         "established": f"{ESTABLISHED_GAMES} or more stage games and {ESTABLISHED_PROVEN} or more proven champions",
+        "fearlessSeries": fearless,
         "series": len({r.match for r in rows}),
         "byGame": {str(n): share([r for r in rows if r.number == n]) for n in numbers},
         "byGameMajorLeagues": {str(n): share([r for r in rows if r.number == n and r.major]) for n in numbers},
         "thinnestRole": dict(Counter(r.role for r in thin).most_common()),
-        "games3to5": {
-            "teamGames": len(late),
-            "provenLeft": round(sum(r.left for r in late) / len(late), 2) if late else None,
-            "banned": round(sum(r.banned for r in late) / len(late), 2) if late else None,
-            "allBanned": round(sum(r.banned >= r.left for r in late) / len(late), 3) if late else None,
-        },
+        "games3to5": late_use(rows),
+        "games3to5MajorLeagues": late_use([r for r in rows if r.major]),
         "offProvenPicks": outcome([r for r in thin if r.number >= 2]),
     }
 
 
 def main() -> None:
     games = read_games(read_rows(BULK / "ScoreboardPlayers.jsonl"), read_rows(BULK / "ScoreboardGames.jsonl"))
-    rows = thinnest(fearless_series(games.values()), stage_history(games.values()), elo_before(games.values()))
-    result = {"source": "Leaguepedia scoreboards (CC BY-SA 3.0), every league", **report(rows)}
+    series = fearless_series(games.values())
+    rows = thinnest(series, stage_history(games.values()), elo_before(games.values()))
+    result = {"source": "Leaguepedia scoreboards (CC BY-SA 3.0), every league", **report(rows, len(series))}
     OUT.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=1))
 

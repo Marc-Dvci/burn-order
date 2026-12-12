@@ -10,6 +10,7 @@ Burn Order reads the official GRID match data published for the Sky's The Limit 
 | League of Legends series feeds | 746 (743 with at least one finished game) |
 | Finished games parsed | 1,736, from 15 Jan 2025 to 13 Oct 2026 |
 | Games with all 20 draft actions in tournament order | 1,697 |
+| Games before 23 May 2026, the date of the shipped pack | 1,622 |
 | Games by league | LCK 554 · LEC 547 · LCS 212 · LTA South 194 · LTA North 189 · LTA Cross-Conference 40 |
 | 2026 games | 452: LEC 240 and LCS 212 (the feeds hold LCK and LTA for 2025) |
 | Rostered player-games given a role | 17,350 of 17,365 (a few rosters list a substitute) |
@@ -54,7 +55,9 @@ alone in an enemy side lane from 14:00 to 25:00 with three allies more than 5,00
 first legendary item, and Riot's per-game challenges (crowd control, healing and shielding on
 allies, share of the team's damage taken and dealt, skill shots landed, lane lead, plates). Each
 champion-role mean is shrunk towards the role average by 40 games of evidence, then ranked among
-champion-roles with 40 games or more. `pipeline/pools.py` builds each player's pool as of the
+champion-roles with 40 games or more. The traits describe champions over the 2026 season; everything about a team or a
+player stops at the pack date. `pipeline/builds.py` reads the finished items of the same games into what each champion
+builds in each role (`src/data/builds.json`). `pipeline/pools.py` builds each player's pool as of the
 pack date; `pipeline/plan_eval.py` writes the checks in `docs/plan-evaluation.json`, and `pipeline/dry_pools.py` the
 study of players running out of proven champions in `docs/dry-pools.json`.
 

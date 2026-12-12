@@ -124,7 +124,9 @@ def thin(match: str, number: int, left: int, banned: int, off: bool, won: bool) 
 
 def test_the_report_counts_one_ban_phase_and_the_effect_has_the_sign_of_the_data() -> None:
     rows = [thin(f"m{i}", 5, 3 if i % 2 else 6, i % 4, i % 4 == 1, (i % 4 == 1) != (i % 7 == 0)) for i in range(400)]
-    out = report(rows)
+    out = report(rows, 500)
+    assert out["fearlessSeries"] == 500
+    assert out["games3to5MajorLeagues"]["allBanned"] is None
     assert out["byGame"]["5"] == {"teamGames": 400, "thin": 200, "share": 0.5}
     assert out["games3to5"]["allBanned"] == 0.5
     assert out["offProvenPicks"]["logOdds"] > 0

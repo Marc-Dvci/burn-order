@@ -3,6 +3,7 @@
  "since": "2025-07-01",
  "proven": "2 or more stage games in the role in the 365 days before the series",
  "established": "15 or more stage games and 5 or more proven champions",
+ "fearlessSeries": 5770,
  "series": 4736,
  "byGame": {
   "1": {
@@ -70,6 +71,12 @@
   "provenLeft": 2.47,
   "banned": 0.44,
   "allBanned": 0.06
+ },
+ "games3to5MajorLeagues": {
+  "teamGames": 126,
+  "provenLeft": 2.56,
+  "banned": 0.51,
+  "allBanned": 0.048
  },
  "offProvenPicks": {
   "teamGames": 1623,

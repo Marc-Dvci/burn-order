@@ -3,7 +3,8 @@ import { depth, type Order } from '../core/burn'
 import { bansWord } from '../core/call'
 import { ROLES } from '../core/pack'
 import { carriers, EVIDENCE, type Plan } from '../core/plans'
-import { BAN_PHASE, type PlayerRow } from '../core/players'
+import { mixOf } from '../core/builds'
+import { BAN_PHASE, ESTABLISHED, OFF_PROVEN, type PlayerRow } from '../core/players'
 import { ROLE_LABEL } from '../core/scout'
 import { Portrait } from './Portrait'
 
@@ -38,6 +39,9 @@ export function PlayerDetail({ player, side, team, other, game, now, usual, onTr
             : <><b>{left.length} of {player.proven.length}</b> proven champions {game > now ? 'left today' : 'left'}.{dry ? ` One ban phase from ${other} covers them all.` : ''}</>}
         {usual !== undefined && game > now && ` Usually ${usual} by the start of Game ${game}.`}
       </p>
+      {dry && player.proven.length >= ESTABLISHED && (
+        <p className="detail-worth">When a player this thin ends up off the proven champions, the other team wins {OFF_PROVEN.points} points more often <span className="muted">({OFF_PROVEN.teamGames.toLocaleString('en-US')} team-games since July 2025)</span>.</p>
+      )}
       {left.length > 0 && (
         <div className="detail-block">
           <h3>Still open</h3>
@@ -76,6 +80,7 @@ type PlanProps = {
 export function PlanDetail({ plan, cell, inputs, side, team, other, now, usual, order, finished, onOrder }: PlanProps) {
   const d = depth(cell)
   const filed = order[cell.game] === plan.id
+  const mix = cell.open ? mixOf(cell.best) : null
   return (
     <>
       <p className="eyebrow"><span className={side}>{team}</span> · Game {cell.game}</p>
@@ -114,7 +119,7 @@ export function PlanDetail({ plan, cell, inputs, side, team, other, now, usual, 
       </div>
       {cell.open && (
         <div className="detail-block">
-          <h3>Most comfortable draft</h3>
+          <h3>Most comfortable draft{mix ? ` · ${mix.text}` : ''}</h3>
           <ol className="best-draft">
             {ROLES.map(role => cell.best[role] && (
               <li key={role}><Portrait champion={cell.best[role]!} size={40} decorative /><span><b>{cell.best[role]}</b><small>{inputs.players[role] ?? ROLE_LABEL[role]}</small></span></li>

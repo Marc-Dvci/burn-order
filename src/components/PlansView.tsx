@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { ourBansLeft } from '../core/advice'
 import { boardFor, habitShare, inputsFor, story } from '../core/board'
-import { deepestFirst, type BurnStep, type Order } from '../core/burn'
-import { banCall, planCall } from '../core/call'
+import { deepestFirst, depth, type BurnStep, type Order } from '../core/burn'
+import { banCall, planCall, runsDryFirst } from '../core/call'
 import type { Parsed } from '../core/constraints'
 import { banEffects } from '../core/openers'
 import type { BanAnswer } from '../core/outlook'
@@ -87,10 +87,12 @@ export function PlansView(props: Props) {
   const short = (id: string) => plans.find(p => p.id === id)?.short ?? id
   const best = recommended.length ? banEffects(pack, series, them, recommended, plans) : null
   const ban = game.winner || !left ? null : banCall({ other: name(them), game: now, rows: theirs.players, dry, best, typicalLeft: outlook?.typicalLeft?.[them], short })
-  const play = planCall(burn.steps, name(them), greedy)
+  const risk = runsDryFirst(ours.players, outlook?.typicalLeft?.[us], now - 1)
+  const play = planCall(burn.steps, name(them), greedy, risk && { name: risk.row.name, game: risk.game, left: risk.left })
   const side = selection.side === 'us' ? ours : theirs
   const team = selection.side === 'us' ? us : them
   const other = name(selection.side === 'us' ? them : us)
+  const filedDepth = Object.fromEntries(burn.steps.filter(s => s.plan && s.cell).map(s => [s.game, depth(s.cell)]))
   const runs = pack.plans.habits[them] ? habitShare(pack, them, now) : null
   const board = (s: 'us' | 'them') => {
     const mine = s === 'us'
@@ -99,7 +101,7 @@ export function PlansView(props: Props) {
     return (
       <div className="team-column">
         <TeamBoard side={s} name={name(id)} other={name(mine ? them : us)} bestOf={series.bestOf} now={now} players={players} plans={plans} cells={cells}
-          usualPlans={outlook?.typical?.[id]} usualPlayers={outlook?.typicalLeft?.[id]} order={order} runs={mine ? null : runs}
+          usualPlans={outlook?.typical?.[id]} usualPlayers={outlook?.typicalLeft?.[id]} order={order} filedDepth={mine ? filedDepth : undefined} runs={mine ? null : runs}
           selection={selection} onSelect={select} onFile={(g, p) => onOrder(g, order[g] === p ? null : p)} onEditPools={() => onEditPools(id)} />
         <ul className="plan-story">{story(cells, now, name(mine ? them : us), plans).slice(0, 2).map(line => <li key={line}>{line}</li>)}</ul>
       </div>
@@ -146,7 +148,7 @@ export function PlansView(props: Props) {
           <span><i className="t-phase" />{BAN_PHASE}: one ban phase</span>
           <span><i className="t-closed" />× nothing proven left</span>
           <span><i className="ran-dot" />their real draft ran it</span>
-          <span className="legend-note">Games ahead show where each row usually stands by then, over 400 simulated finishes of the series. Arrow keys move, F files a plan.</span>
+          <span className="legend-note">Games ahead show where each row usually stands by then, over 400 simulated finishes of the series. Plans you filed show the number in your burn order. Arrow keys move, F files a plan.</span>
         </p>
       </section>
 

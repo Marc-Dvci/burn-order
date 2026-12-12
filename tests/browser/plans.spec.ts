@@ -44,6 +44,7 @@ test('a player cell shows the champions behind the number, and sends them to the
   const detail = page.locator('.detail')
   await expect(detail.getByRole('heading', { name: 'Cryogen' })).toBeVisible()
   await expect(detail.locator('.pool-list li')).toHaveText([/Karma/, /Alistar/, /Neeko/])
+  await expect(detail).toContainText('the other team wins 5.3 points more often')
   await page.locator('.team-board.is-us').getByRole('button', { name: /^Thanatos, Game 4:/ }).click()
   await expect(detail.getByRole('heading', { name: 'Thanatos' })).toBeVisible()
   await page.locator('.team-board.is-them').getByRole('button', { name: /^Cryogen, Game 4:/ }).click()
@@ -62,6 +63,16 @@ test('a plan cell explains the plan, its best draft and the bans that close it',
   await expect(page.getByLabel('Plan for Game 4')).toHaveValue('split')
 })
 
+test('a filed plan reads the same on the board and in the burn order, with the mix of its draft', async ({ page }) => {
+  await page.goto('/?view=plan&game=1&slot=0')
+  const cards = page.locator('.burn-game')
+  for (const i of [0, 1, 2, 3, 4]) {
+    const shown = await cards.nth(i).locator('.burn-depth b').innerText()
+    await expect(page.locator('.team-board.is-us .cell.is-filed').filter({ hasText: shown }).and(page.locator(`[data-cell$="-${i + 1}"]`))).toHaveCount(1)
+    await expect(cards.nth(i).locator('.burn-mix')).toContainText(/\d A[DP]/)
+  }
+})
+
 test('a ban we try also leaves our own draft for that game', async ({ page }) => {
   await page.goto('/?view=plan&game=4&slot=0')
   const draft = page.getByRole('list', { name: 'Game 4 draft' })
@@ -76,14 +87,14 @@ test('a ban we try also leaves our own draft for that game', async ({ page }) =>
 test('taking a ban back reopens what it closed', async ({ page }) => {
   await page.goto('/?view=plan&game=4&slot=0')
   const whatif = page.locator('.whatif')
-  await expect(whatif.getByRole('row', { name: /Pick and catch/ })).toContainText('closed')
+  await expect(whatif.getByRole('row', { name: /^Pick / })).toContainText('closed')
   await whatif.getByRole('button', { name: 'Alistar' }).click()
-  await expect(whatif.getByRole('row', { name: /Pick and catch/ })).not.toContainText('closed')
+  await expect(whatif.getByRole('row', { name: /^Pick / })).not.toContainText('closed')
   await whatif.getByRole('textbox', { name: 'Another champion to ban' }).fill('jhin')
   await whatif.getByRole('textbox', { name: 'Another champion to ban' }).press('Enter')
   await expect(whatif.getByRole('button', { name: 'Jhin' })).toHaveAttribute('aria-pressed', 'true')
   await whatif.getByRole('button', { name: 'Back to the best 3' }).click()
-  await expect(whatif.getByRole('row', { name: /Pick and catch/ })).toContainText('closed')
+  await expect(whatif.getByRole('row', { name: /^Pick / })).toContainText('closed')
 })
 
 test('counting every stage pick widens the pools, and three games narrows them', async ({ page }) => {

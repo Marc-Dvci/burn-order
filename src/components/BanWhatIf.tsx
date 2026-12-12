@@ -64,11 +64,11 @@ export function BanWhatIf({ pack, series, them, name, plans, left, answer, dry, 
         </span>
       </div>
       <table className="whatif-table">
-        <thead><tr><th scope="col">Their plan</th>{known && <th scope="col">{own ? 'They run it' : 'The league runs it'}</th>}<th scope="col">Bans to close it</th><th scope="col">Its drafts</th></tr></thead>
+        <thead><tr><th scope="col">Their plan</th>{known && <th scope="col">{own ? 'They run it' : 'The league runs it'}</th>}<th scope="col">Bans to close it</th><th scope="col">Its proven drafts</th></tr></thead>
         <tbody>
           {rows.map(e => (
             <tr key={e.plan} className={e.after < e.before ? 'is-hit' : ''}>
-              <th scope="row">{plans.find(p => p.id === e.plan)?.name ?? e.plan}</th>
+              <th scope="row">{plans.find(p => p.id === e.plan)?.short ?? e.plan}</th>
               {known && <td>{percent(e.weight)}</td>}
               <td><span className={e.after < e.before ? 'was' : ''}>{text(e.before)}</span>{e.after < e.before && <> → <b className={e.after === 0 ? 'is-closed' : ''}>{text(e.after)}</b></>}</td>
               <td>{e.drafts >= 1 ? 'none left' : e.drafts > 0.0005 ? `−${percent(e.drafts)}` : 'unchanged'}</td>

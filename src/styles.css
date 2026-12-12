@@ -594,6 +594,9 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius
 .burn-draft { display: flex; gap: 4px; }
 .burn-cost, .burn-keep, .burn-none, .burn-ran, .burn-reach { font-size: 12.5px; color: var(--text-2); }
 .burn-cost { color: #ffc2a0; }
+.burn-mix { font-size: 12.5px; color: var(--muted); }
+.burn-mix.is-onesided { color: var(--amber); }
+.detail-worth { margin-top: 10px; font-size: 13.5px; color: var(--text-2); }
 .burn-keep { color: #a9d9ff; }
 .burn-none, .burn-reach { color: var(--muted); }
 

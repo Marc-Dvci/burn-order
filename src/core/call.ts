@@ -67,7 +67,7 @@ export function weakest(steps: readonly BurnStep[]): BurnStep | null {
 }
 
 /** What to play: this game's plan, the one to keep, how safe the order is, and what playing the deepest plan first would leave. */
-export function planCall(steps: readonly BurnStep[], other: string, greedy: readonly Greedy[] = []): Call {
+export function planCall(steps: readonly BurnStep[], other: string, greedy: readonly Greedy[] = [], risk: { name: string; game: number; left: number } | null = null): Call {
   const filed = steps.filter(s => s.plan && s.cell)
   if (!steps.length) return { headline: 'The series is played.', reason: 'Open a new series to plan the next one.', champions: [] }
   if (!filed.length) return { headline: 'No plan filed yet.', reason: 'File a plan for each game, or let Burn Order suggest the order.', champions: [] }
@@ -90,5 +90,6 @@ export function planCall(steps: readonly BurnStep[], other: string, greedy: read
     ? ` Spending your deepest plan first would leave Game ${thin.game} ${thin.depth === 0 ? 'with no proven draft' : `${bansWord(thin.depth)} from closing`}.`
     : ''
   const missing = open.length ? ` Game${open.length === 1 ? '' : 's'} ${listed(open.map(String))} ${open.length === 1 ? 'has' : 'have'} no plan yet.` : ''
-  return { headline, reason: keep + state + gain + missing, champions: Object.values(first.cell?.best ?? {}).filter(Boolean) as string[] }
+  const ours = risk ? ` ${risk.name} runs dry first on your side: usually ${word(risk.left)} proven champions left by Game ${risk.game}.` : ''
+  return { headline, reason: keep + state + gain + missing + ours, champions: Object.values(first.cell?.best ?? {}).filter(Boolean) as string[] }
 }

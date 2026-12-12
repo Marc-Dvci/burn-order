@@ -133,6 +133,15 @@ describe('the call', () => {
     expect(call.champions).toHaveLength(5)
   })
 
+  it('warns about the player of ours who runs dry first', () => {
+    const series = fromShowcase(pack, 1, 0)
+    const rows = playersOver(pack, series, fly)
+    const risk = runsDryFirst(rows, { 2: { support: 6 }, 4: { support: 4 }, 5: { support: 3 } }, 0)!
+    expect([risk.row.name, risk.game, risk.left]).toEqual(['Cryogen', 5, 3])
+    const call = planCall(burnOrder(pack, series, fly, { 1: 'engage' }), 'Cloud9 Kia', [], { name: 'Cryogen', game: 5, left: 3 })
+    expect(call.reason).toContain('Cryogen runs dry first on your side: usually three proven champions left by Game 5.')
+  })
+
   it('asks for an order when nothing is filed, and names the games still missing one', () => {
     const series = fromShowcase(pack, 4, 0)
     expect(planCall(burnOrder(pack, series, c9, {}), 'FlyQuest').headline).toBe('No plan filed yet.')

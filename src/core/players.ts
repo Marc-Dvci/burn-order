@@ -29,6 +29,13 @@ export type PlayerRow = {
   games: PlayerGame[]
 }
 
+/**
+ * From docs/dry-pools.json (`python -m pipeline.dry_pools`): how many points more often the other team wins an even
+ * game when a player this thin ends up off the proven champions, and in how many team-games it was measured. A unit
+ * test holds these to the file.
+ */
+export const OFF_PROVEN = { points: 5.3, teamGames: 1623 }
+
 /** One ban phase: the bans a team makes before the first pick. */
 export const BAN_PHASE = 3
 /** A player with fewer proven champions than this before the series has little stage history: running dry means nothing. */

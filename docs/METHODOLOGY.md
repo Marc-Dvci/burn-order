@@ -175,8 +175,7 @@ The Scout view reads season aggregates from the pack:
   share falls from 54% in Game 1 to 27% in Game 5.
 - **First fifteen minutes**: per side, jungle start side and camp, first scuttle, first epic monster,
   first blood, gold at 15:00 and the jungler's position at 3:15 or the team's kills before 10:00 on a
-  12 by 12 map grid. These are descriptive with counts. On held-out 2026 games, team-specific jungle
-  positions at 3:15 predicted no better than the league norm, so the map reports what happened.
+  12 by 12 map grid. Each figure comes with its count.
 
 ## 5. Whose pool runs dry
 
@@ -194,9 +193,9 @@ the series with 8 proven champions and has 7, 5, 3 and 1 left when Games 2 to 5 
 ### How often it happens, and what it is worth
 
 `python -m pipeline.dry_pools` measures this on every complete Fearless series on Leaguepedia since July 2025,
-all leagues: 4,736 series in which no champion is picked twice. It reads established players only (15 or
-more stage games in the role and five or more proven champions before the series) and takes the thinnest player
-of each team when the draft starts (`docs/dry-pools.json`).
+all leagues: 5,770 series in which no champion is picked twice. It reads established players only (15 or
+more stage games in the role and five or more proven champions before the series), in the 4,736 series where a team
+has at least four of them, and takes the thinnest player of each team when the draft starts (`docs/dry-pools.json`).
 
 | Teams with a player on three proven champions or fewer | Game 1 | Game 2 | Game 3 | Game 4 | Game 5 |
 |---|---|---|---|---|---|
@@ -204,7 +203,8 @@ of each team when the draft starts (`docs/dry-pools.json`).
 | LCK, LPL, LEC, LCS, LTA and international events | 0% (0 of 2,047) | 1% (14 of 2,047) | 4% (50 of 1,193) | 12% (41 of 351) | 24% (35 of 147) |
 
 In Games 3 to 5 such a player has 2.47 proven champions left on average; the other team bans
-0.44 of them, and bans them all 6% of the time.
+0.44 of them, and bans them all 6% of the time. In the major leagues it bans them all 5% of
+the time (126 team-games): pools there are deeper, and the opening is just as rarely taken.
 
 Does it matter? For these team-games in Games 2 to 5 (1,623, from 942 series), the player ends up on a
 champion that is not proven 59% of the time. A logistic regression of the other team's win on the Elo

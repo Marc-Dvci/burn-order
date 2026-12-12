@@ -101,7 +101,7 @@
         },
         {
           "id": "peel-support",
-          "label": "A support who heals or shields",
+          "label": "A support who protects the carry",
           "roles": [
             "support"
           ],

@@ -1,5 +1,6 @@
 import { depth, depthText, SELF_BURN, type BurnStep, type Order } from '../core/burn'
 import { tier } from '../core/board'
+import { mixOf } from '../core/builds'
 import { ROLES } from '../core/pack'
 import type { Plan } from '../core/plans'
 import { percent, ROLE_LABEL } from '../core/scout'
@@ -67,6 +68,7 @@ export function BurnStrip(props: Props) {
           const cell = step.cell
           const d = depth(cell)
           const reach = props.reach?.[step.game]
+          const mix = cell?.open ? mixOf(cell.best) : null
           return (
             <li key={step.game} className={`burn-game ${cell ? `t-${tier(cell)}` : 'is-empty'}`}>
               <label className="burn-g">
@@ -93,6 +95,7 @@ export function BurnStrip(props: Props) {
                     </ul>
                   )}
                   </div>
+                  {mix && <p className={`burn-mix ${mix.oneSided ? 'is-onesided' : ''}`}>{mix.text}{mix.oneSided ? `: all ${mix.oneSided === 'ad' ? 'physical' : 'magic'} damage` : ''}</p>}
                   {step.costs.slice(0, 2).map(c => (
                     <p key={c.game} className="burn-cost">Takes {c.champions.length ? c.champions.join(', ') : 'champions'} from Game {c.game}: {short(plans, c.plan).toLowerCase()} {`${depthText(c.before)}\u00a0→\u00a0${depthText(c.after)}`}</p>
                   ))}

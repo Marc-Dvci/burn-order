@@ -21,6 +21,8 @@ type Props = {
   usualPlans: Usual
   usualPlayers: Usual
   order: Order
+  /** For our side: the bans to close each filed plan as the burn order plays it, which is the number the strip shows. */
+  filedDepth?: Record<number, number>
   /** How often the team runs each plan at this stage, for a team with drafts on record. */
   runs: Record<string, number> | null
   selection: Selection
@@ -122,13 +124,15 @@ export function TeamBoard(props: Props) {
                 {side === 'them' && props.runs && <td className="runs" title={`Share of their drafts at this stage of a series that executed the plan`}>{percent(props.runs[plans[i].id] ?? 0)}</td>}
                 {row.map(cell => {
                   const usual = cell.game > now ? props.usualPlans?.[cell.game]?.[plans[i].id] : undefined
-                  const d = usual ?? depth(cell)
+                  const filed = side === 'us' && order[cell.game] === plans[i].id
+                  const planned = filed && cell.game >= now ? props.filedDepth?.[cell.game] : undefined
+                  const d = planned ?? usual ?? depth(cell)
                   const state = d === 0 ? 'closed' : d >= 6 ? `${other} would need more than five bans to close it` : `${other} closes it with ${d} ban${d === 1 ? '' : 's'}`
                   return (
                     <td key={cell.game} className={when(cell.game)}>
                       {cellButton('plan', i, cell.game, bansText(d), bansTier(d),
-                        `${plans[i].short}, Game ${cell.game}: ${usual === undefined ? '' : 'usually '}${state}${cell.ran ? '; ran it' : ''}`,
-                        { filed: side === 'us' && order[cell.game] === plans[i].id, ran: cell.ran })}
+                        `${plans[i].short}, Game ${cell.game}: ${planned !== undefined ? 'in your order ' : usual === undefined ? '' : 'usually '}${state}${cell.ran ? '; ran it' : ''}`,
+                        { filed, ran: cell.ran })}
                     </td>
                   )
                 })}

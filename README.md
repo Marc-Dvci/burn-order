@@ -4,7 +4,7 @@
 [![Qodana](https://github.com/Marc-Dvci/burn-order/actions/workflows/qodana.yml/badge.svg)](https://github.com/Marc-Dvci/burn-order/actions/workflows/qodana.yml)
 [![CodeQL](https://github.com/Marc-Dvci/burn-order/actions/workflows/codeql.yml/badge.svg)](https://github.com/Marc-Dvci/burn-order/actions/workflows/codeql.yml)
 [![Live demo](https://img.shields.io/badge/live%20demo-marc--dvci.github.io%2Fburn--order-4cc3ff)](https://marc-dvci.github.io/burn-order/)
-![Tests](https://img.shields.io/badge/tests-759%20passing-2ea043)
+![Tests](https://img.shields.io/badge/tests-770%20passing-2ea043)
 ![Game 5](https://img.shields.io/badge/a%20player%20on%203%20proven%20champions%20by%20Game%205-50%25%20of%20teams-ff8a4c)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
@@ -18,7 +18,7 @@ I peaked Grandmaster in solo queue and Challenger in flex. In Fearless a team ra
 |---|---|
 | Live demo | [marc-dvci.github.io/burn-order](https://marc-dvci.github.io/burn-order/): opens before Game 4 of Cloud9 Kia vs FlyQuest, LCS playoffs, 23 May 2026 |
 | Category | Cloud9 x JetBrains Sky's The Limit 2026, Category 2: Macro Scouting & Draft Management |
-| The finding | 50% of teams that reach Game 5 have a player on three proven champions or fewer. Opponents ban them all 6% of the time |
+| The finding | 50% of teams that reach Game 5 have a player on three proven champions or fewer, and one in four in the major leagues. Opponents ban them all 6% of the time |
 | Data | GRID official match data (746 series, 1,736 games); 69,619 ranked games with timelines from the Riot Games API; Leaguepedia scoreboards, with 512 teams from 62 leagues ready to load |
 | Built with | PyCharm, Junie, Air, Qodana, Python, NumPy, SciPy, React, TypeScript, Vite, Web Workers |
 
@@ -41,7 +41,7 @@ In the real Game 4, Cloud9 banned five other champions, Cryogen played Neeko and
 
 In Fearless Draft, a champion played once is gone for both teams until the series ends. Staffs keep the list of burned champions in a spreadsheet. The damage lands on one player at a time, and a list does not show it.
 
-Across 4,736 Fearless series since July 2025, in every league, 15% of teams start Game 3 with a player on three proven champions or fewer, 30% start Game 4 that way and 50% Game 5 (proven: two or more stage games in the past year). Three is one ban phase. The other team bans 0.44 of those champions on average, and all of them 6% of the time. When that player ends up on a champion outside the proven ones, the other team wins 5.3 points more often in an even game (95% interval 0.5 to 10.2, team strength and side accounted for).
+Across 5,770 Fearless series since July 2025, in every league, 15% of teams start Game 3 with a player on three proven champions or fewer, 30% start Game 4 that way and 50% Game 5 (proven: two or more stage games in the past year). Three is one ban phase. In the major leagues, where pools are deepest, it is 12% in Game 4 and 24% in Game 5. The other team bans 0.44 of those champions on average, and all of them 6% of the time, 5% in the major leagues. When that player ends up on a champion outside the proven ones, the other team wins 5.3 points more often in an even game (95% interval 0.5 to 10.2, team strength and side accounted for).
 
 The same thing happens to you, and much of it is your own doing: a team's own earlier picks do 53% of the damage to its game plans (277 GRID series). So a staff has two questions between games: who can we finish, and what are we about to run out of? Burn Order answers both.
 
@@ -80,7 +80,7 @@ Type limits the way you say them ("Thanatos: melee only", "save Azir for Game 5"
 | Criterion | Where to look |
 |---|---|
 | Technological implementation | The exact [fewest-bans search](src/core/plans.ts) and its [Python twin](pipeline/plans.py), held equal by a [parity test](tests/unit/plans.parity.test.ts) and checked against [brute force](tests/python/test_plans.py); the [simulation](src/core/simulate.ts) split over [four workers](src/core/outlook.ts); the [GRID reader](pipeline/grid.py) and [forecast](pipeline/forecast.py); [JetBrains tools](#jetbrains-tools) with [prompts, costs and checks](AI_SHOWCASE.md) |
-| Design | One answer first, the evidence under it, then the tools to change it; a [tour](src/components/Tour.tsx) of the real app; keyboard control throughout; [34 browser tests](tests/browser/) with axe on every view and dialog |
+| Design | One answer first, the evidence under it, then the tools to change it; a [tour](src/components/Tour.tsx) of the real app; keyboard control throughout; [35 browser tests](tests/browser/) with axe on every view and dialog |
 | Potential impact | [A measured gap](docs/METHODOLOGY.md#5-whose-pool-runs-dry) between what Fearless hands a team and what teams do with it; any matchup, offline, shareable by link |
 | Quality of the idea | Burn Order follows the player who is running out of champions, names the bans that finish the job, and plans the order in which you burn your own |
 | Presentation | The [live demo](https://marc-dvci.github.io/burn-order/) opens on the answer |
@@ -111,9 +111,9 @@ PyCharm carries the project's run configurations and inspection profile, Junie w
 
 | Claim | Result | Reproduce |
 |---|---|---|
-| Fearless runs one player dry | A player on three proven champions or fewer when the draft starts: 15% of teams in Game 3, 30% in Game 4, 50% in Game 5 (292 of 587; 4,736 series, all leagues, since July 2025) | `python -m pipeline.dry_pools` ([Methodology 5](docs/METHODOLOGY.md#5-whose-pool-runs-dry), [results](docs/dry-pools.json)) |
+| Fearless runs one player dry | A player on three proven champions or fewer when the draft starts: 15% of teams in Game 3, 30% in Game 4, 50% in Game 5 (292 of 587), and 24% in the major leagues (35 of 147); 5,770 series since July 2025 | `python -m pipeline.dry_pools` ([Methodology 5](docs/METHODOLOGY.md#5-whose-pool-runs-dry), [results](docs/dry-pools.json)) |
 | Teams leave it on the table | In Games 3 to 5 the other team bans 0.44 of that player's 2.47 remaining proven champions, and all of them 6% of the time | same |
-| It goes with winning | When that player ends up off the proven champions, the other team wins 5.3 points more often in an even game (95% interval 0.5 to 10.2; 1,623 team-games; Elo and side controlled; test written down before it was run) | same |
+| It goes with winning | When that player ends up off the proven champions, the other team wins 5.3 points more often in an even game (95% interval 0.5 to 10.2; 1,623 team-games; Elo and side controlled) | same |
 | Fearless closes plans, game by game | Plans of a team that need three or more bans to close: 7.2 of 8 in Game 1, 5.4 in Game 3, 2.6 in Game 5 (345 GRID series) | `python -m pipeline.plan_eval` ([Methodology 7](docs/METHODOLOGY.md#7-game-plans-what-fearless-really-burns)) |
 | Teams do half of it to themselves | A team's own earlier picks take 53% of the bans-to-close its plans lose (95% interval 51.9% to 54.1%, 277 series) | `python -m pipeline.plan_eval --self-burn` |
 | The suggested order beats playing the best plan first | Over all 380 matchups of the 20 GRID teams, its weakest game needs 3.6 bans to close on average, against 2.7; deeper in 252 matchups, shallower in 5. Measured in the board's own bans to close | `npm run check:burn` ([results](docs/burn-check.json)) |
@@ -122,7 +122,7 @@ PyCharm carries the project's run configurations and inspection profile, Junie w
 | The forecast beats league meta | The real pick is in the top five for 43.3% of 1,620 decisions (95% interval 40.8% to 45.5%) against 21.6% for league meta, on 55 series played after each pack was built | `npm run check:simulation` with the GRID clone ([Data](docs/DATA.md)) |
 | Python and the browser are one model | Same ranking and probabilities to nine decimals on all 100 showcase decisions | `npm test` |
 
-Tests: 89 pipeline (pytest), 636 unit (vitest, with property-based tests of the Fearless rules, the burn order, the ban search, shared preps and the library merge) and 34 browser (Playwright with axe: the call, both boards, the what-if, the tour, a new series against a library team, pool and plan editors, a share link opened in a second browser, keyboard control, practice drafting, a one-page print check and an offline reload). CI runs them against the production build and again against the Docker image.
+Tests: 93 pipeline (pytest), 642 unit (vitest, with property-based tests of the Fearless rules, the burn order, the ban search, shared preps and the library merge) and 35 browser (Playwright with axe: the call, both boards, the what-if, the tour, a new series against a library team, pool and plan editors, a share link opened in a second browser, keyboard control, practice drafting, a one-page print check and an offline reload). CI runs them against the production build and again against the Docker image.
 
 The draft data, positions and results are GRID's official records of real LCK, LEC, LCS and LTA games.
 
