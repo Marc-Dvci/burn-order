@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import type { Pack, SideMacro } from '../core/pack'
-import { comfortCurve, fearlessShift, percent, repeatedBans, repeatedPicks, ROLE_LABEL } from '../core/scout'
+import { comfortCurve, fearlessShift, longDate, percent, repeatedBans, repeatedPicks, ROLE_LABEL } from '../core/scout'
 import { Portrait } from './Portrait'
 import { RiftMap } from './RiftMap'
+import type { Plan } from '../core/plans'
 
-type Props = { pack: Pack; team: string; us: string; onTeam: (team: string) => void }
+type Props = { pack: Pack; team: string; us: string; plans: Plan[]; onTeam: (team: string) => void }
 
 const count = (n: number, of: number) => `${n} of ${of}`
 
 /** The opponent report: what repeats, how it changes in Games 3 to 5, and the first fifteen minutes. */
-export function ScoutView({ pack, team, us, onTeam }: Props) {
+export function ScoutView({ pack, team, us, plans, onTeam }: Props) {
   const scout = pack.scout[team]
   const [side, setSide] = useState<'blue' | 'red'>('blue')
   const [layer, setLayer] = useState<'kills' | 'jungle'>('jungle')
@@ -28,7 +29,7 @@ export function ScoutView({ pack, team, us, onTeam }: Props) {
     <div className="scout">
       <header className="scout-head">
         <div>
-          <p className="eyebrow">{self ? 'Self-scout: what opponents see' : 'Opponent report'} · {scout.region} 2026 · games before {pack.asOf}</p>
+          <p className="eyebrow">{self ? 'Self-scout: what opponents see' : 'Opponent report'} · {scout.region} 2026 · games before {longDate(pack.asOf)}</p>
           <h1>{scout.name}</h1>
           <p className="scout-record">
             <b>{scout.record.wins}–{scout.record.games - scout.record.wins}</b> in {scout.record.games} games
@@ -105,6 +106,8 @@ export function ScoutView({ pack, team, us, onTeam }: Props) {
         </div>
       </section>
 
+      <PlanHabits pack={pack} team={team} plans={plans} />
+
       <section className="scout-block" aria-labelledby="map-title">
         <div className="scout-block-head">
           <h2 id="map-title">First fifteen minutes</h2>
@@ -140,6 +143,40 @@ export function ScoutView({ pack, team, us, onTeam }: Props) {
         </ul>
       </section>
     </div>
+  )
+}
+
+/** How often the team's drafts could execute each plan, early and late in a series, against the league. */
+function PlanHabits({ pack, team, plans }: { pack: Pack; team: string; plans: Plan[] }) {
+  const own = pack.plans?.habits[team]
+  const league = pack.plans?.habits.league
+  if (!own) return null
+  const phases = [['early', 'Games 1 and 2'], ['late', 'Games 3 to 5']] as const
+  return (
+    <section className="scout-block" aria-labelledby="habits-title">
+      <h2 id="habits-title">The plans they run</h2>
+      <p className="hint">Share of their 2026 drafts that executed each plan; the line marks the league.</p>
+      <div className="scout-columns">
+        {phases.map(([phase, label]) => (
+          <div key={phase}>
+            <h3>{label} · {own[phase]?.n ?? 0} drafts</h3>
+            <ul className="habits">
+              {plans.filter(p => league?.[phase]?.share[p.id] !== undefined).map(plan => {
+                const mine = own[phase]?.share[plan.id] ?? 0
+                const all = league?.[phase]?.share[plan.id] ?? 0
+                return (
+                  <li key={plan.id}>
+                    <span>{plan.short}</span>
+                    <span className="habit-bar"><i style={{ width: percent(mine) }} /><em style={{ left: percent(all) }} /></span>
+                    <small>{percent(mine)}<span className="muted"> league {percent(all)}</span></small>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
   )
 }
 

@@ -6,6 +6,10 @@ import { percent, ROLE_LABEL } from '../core/scout'
 import type { Unavailable } from '../core/series'
 import { Portrait } from './Portrait'
 import { searchChampions } from '../core/search'
+import type { Moves } from '../core/moves'
+import type { Plan } from '../core/plans'
+import type { DryPlayer } from '../core/players'
+import { Moves as MoveList } from './Moves'
 import { allChampions } from '../core/library'
 
 type Props = {
@@ -14,13 +18,18 @@ type Props = {
   us: string
   gone: ReadonlyMap<string, Unavailable>
   real: string | null
+  /** Our best actions at this slot; null on the other team's turn, undefined while the series is being simulated. */
+  moves: Moves | null | undefined
+  plans: Plan[]
+  dry: DryPlayer | null
   onCommit: (champion: string) => void
 }
 
 const ROLE_FILTERS: (Role | 'all')[] = ['all', 'top', 'jungle', 'mid', 'bot', 'support']
 
 /** The slot about to be played: the forecast with its reasons, and every legal champion to enter. */
-export function NextAction({ pack, state, us, gone, real, onCommit }: Props) {
+export function NextAction({ pack, state, us, gone, real, moves, plans, dry, onCommit }: Props) {
+  const [tab, setTab] = useState<'best' | 'expected'>('best')
   const [query, setQuery] = useState('')
   const [role, setRole] = useState<Role | 'all'>('all')
   const choices = useMemo(() => forecast(pack, state), [pack, state])
@@ -40,15 +49,28 @@ export function NextAction({ pack, state, us, gone, real, onCommit }: Props) {
       <header className="next-head">
         <p className="eyebrow">Slot {state.index + 1} of 20 · Game {state.number}</p>
         <h2 id="next-title"><span className={ours ? 'us' : 'them'}>{team}</span> to {verb}</h2>
-        <p className="next-sub">{ours ? `What ${enemy} can expect from you, from your own drafts` : `What Burn Order expects ${team} to ${verb}`}</p>
+        {!ours && <p className="next-sub">What Burn Order expects {team} to {verb}</p>}
+        {ours && (
+          <div className="roles next-tabs" role="group" aria-label="What to show">
+            <button type="button" aria-pressed={tab === 'best'} className={tab === 'best' ? 'is-on' : ''} onClick={() => setTab('best')}>Your best {verb}s</button>
+            <button type="button" aria-pressed={tab === 'expected'} className={tab === 'expected' ? 'is-on' : ''} onClick={() => setTab('expected')}>What {enemy} expects</button>
+          </div>
+        )}
+        {ours && tab === 'best' && moves?.plan && (
+          <p className="next-sub">{moves.kind === 'ban' ? <>For what it takes from {enemy}, less what it costs your <b>{moves.plan.short.toLowerCase()}</b> plan</>
+            : moves.filed ? <>For the <b>{moves.plan.short.toLowerCase()}</b> plan you filed</> : <>For <b>{moves.plan.short.toLowerCase()}</b>, the deepest plan still open</>}</p>
+        )}
+        {ours && tab === 'expected' && <p className="next-sub">The forecast of your next {verb}, from your own drafts</p>}
       </header>
+      {ours && tab === 'best' && (moves ? <MoveList moves={moves} plans={plans} them={enemy} dry={dry} onCommit={onCommit} /> : <p className="empty">Simulating the rest of the series…</p>)}
+      {(!ours || tab === 'expected') && (
       <ol className="forecast" aria-label="Forecast">
         {top.map((choice, i) => (
           <li key={choice.champion}>
             <button type="button" className="forecast-row" onClick={() => onCommit(choice.champion)}
               aria-label={`${verb === 'pick' ? 'Pick' : 'Ban'} ${choice.champion}, ${percent(choice.p)} forecast`}>
               <span className="forecast-rank">{i + 1}</span>
-              <Portrait champion={choice.champion} size={40} eager decorative />
+              <Portrait champion={choice.champion} size={40} decorative />
               <span className="forecast-main">
                 <span className="forecast-name">{choice.champion}</span>
                 <span className="forecast-why">{explain(pack, state, choice, choices).join(' · ')}</span>
@@ -59,6 +81,7 @@ export function NextAction({ pack, state, us, gone, real, onCommit }: Props) {
           </li>
         ))}
       </ol>
+      )}
       <div className="picker">
         <div className="picker-controls">
           <label className="search">

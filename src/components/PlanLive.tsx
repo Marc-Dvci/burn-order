@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { ourNext } from '../core/advice'
+import { ourBansLeft, ourNext } from '../core/advice'
 import { cellFor, habitShare, inputsFor, tier, type Cell } from '../core/board'
 import type { Constraint } from '../core/constraints'
 import type { Pack } from '../core/pack'
@@ -34,6 +34,8 @@ export function PlanLive({ pack, series, us, constraints, order: filed, plans: P
   const share = habitShare(pack, them, game)
   const likely = theirs.map((c, i) => ({ c, plan: PLANS[i], w: share[PLANS[i].id] ?? 0 })).filter(x => x.c.open).sort((a, b) => b.w - a.w)[0]
   const picking = ourNext(series, us) === 'pick'
+  const theirBans = ourBansLeft(series, them).length
+  const safe = !!mine && mine.cell.open && depth(mine.cell) > theirBans
   const keep = mine && mine.cell.open && mine.cell.bans !== null && mine.cell.bans <= 2 && picking
     ? mine.cell.closing.filter(c => Object.values(ours.inputs.candidates).some(list => list?.includes(c)))[0]
     : undefined
@@ -45,7 +47,8 @@ export function PlanLive({ pack, series, us, constraints, order: filed, plans: P
         {mine ? (
           <p><b>{mine.plan.short}</b> <span className={`plan-chip t-${tier(mine.cell)}`}>{bansText(mine.cell)}</span></p>
         ) : <p className="muted">No plan filed for Game {game}. <button type="button" className="link inline" onClick={onPlans}>File one</button></p>}
-        {mine?.cell.open && mine.cell.bans !== null && (
+        {safe && <p className="plan-keep is-safe">{name(them)} has {theirBans === 0 ? 'no ban' : `${theirBans} ban${theirBans === 1 ? '' : 's'}`} left: bans alone cannot close it.</p>}
+        {!safe && mine?.cell.open && mine.cell.bans !== null && (
           <span className="closing">{mine.cell.closing.map(c => <span key={c} className="named"><Portrait champion={c} size={28} state="banned" decorative /><small>{c}</small></span>)}</span>
         )}
         {keep && <p className="plan-keep">Take <b>{keep}</b> now and {name(them)} cannot ban the plan away.</p>}

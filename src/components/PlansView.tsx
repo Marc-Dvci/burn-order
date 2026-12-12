@@ -1,26 +1,34 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useMemo, useState } from 'react'
 import { ourBansLeft } from '../core/advice'
-import { bansAgainst, boardFor, habitShare, inputsFor, story, tier, type Cell } from '../core/board'
-import type { BurnStep, Order } from '../core/burn'
-import { parse } from '../core/constraints'
-import { ROLES, type Pack } from '../core/pack'
-import { carriers, EVIDENCE, TRAIT_SOURCE, type Plan } from '../core/plans'
-import { allChampions } from '../core/library'
-import { ROLE_LABEL } from '../core/scout'
+import { boardFor, habitShare, inputsFor, story } from '../core/board'
+import { deepestFirst, type BurnStep, type Order } from '../core/burn'
+import { banCall, planCall } from '../core/call'
+import type { Parsed } from '../core/constraints'
+import { banEffects } from '../core/openers'
+import type { BanAnswer } from '../core/outlook'
+import type { Pack } from '../core/pack'
+import { TRAIT_SOURCE, type Plan } from '../core/plans'
+import { BAN_PHASE, playersOver, type DryPlayer } from '../core/players'
 import { current, otherTeam, type SeriesState } from '../core/series'
 import type { Outlook } from '../core/simulate'
+import { BanWhatIf } from './BanWhatIf'
 import { BurnStrip } from './BurnStrip'
-import { Portrait } from './Portrait'
+import { Call } from './Call'
+import { PlanDetail, PlayerDetail } from './Detail'
+import { MatchHeader } from './MatchHeader'
+import { TeamBoard, type Selection } from './TeamBoard'
 
 type Burn = {
   steps: BurnStep[]
-  played: { game: number; ran: string[] }[]
+  played: { game: number; ran: string[]; won: boolean }[]
+  theirBurns: Record<number, string[]>
   suggesting: boolean
+  /** A suggestion is on its way for a matchup with no order yet. */
+  working: boolean
   onSuggest: () => void
   onClear: () => void
   repeats: boolean
   onRepeats: (on: boolean) => void
-  theirBurnsCounted: boolean
 }
 
 type Props = {
@@ -29,6 +37,7 @@ type Props = {
   us: string
   outlook: Outlook | null
   plans: Plan[]
+  limits: Parsed
   constraints: string
   onConstraints: (text: string) => void
   notes: string
@@ -36,289 +45,136 @@ type Props = {
   order: Order
   onOrder: (game: number, plan: string | null) => void
   burn: Burn
+  bans: BanAnswer | null
+  dry: DryPlayer | null
+  /** The bans the app recommends, and the ones being tried (the same until the coach changes them). */
+  recommended: string[]
+  ourBans: string[]
+  onOurBans: (champions: string[] | null) => void
+  proven: number
+  onProven: (stage: number) => void
+  onOpenGame: (game: number) => void
   onEditPools: (team: string) => void
   onEditPlans: () => void
 }
 
-type Selection = { side: 'us' | 'them'; plan: number; game: number }
-
-const EVIDENCE_SHORT = { pro: 'checked on pro games', soloq: 'solo queue', tag: 'champion class' } as const
-const pct = (x: number) => `${Math.round(x * 100)}%`
-
-function cellText(cell: Cell) {
-  if (!cell.open) return '×'
-  return cell.bans === null ? '5+' : String(cell.bans)
-}
-
-function cellLabel(plan: Plan, cell: Cell, other: string, chance?: number) {
-  const state = !cell.open ? 'closed' : cell.bans === null ? `${other} would need more than five bans to close it` : `${other} closes it with ${cell.bans} ban${cell.bans === 1 ? '' : 's'}`
-  return `${plan.short}, Game ${cell.game}: ${state}${chance === undefined ? '' : `; ${pct(chance)} chance it still needs 3+ bans then`}${cell.ran ? '; ran it' : ''}`
-}
-
-/** The thinnest open plan of a board at a game, to select first. */
-function thinnest(rows: Cell[][], game: number) {
-  let best = 0
-  let score = Infinity
-  rows.forEach((row, i) => {
-    const c = row[game - 1]
-    const s = !c?.open ? 99 : c.bans ?? 6
-    if (s < score) { score = s; best = i }
-  })
-  return best
-}
-
-export function PlansView({ pack, series, us, outlook, plans, constraints, onConstraints, notes, onNotes, order, onOrder, burn, onEditPools, onEditPlans }: Props) {
+export function PlansView(props: Props) {
+  const { pack, series, us, outlook, plans, limits, order, onOrder, burn, bans, dry, recommended, ourBans, onOurBans, proven, onEditPools, onEditPlans } = props
   const them = otherTeam(series, us)
   const name = (team: string) => pack.memory.teams[team]?.name ?? team
   const now = series.games.length
   const game = current(series)
-  const parsed = useMemo(() => parse(constraints, Object.fromEntries(ROLES.map(r => [r, pack.plans?.pools[us]?.[r]?.name ?? ''])), allChampions(pack)), [constraints, pack, us])
-  const ours = useMemo(() => boardFor(pack, series, us, parsed.constraints, plans), [pack, series, us, parsed, plans])
-  const theirs = useMemo(() => boardFor(pack, series, them, [], plans), [pack, series, them, plans])
-  const [selection, setSelection] = useState<Selection>(() => ({ side: 'them', plan: thinnest(theirs, now), game: now }))
-  const bansLeft = game.winner ? 5 : ourBansLeft(series, us).length
-  const banSets = useMemo(() => bansAgainst(pack, series, them, bansLeft, plans), [pack, series, them, bansLeft, plans])
-  const detail = useRef<HTMLElement>(null)
-  useEffect(() => {
-    // a plan removed from the library leaves the selection pointing past the end
-    if (selection.plan >= plans.length) setSelection(s => ({ ...s, plan: 0 }))
-  }, [plans.length, selection.plan])
+  const left = game.winner ? 0 : ourBansLeft(series, us).length
+  const ours = useMemo(() => ({ cells: boardFor(pack, series, us, limits.constraints, plans), players: playersOver(pack, series, us, limits.constraints, proven) }), [pack, series, us, limits, plans, proven])
+  const theirs = useMemo(() => ({ cells: boardFor(pack, series, them, [], plans), players: playersOver(pack, series, them, [], proven) }), [pack, series, them, plans, proven])
+  const greedy = useMemo(() => deepestFirst(pack, series, us, limits.constraints, plans, { theirBurns: burn.theirBurns }), [pack, series, us, limits, plans, burn.theirBurns])
+
+  // the panel opens on the story: the player of theirs who has run dry, else whoever is nearest to it
+  const opening = useMemo((): Selection => {
+    const row = dry ? theirs.players.findIndex(p => p.role === dry.role)
+      : theirs.players.reduce((best, p, i) => (p.games[now - 1].left.length < theirs.players[best].games[now - 1].left.length ? i : best), 0)
+    return { side: 'them', kind: 'player', row: Math.max(0, row), game: now }
+  }, [dry, theirs, now])
+  const [picked, setPicked] = useState<{ game: number; selection: Selection } | null>(null)
+  const selection = picked && picked.game === now && picked.selection.row < (picked.selection.kind === 'plan' ? plans.length : (picked.selection.side === 'us' ? ours : theirs).players.length)
+    ? picked.selection : opening
+  const select = (s: Selection) => setPicked({ game: now, selection: s })
+
   if (!pack.plans || !plans.length) {
     return <div className="plans"><p className="empty">No plans to show. <button type="button" className="link" onClick={onEditPlans}>Open the plan library</button></p></div>
   }
 
-  const sel = { ...selection, plan: Math.min(selection.plan, plans.length - 1), game: Math.min(selection.game, series.bestOf) }
-  const selTeam = sel.side === 'us' ? us : them
-  const selRows = sel.side === 'us' ? ours : theirs
-  const selPlan = plans[sel.plan]
-  const selCell = selRows[sel.plan][sel.game - 1]
-  const selInputs = inputsFor(pack, series, selTeam, sel.game - 1, sel.side === 'us' ? parsed.constraints : [])
-  const other = name(sel.side === 'us' ? them : us)
-  const phase = now >= 3 ? 'Games 3 to 5' : 'Games 1 and 2'
-  const theirShare = habitShare(pack, them, now)
-  const league = pack.plans.habits.league
-  const theirHabits = pack.plans.habits[them]
   const short = (id: string) => plans.find(p => p.id === id)?.short ?? id
-
-  const move = (e: KeyboardEvent<HTMLTableElement>, side: 'us' | 'them') => {
-    const keys: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }
-    if (e.key === 'f' || e.key === 'F') {
-      if (sel.side === 'us' && sel.game >= now && !game.winner) onOrder(sel.game, order[sel.game] === selPlan.id ? null : selPlan.id)
-      return
-    }
-    const d = keys[e.key]
-    if (!d) return
-    e.preventDefault()
-    const plan = Math.max(0, Math.min(plans.length - 1, sel.plan + d[0]))
-    const g = Math.max(1, Math.min(series.bestOf, sel.game + d[1]))
-    const table = e.currentTarget
-    setSelection({ side, plan, game: g })
-    window.requestAnimationFrame(() => (table.querySelector(`[data-cell="${plan}-${g}"]`) as HTMLElement | null)?.focus())
-  }
-
-  const board = (side: 'us' | 'them', rows: Cell[][]) => {
-    const team = side === 'us' ? us : them
-    const otherName = name(side === 'us' ? them : us)
+  const best = recommended.length ? banEffects(pack, series, them, recommended, plans) : null
+  const ban = game.winner || !left ? null : banCall({ other: name(them), game: now, rows: theirs.players, dry, best, typicalLeft: outlook?.typicalLeft?.[them], short })
+  const play = planCall(burn.steps, name(them), greedy)
+  const side = selection.side === 'us' ? ours : theirs
+  const team = selection.side === 'us' ? us : them
+  const other = name(selection.side === 'us' ? them : us)
+  const runs = pack.plans.habits[them] ? habitShare(pack, them, now) : null
+  const board = (s: 'us' | 'them') => {
+    const mine = s === 'us'
+    const id = mine ? us : them
+    const { cells, players } = mine ? ours : theirs
     return (
-      <div className="plan-side">
-        <table className={`plan-board is-${side}`} onKeyDown={e => move(e, side)}>
-          <caption>
-            <span className="cap-row"><span className={side}>{name(team)}</span>
-              <button type="button" className="link small" onClick={() => onEditPools(team)}>Edit pools</button></span>
-            <small>{side === 'us' ? 'your plans' : 'their plans'} · bans {otherName} needs to close each</small>
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Plan</th>
-              {Array.from({ length: series.bestOf }, (_, i) => (
-                <th key={i} scope="col" className={i + 1 === now ? 'is-now' : i + 1 < now ? 'is-past' : 'is-later'}>
-                  G{i + 1}{side === 'us' && order[i + 1] ? <small className="filed-mark">{short(order[i + 1])}</small> : null}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, p) => (
-              <tr key={plans[p].id}>
-                <th scope="row">{plans[p].short}</th>
-                {row.map(cell => {
-                  const selected = sel.side === side && sel.plan === p && sel.game === cell.game
-                  const isFiled = side === 'us' && order[cell.game] === plans[p].id
-                  const deep = cell.game > now ? outlook?.plansDeep?.[team]?.[cell.game] : undefined
-                  return (
-                    <td key={cell.game} className={`${cell.game === now ? 'is-now' : cell.game < now ? 'is-past' : 'is-later'}`}>
-                      <button type="button" className={`plan-cell t-${tier(cell)} ${selected ? 'is-selected' : ''} ${isFiled ? 'is-filed' : ''}`}
-                        data-cell={`${p}-${cell.game}`} tabIndex={selected || (sel.side !== side && p === 0 && cell.game === now) ? 0 : -1}
-                        aria-pressed={selected} aria-label={cellLabel(plans[p], cell, otherName, deep ? deep[plans[p].id] ?? 0 : undefined)}
-                        onClick={() => setSelection({ side, plan: p, game: cell.game })}>
-                        {cellText(cell)}
-                        {deep && <small className="cell-chance">{pct(deep[plans[p].id] ?? 0)}</small>}
-                        {cell.ran && <span className="ran-dot" aria-hidden />}
-                      </button>
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <ul className="plan-story">{story(rows, now, otherName, plans, outlook?.plansDeep?.[team]).map(line => <li key={line}>{line}</li>)}</ul>
+      <div className="team-column">
+        <TeamBoard side={s} name={name(id)} other={name(mine ? them : us)} bestOf={series.bestOf} now={now} players={players} plans={plans} cells={cells}
+          usualPlans={outlook?.typical?.[id]} usualPlayers={outlook?.typicalLeft?.[id]} order={order} runs={mine ? null : runs}
+          selection={selection} onSelect={select} onFile={(g, p) => onOrder(g, order[g] === p ? null : p)} onEditPools={() => onEditPools(id)} />
+        <ul className="plan-story">{story(cells, now, name(mine ? them : us), plans).slice(0, 2).map(line => <li key={line}>{line}</li>)}</ul>
       </div>
     )
   }
 
   return (
     <div className="plans">
-      <header className="plans-head">
-        <p className="eyebrow">Plan board · {name(us)} vs {name(them)} · Game {now}{game.winner ? ' finished' : game.actions.length ? ` · ${game.actions.length} of 20 draft actions` : ' · before the draft'}</p>
-        <h1>Fearless burns plans, not champions.</h1>
-        <p className="plans-lede">
-          Each number is how many bans the other team needs to take a game plan away from these five players, once Fearless has burned the champions of earlier games.
-          Plans are measured from {TRAIT_SOURCE.games.toLocaleString('en-US')} high-elo ranked games; pools come from every stage game of the past year and recent solo queue.
-        </p>
-      </header>
-
-      <BurnStrip team={name(us)} other={name(them)} bestOf={series.bestOf} played={burn.played} steps={burn.steps} plans={plans} order={order}
+      <MatchHeader pack={pack} series={series} us={us} onOpenGame={props.onOpenGame} />
+      <Call other={name(them)} game={now} ban={ban} play={play} working={burn.working} />
+      <BurnStrip other={name(them)} played={burn.played} steps={burn.steps} plans={plans} order={order}
         onOrder={onOrder} onClear={burn.onClear} onSuggest={burn.onSuggest} suggesting={burn.suggesting} repeats={burn.repeats} onRepeats={burn.onRepeats}
-        projected={outlook?.plansDeep?.[us]} theirBurnsCounted={burn.theirBurnsCounted}
-        onSelect={(g, id) => {
-          setSelection({ side: 'us', plan: Math.max(0, plans.findIndex(p => p.id === id)), game: g })
-          window.requestAnimationFrame(() => detail.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
-        }} />
+        reach={outlook?.reach} theirBurnsCounted={Object.keys(burn.theirBurns).length > 0}
+        onSelect={(g, id) => select({ side: 'us', kind: 'plan', row: Math.max(0, plans.findIndex(p => p.id === id)), game: g })} />
 
-      <div className="plan-boards-head">
-        <h2>Every plan, every game</h2>
-        <button type="button" className="link" onClick={onEditPlans}>Edit plans</button>
-      </div>
-      <div className="plan-boards">
-        {board('us', ours)}
-        {board('them', theirs)}
-      </div>
-      <p className="plan-legend">
-        <span><i className="t-thin" />1–2 bans close it</span>
-        <span><i className="t-phase" />3: one ban phase closes it</span>
-        <span><i className="t-deep" />4 or more</span>
-        <span><i className="t-closed" />× closed</span>
-        <span><i className="ran-dot" />their real draft ran it</span>
-        <span className="legend-note">Later games: bans count only burns so far; the small figure is the chance it still needs 3 or more bans when that game starts, over 400 simulated finishes of the series. Arrow keys move between cells; F files the selected plan.</span>
-      </p>
-
-      <section className="plan-detail" ref={detail} aria-live="polite" aria-labelledby="plan-detail-title">
-        <div className="plan-detail-head">
-          <div>
-            <p className="eyebrow"><span className={sel.side}>{name(selTeam)}</span> · Game {sel.game} · {!selCell.open ? 'closed' : selCell.bans === null ? `${other} would need more than five bans` : `${other} closes it with ${selCell.bans} ban${selCell.bans === 1 ? '' : 's'}`}</p>
-            <h2 id="plan-detail-title">{selPlan.name}</h2>
-            <p className="plan-does">{selPlan.does}</p>
+      <section className="boards" aria-labelledby="boards-title">
+        <header className="boards-head">
+          <h2 id="boards-title">Who runs dry, and what they can still play</h2>
+          <div className="boards-tools">
+            <label className="inline-select">Count champions with
+              <select value={proven} onChange={e => props.onProven(Number(e.target.value))} aria-label="Stage games a champion needs to count">
+                <option value={1}>1 stage game or more</option>
+                <option value={2}>2 stage games or more</option>
+                <option value={3}>3 stage games or more</option>
+              </select>
+            </label>
+            <button type="button" className="link" onClick={onEditPlans}>Edit plans</button>
           </div>
-          {sel.side === 'us' && sel.game >= now && !(sel.game === now && game.winner) && (
-            order[sel.game] === selPlan.id
-              ? <button type="button" className="link" onClick={() => onOrder(sel.game, null)}>Unfile from Game {sel.game}</button>
-              : <button type="button" className="primary" onClick={() => onOrder(sel.game, selPlan.id)}>File for Game {sel.game}</button>
-          )}
+        </header>
+        <div className="boards-grid">
+          {board('us')}
+          {board('them')}
+          <aside className="detail" aria-live="polite" aria-labelledby="detail-title">
+            {selection.kind === 'player'
+              ? <PlayerDetail player={side.players[selection.row]} side={selection.side} team={name(team)} other={other} game={selection.game} now={now}
+                usual={outlook?.typicalLeft?.[team]?.[selection.game]?.[side.players[selection.row].role]} onTry={onOurBans} />
+              : <PlanDetail plan={plans[selection.row]} cell={side.cells[selection.row][selection.game - 1]} side={selection.side} team={name(team)} other={other} now={now}
+                inputs={inputsFor(pack, series, team, selection.game - 1, selection.side === 'us' ? limits.constraints : [])}
+                usual={outlook?.typical?.[team]?.[selection.game]?.[plans[selection.row].id]} order={order} finished={!!game.winner} onOrder={onOrder} />}
+          </aside>
         </div>
-        <div className="plan-detail-grid">
-          <div>
-            <h3>What it needs</h3>
-            <ul className="needs">
-              {selPlan.requires.map(req => {
-                const who = carriers(req, selInputs.candidates)
-                return (
-                  <li key={req.id}>
-                    <p><b>{req.label}</b>{req.count > 1 ? <span className="need-count"> ×{req.count}</span> : null} <span className={`evidence e-${req.evidence}`} title={EVIDENCE[req.evidence]}>{EVIDENCE_SHORT[req.evidence]}</span></p>
-                    <span className="need-who">
-                      {who.length ? who.slice(0, 10).map(w => <Portrait key={`${w.role}-${w.champion}`} champion={w.champion} size={28} label={`${w.champion}, ${ROLE_LABEL[w.role]}`} />) : <em>No champion left</em>}
-                      {who.length > 10 && <small>+{who.length - 10}</small>}
-                    </span>
-                  </li>
-                )
-              })}
-              {selPlan.choices.map(c => <li key={c} className="need-choice"><p><b>{c}</b> <span className="evidence e-choice">team choice</span></p></li>)}
-            </ul>
-          </div>
-          <div>
-            <h3>{selCell.open ? 'Most comfortable draft' : 'No draft left'}</h3>
-            {selCell.open && (
-              <ol className="best-draft">
-                {ROLES.map(role => selCell.best[role] && (
-                  <li key={role}>
-                    <Portrait champion={selCell.best[role]!} size={40} decorative />
-                    <span><b>{selCell.best[role]}</b><small>{ROLE_LABEL[role]} · {selInputs.players[role] ?? ''}</small></span>
-                  </li>
-                ))}
-              </ol>
-            )}
-            {selCell.open && <p className="draft-count">{selCell.drafts.toLocaleString('en-US')} draft{selCell.drafts === 1 ? '' : 's'} from these pools execute it.</p>}
-          </div>
-          <div>
-            <h3>{!selCell.open ? 'Closed' : selCell.bans === null ? 'Out of reach of one game’s bans' : `${other} closes it by banning`}</h3>
-            {selCell.open && selCell.bans !== null && (
-              <span className="closing">{selCell.closing.map(c => <span key={c} className="named"><Portrait champion={c} size={40} state="banned" decorative /><small>{c}</small></span>)}</span>
-            )}
-            {selCell.open && selCell.bans === null && <p className="muted">Every requirement has more than five champions behind it.</p>}
-          </div>
-        </div>
+        <p className="plan-legend">
+          <span><i className="t-thin" />1 or 2 left</span>
+          <span><i className="t-phase" />{BAN_PHASE}: one ban phase</span>
+          <span><i className="t-closed" />× nothing proven left</span>
+          <span><i className="ran-dot" />their real draft ran it</span>
+          <span className="legend-note">Games ahead show where each row usually stands by then, over 400 simulated finishes of the series. Arrow keys move, F files a plan.</span>
+        </p>
       </section>
 
       <div className="plan-lower">
-        <section aria-labelledby="ban-sets-title">
-          <h2 id="ban-sets-title">Bans that close their plans</h2>
-          <p className="muted">Game {now} · {bansLeft} ban{bansLeft === 1 ? '' : 's'} left for {name(us)} · weighted by what {name(them)} runs in {phase}</p>
-          {banSets.length ? (
-            <ol className="ban-sets">
-              {banSets.map(set => (
-                <li key={set.champions.join()}>
-                  <span className="closing">{set.champions.map(c => <Portrait key={c} champion={c} size={34} state="banned" decorative />)}</span>
-                  <span><span><b className="ban-names">{set.champions.join(' + ')}</b> closes <b>{set.closes.map(short).join(', ')}</b></span>
-                    <small>{set.closes.map(id => `${short(id)} ${pct(theirShare[id] ?? 0)}`).join(' · ')} of their {phase.toLowerCase()}</small></span>
-                </li>
-              ))}
-            </ol>
-          ) : <p className="muted">No plan of theirs can be closed with the bans left.</p>}
-        </section>
-
-        <section aria-labelledby="limits-title">
+        {left > 0
+          ? <BanWhatIf pack={pack} series={series} them={them} name={name(them)} plans={plans} left={Math.min(left, 5)} answer={bans} dry={dry} chosen={ourBans} onChosen={onOurBans} />
+          : <section className="whatif"><h2>What if we ban…</h2><p className="muted">No ban of yours is left in Game {now}.</p></section>}
+        <section className="staff" aria-labelledby="limits-title">
           <h2 id="limits-title">Your players' limits</h2>
+          <p className="muted small">One per line, the way you say it. Everything recomputes.</p>
           <label className="limits">
             <span className="sr-only">Constraints, one per line</span>
-            <textarea value={constraints} onChange={e => onConstraints(e.target.value)} rows={5} spellCheck={false}
+            <textarea value={props.constraints} onChange={e => props.onConstraints(e.target.value)} rows={4} spellCheck={false}
               placeholder={`${pack.plans.pools[us]?.top?.name ?? 'top'}: melee only\nmid: no assassins\nsupport: not Bard\nsave Azir for Game 5`} />
           </label>
           <ul className="limit-chips">
-            {parsed.constraints.map(c => <li key={c.text}>{c.text}</li>)}
-            {parsed.errors.map(e => <li key={`e${e.line}`} className="is-error" role="status">Line {e.line}: {e.message}</li>)}
+            {limits.constraints.map(c => <li key={c.text}>{c.text}</li>)}
+            {limits.errors.map(e => <li key={`e${e.line}`} className="is-error" role="status">Line {e.line}: {e.message}</li>)}
           </ul>
           <h2 className="notes-title" id="notes-title">Series notes</h2>
           <label className="limits">
             <span className="sr-only">Notes for this series, printed on the Brief</span>
-            <textarea value={notes} onChange={e => onNotes(e.target.value)} rows={3} placeholder="What the staff agreed: printed on the Brief" />
+            <textarea value={props.notes} onChange={e => props.onNotes(e.target.value)} rows={2} placeholder="What the staff agreed: printed on the Brief" />
           </label>
         </section>
-
-        <section aria-labelledby="habits-title">
-          <h2 id="habits-title">What {name(them)} runs</h2>
-          {theirHabits ? <p className="muted">Share of their 2026 drafts that executed each plan · league in grey</p>
-            : <p className="muted">No GRID drafts for {name(them)}: the league's shares only</p>}
-          <ul className="habits">
-            {plans.map(plan => (
-              <li key={plan.id}>
-                <span>{plan.short}</span>
-                {(['early', 'late'] as const).map(ph => {
-                  const h = theirHabits?.[ph]
-                  const lg = league?.[ph]?.share[plan.id]
-                  return (
-                    <span key={ph} className="habit-bar" title={`${ph === 'early' ? 'Games 1-2' : 'Games 3-5'}: ${h ? pct(h.share[plan.id] ?? 0) : '–'} (n ${h?.n ?? 0}); league ${lg === undefined ? '–' : pct(lg)}`}>
-                      <i style={{ width: pct(h?.share[plan.id] ?? 0) }} />
-                      {lg !== undefined && <em style={{ left: pct(lg) }} />}
-                      <small>{h && h.share[plan.id] !== undefined ? pct(h.share[plan.id]) : '–'}</small>
-                    </span>
-                  )
-                })}
-              </li>
-            ))}
-          </ul>
-          <p className="habit-axis"><span /><span>Games 1–2 (n {theirHabits?.early?.n ?? 0})</span><span>Games 3–5 (n {theirHabits?.late?.n ?? 0})</span></p>
-        </section>
       </div>
+      <p className="method-note">Proven means {proven === 1 ? 'played' : `${proven} or more games`} on stage in the past year. Plans are measured on {TRAIT_SOURCE.games.toLocaleString('en-US')} high-elo ranked games and checked on pro games.</p>
     </div>
   )
 }
+

@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { BrandMark, PRODUCT } from './components/Brand'
 import { BriefView } from './components/BriefView'
-import { Guide, Shortcuts } from './components/Guide'
 import { Palette, type Command } from './components/Palette'
 import { PlanEditor } from './components/PlanEditor'
 import { PlansView } from './components/PlansView'
@@ -9,18 +8,25 @@ import { PoolEditor } from './components/PoolEditor'
 import { ScoutView } from './components/ScoutView'
 import { SeriesView } from './components/SeriesView'
 import { SetupDialog } from './components/SetupDialog'
+import { Shortcuts } from './components/Shortcuts'
 import { Toasts, useToasts } from './components/Toasts'
+import { Tour, Welcome } from './components/Tour'
+import { ourBansLeft } from './core/advice'
 import { boardFor, inputsFor } from './core/board'
-import { burnOrder, firstOpenGame, likelyBurns, suggest, type Order } from './core/burn'
+import { burnOrder, firstOpenGame, likelyBurns, suggest, suggestAny, withOurBans, type Order } from './core/burn'
 import { parse } from './core/constraints'
 import { forecast } from './core/forecast'
 import { allChampions, augment, blankTeam, teamOptions, type LibraryTeam, type PoolEdit } from './core/library'
+import type { Extra } from './core/outlook.worker'
+import type { Shipped } from './core/outlook'
 import { ROLES, type Pack, type Role } from './core/pack'
 import { PLANS, type Plan } from './core/plans'
 import { asShared, decodeShared, emptyPrep, encodeShared, fileName, loadStore, matchKey, remember, saveStore, type Prep, type Shared, type Store } from './core/prep'
+import { longDate } from './core/scout'
 import { searchChampions } from './core/search'
 import { act, current, decision, fromShowcase, isShowcase, nextTurn, open, otherTeam, record, showcaseGame, unavailable, type SeriesState } from './core/series'
-import { useLibrary, useOutlook, usePack, type Extra } from './data'
+import { BAN_PHASE, dryPlayer, playersOver } from './core/players'
+import { useBans, useLibrary, useOutlook, usePack } from './data'
 
 type View = 'plan' | 'draft' | 'scout' | 'brief'
 const VIEWS: { id: View; label: string; key: string }[] = [
@@ -63,13 +69,13 @@ const typing = (target: EventTarget | null) => {
 }
 
 export function App() {
-  const { pack, error } = usePack()
+  const { data, error } = usePack()
   if (error) return <main className="loading"><p>The data pack did not load: {error} <button type="button" className="link" onClick={() => window.location.reload()}>Try again</button></p></main>
-  if (!pack) return <main className="loading" aria-busy="true"><BrandMark size={40} /><p>Loading the scouting data…</p></main>
-  return <Workspace base={pack} />
+  if (!data) return <main className="loading" aria-busy="true"><BrandMark size={40} /><p>Loading the scouting data…</p></main>
+  return <Workspace base={data.pack} shipped={data.shipped} />
 }
 
-function Workspace({ base }: { base: Pack }) {
+function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
   const show = base.showcase!
   const start = useMemo(() => initialState(base), [base])
   const toasts = useToasts()
@@ -85,7 +91,8 @@ function Workspace({ base }: { base: Pack }) {
     try { localStorage.setItem(SESSION_KEY, JSON.stringify({ series, us, view })) } catch { /* private window: this visit only */ }
   }, [series, us, view])
 
-  const [dialog, setDialog] = useState<null | 'palette' | 'setup' | 'pools' | 'plans' | 'guide' | 'keys'>(() => (store.guided || window.location.search || window.location.hash ? null : 'guide'))
+  const [dialog, setDialog] = useState<null | 'palette' | 'setup' | 'pools' | 'plans' | 'keys'>(null)
+  const [touring, setTouring] = useState(false)
   const [poolTeam, setPoolTeam] = useState<string>(us)
   const [draftTeam, setDraftTeam] = useState<LibraryTeam | null>(null)
   const [scoutTeam, setScoutTeam] = useState(params.get('team') ?? them)
@@ -100,23 +107,35 @@ function Workspace({ base }: { base: Pack }) {
     const ids = new Set(series.teams)
     return [...store.teams, ...(library?.teams.filter(t => ids.has(t.id)) ?? [])]
   }, [store.teams, library, series.teams])
-  const pack = useMemo(() => augment(base, extraTeams, store.pools), [base, extraTeams, store.pools])
+  const pack = useMemo(() => augment(base, extraTeams, store.pools, store.proven), [base, extraTeams, store.pools, store.proven])
   const unedited = useMemo(() => augment(base, extraTeams, {}), [base, extraTeams])
   const plans = useMemo<Plan[]>(() => [...PLANS.filter(p => !store.hidden.includes(p.id)), ...store.plans], [store.hidden, store.plans])
   const name = useCallback((team: string) => pack.memory.teams[team]?.name ?? show.names[team] ?? team, [pack, show])
   const waiting = series.teams.some(t => !pack.memory.teams[t])
 
   const key = matchKey(us, them)
-  const prep = store.preps[key] ?? emptyPrep()
+  const prep = useMemo(() => store.preps[key] ?? emptyPrep(), [store.preps, key])
   const setPrep = useCallback((f: (p: Prep) => Prep) => setStore(s => ({ ...s, preps: { ...s.preps, [key]: { ...f(s.preps[key] ?? emptyPrep()), updated: Date.now() } } })), [key])
   const players = useMemo(() => Object.fromEntries(ROLES.map(r => [r, pack.plans?.pools[us]?.[r]?.name ?? ''])), [pack, us])
   const champions = useMemo(() => allChampions(base), [base])
-  const parsed = useMemo(() => parse(prep.constraints, players, champions), [prep.constraints, players, champions])
+  const typed = useDeferredValue(prep.constraints)
+  const parsed = useMemo(() => parse(typed, players, champions), [typed, players, champions])
   const projectFor = useMemo(() => ({ [us]: parsed.constraints }), [us, parsed])
-  const extra = useMemo<Extra | null>(() => (extraTeams.length || Object.keys(store.pools).length || store.plans.length || store.hidden.length
-    ? { teams: extraTeams, pools: store.pools, plans } : null), [extraTeams, store.pools, store.plans, store.hidden, plans])
-  const { outlook, pending } = useOutlook(view === 'scout' || waiting ? null : series, 400, projectFor, extra)
-  const theirBurns = useMemo(() => likelyBurns(outlook?.burnsBefore?.[them]), [outlook, them])
+  const ownPlans = store.plans.length > 0 || store.hidden.length > 0
+  const extra = useMemo<Extra>(() => ({ teams: extraTeams, pools: store.pools, plans: ownPlans ? plans : [], proven: store.proven }), [extraTeams, store.pools, store.proven, ownPlans, plans])
+  const asked = view === 'scout' || waiting ? null : series
+  const { outlook, pending } = useOutlook(asked, projectFor, extra, shipped)
+  const bansNow = useMemo(() => (current(series).winner ? 0 : Math.min(BAN_PHASE, ourBansLeft(series, us).length)), [series, us])
+  const bans = useBans(view === 'plan' || view === 'brief' ? asked : null, them, bansNow, extra, shipped)
+  const likely = useMemo(() => likelyBurns(outlook?.burnsBefore?.[them]), [outlook, them])
+  // the bans the app recommends now: the last champions of a player who has run dry, else the set that hurts most
+  const dry = useMemo(() => (waiting ? null : dryPlayer(playersOver(pack, series, them, [], store.proven), series.games.length, bansNow)), [waiting, pack, series, them, store.proven, bansNow])
+  const recommended = useMemo(() => (dry ? dry.champions.map(c => c.champion) : bans?.best.slice(0, bansNow) ?? []), [dry, bans, bansNow])
+  const [trial, setTrial] = useState<string[] | null>(null)
+  useEffect(() => setTrial(null), [series, us, store.proven])
+  const ourBans = trial ?? recommended
+  const planned = useMemo(() => withOurBans(likely, series.games.length, recommended), [likely, series, recommended])
+  const theirBurns = useMemo(() => withOurBans(likely, series.games.length, ourBans), [likely, series, ourBans])
   const steps = useMemo(() => (waiting ? [] : burnOrder(pack, series, us, prep.order, parsed.constraints, plans, { theirBurns })),
     [waiting, pack, series, us, prep.order, parsed, plans, theirBurns])
 
@@ -139,7 +158,7 @@ function Workspace({ base }: { base: Pack }) {
     setHistory({ past: [], now: next, future: [] })
     setStore(s => remember(s, { us: team, them: otherTeam(next, team), bestOf: next.bestOf }))
     setDialog(null)
-    if (!quiet) pushToast('New series started. File a plan per game, or press S for a suggested burn order.')
+    if (!quiet) pushToast('New series started.')
   }, [pushToast])
   const versus = useCallback((opponent: string, mine = us) => startSeries({ bestOf: 5, teams: [mine, opponent], games: [{ blue: opponent, first: mine, actions: [], winner: null }] }, mine), [startSeries, us])
   const showcase = useCallback(() => {
@@ -165,7 +184,7 @@ function Workspace({ base }: { base: Pack }) {
       const order = { ...p.order }
       if (plan) order[game] = plan
       else delete order[game]
-      return { ...p, order }
+      return { ...p, order, auto: false }
     })
     if (plan) pushToast(`Filed ${plans.find(p => p.id === plan)?.short.toLowerCase() ?? plan} for Game ${game}.`)
   }, [setPrep, plans, pushToast])
@@ -181,34 +200,38 @@ function Workspace({ base }: { base: Pack }) {
         return
       }
       const first = firstOpenGame(series)
-      setPrep(p => ({ ...p, order: { ...Object.fromEntries(Object.entries(p.order).filter(([g]) => Number(g) < first)), ...found.order } }))
+      setPrep(p => ({ ...p, order: { ...Object.fromEntries(Object.entries(p.order).filter(([g]) => Number(g) < first)), ...found.order }, auto: true }))
       const weakest = found.floor === 6 ? 'every game needs more than five bans to close' : `the weakest game needs ${found.floor} ban${found.floor === 1 ? '' : 's'} to close`
-      pushToast(`Suggested an order after ${found.explored} plan checks: ${weakest}.`, { label: 'Undo', run: () => setPrep(p => ({ ...p, order: before })) })
+      pushToast(`Suggested an order after ${found.explored} plan checks: ${weakest}.`, { label: 'Undo', run: () => setPrep(p => ({ ...p, order: before, auto: false })) })
     } finally {
       setSuggesting(false)
     }
   }, [suggesting, waiting, prep.order, prep.repeats, pack, series, us, parsed, plans, theirBurns, setPrep, pushToast])
 
-  // a matchup opened with no prep gets a suggested order once the simulation's likely burns are in
-  const autoSuggested = useRef(new Set<string>())
+  // a matchup with no order of the coach's own gets a suggested one, worked out again for each game of the series
+  const suggestedFor = useRef('')
   const autoSuggest = params.get('suggest') !== '0'
+  const untouched = !store.preps[key] || prep.auto === true
+  const ahead = firstOpenGame(series)
+  const played0 = current(series).actions.length === 0
+  const needsOrder = autoSuggest && !waiting && untouched && ahead <= series.bestOf && (played0 || !Object.keys(prep.order).length)
+  const question = JSON.stringify([key, ahead, series.games.slice(0, ahead - 1).map(g => g.actions.map(a => a.champion)), store.proven, plans.map(p => p.id), parsed.constraints])
+  const ready = (ahead === series.bestOf || !!outlook?.burnsBefore) && (!bansNow || !!dry || !!bans)
   useEffect(() => {
-    if (!autoSuggest || view !== 'plan' || waiting || store.preps[key] || autoSuggested.current.has(key)) return
-    if (firstOpenGame(series) > series.bestOf) return
-    if (firstOpenGame(series) < series.bestOf && !outlook?.burnsBefore) return
-    autoSuggested.current.add(key)
+    if (!needsOrder || !ready || suggestedFor.current === question) return
     let live = true
-    void suggest(pack, series, us, parsed.constraints, plans, { theirBurns, distinct: true }).then(found => {
-      if (!live || !found) return
-      setStore(st => (st.preps[key] ? st : { ...st, preps: { ...st.preps, [key]: { ...emptyPrep(), order: found.order, updated: Date.now() } } }))
-      pushToast('Burn Order suggested an order for this matchup. Change any game, or clear it.', { label: 'Clear', run: () => setPrep(p => ({ ...p, order: {} })) })
+    void suggestAny(pack, series, us, parsed.constraints, plans, { theirBurns: planned, distinct: !prep.repeats }).then(order => {
+      if (!live) return
+      suggestedFor.current = question
+      setStore(st => ({ ...st, preps: { ...st.preps, [key]: { ...(st.preps[key] ?? emptyPrep()), order, auto: true, updated: Date.now() } } }))
     })
     return () => { live = false }
-  }, [autoSuggest, view, waiting, store.preps, key, series, outlook, pack, us, parsed, plans, theirBurns, pushToast, setPrep])
+  }, [needsOrder, ready, question, pack, series, us, parsed, plans, planned, prep.repeats, key])
+  const working = needsOrder && !Object.keys(prep.order).some(g => Number(g) >= ahead) && suggestedFor.current !== question
 
   // share, export, import
   const shared = useCallback((): Shared => ({
-    v: 1, us, them, series, prep, view,
+    v: 1, us, them, series, prep, view, proven: store.proven,
     pools: Object.fromEntries(Object.entries(store.pools).filter(([t]) => t === us || t === them)),
     plans: store.plans,
     teams: store.teams.filter(t => series.teams.includes(t.id)),
@@ -220,6 +243,7 @@ function Workspace({ base }: { base: Pack }) {
       pools: { ...st.pools, ...(s.pools ?? {}) },
       plans: [...st.plans.filter(p => !(s.plans ?? []).some(q => q.id === p.id)), ...(s.plans ?? [])],
       teams: [...st.teams.filter(t => !(s.teams ?? []).some(q => q.id === t.id)), ...(s.teams ?? [])],
+      proven: s.proven ?? st.proven,
     }))
     if (s.series.teams.some(t => t.startsWith('lp:'))) setWantLibrary(true)
     setUs(s.us)
@@ -325,6 +349,13 @@ function Workspace({ base }: { base: Pack }) {
   const firstGame = firstOpenGame(series)
   const teamName = useCallback((id: string) => pack.memory.teams[id]?.name ?? options.find(o => o.id === id)?.name ?? id, [pack, options])
 
+  const startTour = useCallback(() => {
+    if (!isShowcase(base, series) || series.games.length !== 4 || current(series).actions.length) showcase()
+    setStore(s => ({ ...s, guided: true }))
+    setTouring(true)
+  }, [base, series, showcase])
+  const endTour = useCallback(() => setTouring(false), [])
+
   // the palette
   const commands = useMemo<Command[]>(() => [
     ...VIEWS.map(v => ({ id: `view-${v.id}`, group: 'Views', label: `${v.label}${v.id === 'plan' ? ' board and burn order' : v.id === 'brief' ? ': one printable page' : ''}`, keys: v.key, run: () => setView(v.id) })),
@@ -334,7 +365,7 @@ function Workspace({ base }: { base: Pack }) {
     { id: 'practice', group: 'Series', label: store.practice ? 'Practice off: draft both teams yourself' : `Practice on: ${name(them)} drafts itself`, keywords: 'scrim mock opponent auto', run: () => setStore(s => ({ ...s, practice: !s.practice })) },
     { id: 'undo', group: 'Series', label: 'Undo the last draft action', keys: 'Ctrl Z', run: undo },
     { id: 'suggest', group: 'Burn order', label: 'Suggest a burn order', keys: 'S', run: () => { setView('plan'); void runSuggest() } },
-    { id: 'clear', group: 'Burn order', label: 'Clear the burn order', run: () => setPrep(p => ({ ...p, order: {} })) },
+    { id: 'clear', group: 'Burn order', label: 'Clear the burn order', run: () => setPrep(p => ({ ...p, order: {}, auto: false })) },
     ...plans.flatMap(p => Array.from({ length: Math.max(0, series.bestOf - firstGame + 1) }, (_, i) => firstGame + i).map(g => ({
       id: `file-${p.id}-${g}`, group: 'Burn order', label: `File ${p.short.toLowerCase()} for Game ${g}`, keywords: p.name, run: () => setOrder(g, p.id),
     }))),
@@ -347,7 +378,7 @@ function Workspace({ base }: { base: Pack }) {
     { id: 'import', group: 'Share', label: 'Open a prep file', keywords: 'import upload', run: () => fileInput.current?.click() },
     { id: 'print', group: 'Share', label: 'Print the brief or save it as PDF', keywords: 'pdf', run: () => { setView('brief'); window.setTimeout(() => window.print(), 300) } },
     { id: 'keys', group: 'Help', label: 'Keyboard shortcuts', keys: '?', run: () => setDialog('keys') },
-    { id: 'guide', group: 'Help', label: 'How Burn Order works', run: () => setDialog('guide') },
+    { id: 'tour', group: 'Help', label: 'Take the one-minute tour', keywords: 'guide how help', run: () => startTour() },
     ...store.recent.filter(r => r.us !== us || r.them !== them).map(r => ({
       id: `recent-${r.us}-${r.them}`, group: 'Recent', label: `${teamName(r.us)} vs ${teamName(r.them)}`,
       run: () => { if (r.us.startsWith('lp:') || r.them.startsWith('lp:')) setWantLibrary(true); startSeries({ bestOf: r.bestOf, teams: [r.us, r.them], games: [{ blue: r.them, first: r.us, actions: [], winner: null }] }, r.us) },
@@ -355,7 +386,7 @@ function Workspace({ base }: { base: Pack }) {
     ...options.filter(o => o.id !== us && o.id !== them).map(o => ({
       id: `team-${o.id}`, group: 'Teams', label: o.name, hint: `${o.league} · new series against ${name(us)}`, keywords: o.league, run: () => versus(o.id),
     })),
-  ], [plans, series.bestOf, firstGame, name, teamName, us, them, store.practice, store.recent, options, showcase, undo, runSuggest, setPrep, setOrder, editPools, newTeam, shareLink, exportFile, startSeries, versus])
+  ], [plans, series.bestOf, firstGame, name, teamName, us, them, store.practice, store.recent, options, showcase, undo, runSuggest, setPrep, setOrder, editPools, newTeam, shareLink, exportFile, startSeries, versus, startTour])
   const searchCommands = useCallback((q: string): Command[] => {
     const state = decision(series)
     if (!state || view !== 'draft') return []
@@ -391,10 +422,11 @@ function Workspace({ base }: { base: Pack }) {
   const played = useMemo(() => {
     if (waiting) return []
     const rows = boardFor(pack, series, us, parsed.constraints, plans)
-    return series.games.slice(0, firstGame - 1).map((g, i) => ({ game: i + 1, ran: g.winner ? plans.filter((_, k) => rows[k][i]?.ran).map(p => p.id) : [] }))
+    return series.games.slice(0, firstGame - 1).map((g, i) => ({ game: i + 1, won: g.winner === us, ran: g.winner ? plans.filter((_, k) => rows[k][i]?.ran).map(p => p.id) : [] }))
   }, [waiting, pack, series, us, parsed, plans, firstGame])
   const editorCandidates = useMemo(() => (waiting ? {} : inputsFor(pack, series, us, series.games.length - 1, parsed.constraints).candidates), [waiting, pack, series, us, parsed])
   const openSetup = () => { setWantLibrary(true); setDialog('setup') }
+  const openGame = (n: number) => { if (isShowcase(pack, series)) push(fromShowcase(pack, n, 0)) }
 
   return (
     <div className="app">
@@ -412,9 +444,10 @@ function Workspace({ base }: { base: Pack }) {
             <span className="us">{name(us)}</span><i>vs</i><span className="them">{name(them)}</span><small>Bo{series.bestOf}</small>
           </button>
           <button type="button" className="kbd-button" onClick={() => { setWantLibrary(true); setDialog('palette') }} aria-keyshortcuts="Control+K"><span>Search</span><kbd>Ctrl K</kbd></button>
-          <button type="button" className="help-button" onClick={() => setDialog('guide')} aria-label="How Burn Order works">?</button>
+          <button type="button" className="help-button" onClick={startTour} aria-label="Take the one-minute tour" title="Take the one-minute tour">?</button>
         </div>
       </header>
+      {!store.guided && !touring && isShowcase(pack, series) && <Welcome onTour={startTour} onDismiss={() => setStore(s => ({ ...s, guided: true }))} />}
       {notice && <p className="notice" role="alert">{notice}</p>}
       <main id="main">
         {waiting ? (
@@ -424,29 +457,29 @@ function Workspace({ base }: { base: Pack }) {
           </p>
         ) : <>
           {view === 'plan' && (
-            <PlansView key={key} pack={pack} series={series} us={us} outlook={outlook} plans={plans}
+            <PlansView key={key} pack={pack} series={series} us={us} outlook={outlook} plans={plans} limits={parsed}
               constraints={prep.constraints} onConstraints={text => setPrep(p => ({ ...p, constraints: text }))}
               notes={prep.notes} onNotes={text => setPrep(p => ({ ...p, notes: text }))}
-              order={prep.order} onOrder={setOrder}
-              burn={{ steps, played, suggesting, onSuggest: () => void runSuggest(), onClear: () => setPrep(p => ({ ...p, order: {} as Order })),
-                repeats: prep.repeats, onRepeats: on => setPrep(p => ({ ...p, repeats: on })), theirBurnsCounted: Object.keys(theirBurns).length > 0 }}
-              onEditPools={editPools} onEditPlans={() => setDialog('plans')} />
+              order={prep.order} onOrder={setOrder} bans={bans} dry={dry} recommended={recommended} ourBans={ourBans} onOurBans={setTrial} proven={store.proven} onProven={stage => setStore(st => ({ ...st, proven: stage }))}
+              burn={{ steps, played, theirBurns, suggesting, working, onSuggest: () => void runSuggest(), onClear: () => setPrep(p => ({ ...p, order: {} as Order, auto: false })),
+                repeats: prep.repeats, onRepeats: on => setPrep(p => ({ ...p, repeats: on })) }}
+              onOpenGame={openGame} onEditPools={editPools} onEditPlans={() => setDialog('plans')} />
           )}
           {view === 'draft' && (
             <SeriesView pack={pack} series={series} us={us} outlook={outlook} pending={pending}
               onCommit={commit} onResult={w => push(record(series, w))} onNextGame={nextGame}
-              onOpenGame={n => { if (isShowcase(pack, series)) push(fromShowcase(pack, n, 0)) }}
-              onSwap={() => { setUs(them); setScoutTeam(us) }} onNewSeries={openSetup}
+              onOpenGame={openGame} proven={store.proven}
+              onSwap={() => { setUs(them); setScoutTeam(us) }}
               practice={store.practice} onPractice={on => setStore(s => ({ ...s, practice: on }))}
               onUndo={undo} onRedo={redo} onScout={() => setView('scout')} canUndo={history.past.length > 0} canRedo={history.future.length > 0}
               constraints={parsed.constraints} order={prep.order} plans={plans} onPlans={() => setView('plan')} />
           )}
-          {view === 'scout' && <ScoutView pack={pack} team={scoutTeam} us={us} onTeam={setScoutTeam} />}
-          {view === 'brief' && <BriefView pack={pack} series={series} us={us} outlook={outlook} plans={plans} steps={steps} notes={prep.notes} />}
+          {view === 'scout' && <ScoutView pack={pack} team={scoutTeam} us={us} plans={plans} onTeam={setScoutTeam} />}
+          {view === 'brief' && <BriefView pack={pack} series={series} us={us} outlook={outlook} plans={plans} steps={steps} notes={prep.notes} bans={recommended} dry={dry} limits={parsed.constraints} proven={store.proven} />}
         </>}
       </main>
       <footer className="legal">
-        <p>{PRODUCT} reads GRID official match data ({base.source.games.toLocaleString('en-US')} games before {base.asOf}) under the Sky's The Limit hackathon licence and ships only aggregates. Player pools draw on Leaguepedia scoreboards (CC BY-SA 3.0){library ? `, ${library.teams.length} teams in ${library.leagues.length} leagues to ${library.asOf}` : ''}, and ranked solo queue from the Riot Games API; champion classes from Meraki Analytics (MIT); champion images from Riot Games Data Dragon. Your prep stays in this browser.</p>
+        <p>{PRODUCT} reads GRID official match data ({base.source.games.toLocaleString('en-US')} games before {longDate(base.asOf)}) under the Sky's The Limit hackathon licence and ships only aggregates. Player pools draw on Leaguepedia scoreboards (CC BY-SA 3.0){library ? `, ${library.teams.length} teams in ${library.leagues.length} leagues to ${longDate(library.asOf)}` : ''}, and ranked solo queue from the Riot Games API; champion classes from Meraki Analytics (MIT); champion images from Riot Games Data Dragon. Your prep stays in this browser.</p>
         <p>{PRODUCT} isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
       </footer>
 
@@ -456,7 +489,7 @@ function Workspace({ base }: { base: Pack }) {
       <SetupDialog open={dialog === 'setup'} onClose={() => setDialog(null)} options={options} loading={!library && !libraryFailed}
         us={us} them={them} onStart={startSeries} onShowcase={showcase} onNewTeam={newTeam} />
       <PoolEditor open={dialog === 'pools'} onClose={() => { setDialog(null); setDraftTeam(null) }}
-        teamName={customTeam?.name ?? name(poolTeam)} base={poolBase} edits={poolEdits} champions={champions} custom={customTeam}
+        teamName={customTeam?.name ?? name(poolTeam)} base={poolBase} edits={poolEdits} proven={store.proven} champions={champions} custom={customTeam}
         onSave={(edits: Partial<Record<Role, PoolEdit>>) => {
           setStore(s => {
             const pools = { ...s.pools }
@@ -484,7 +517,7 @@ function Workspace({ base }: { base: Pack }) {
       <PlanEditor open={dialog === 'plans'} onClose={() => setDialog(null)} builtIn={PLANS} custom={store.plans} hidden={store.hidden}
         candidates={editorCandidates} teamName={name(us)}
         onSave={(custom, hidden) => { setStore(s => ({ ...s, plans: custom, hidden })); setDialog(null); pushToast('Saved the plans. The boards and the burn order use them now.') }} />
-      <Guide open={dialog === 'guide'} onClose={() => { setDialog(null); setStore(s => (s.guided ? s : { ...s, guided: true })) }} />
+      <Tour open={touring} onView={setView} onClose={endTour} />
       <Shortcuts open={dialog === 'keys'} onClose={() => setDialog(null)} />
       <Toasts toasts={toasts.toasts} dismiss={toasts.dismiss} />
     </div>

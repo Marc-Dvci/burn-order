@@ -21,7 +21,7 @@ export function EarlyGame({ pack, series, us, onScout }: Props) {
       <h2 id="early-title">{scout.name} on {side} side, first fifteen minutes</h2>
       {jungler && (
         <p className="early-jungler">
-          <Portrait champion={jungler} size={32} eager decorative />
+          <Portrait champion={jungler} size={32} decorative />
           <span>
             {record
               ? <>With <b>{jungler}</b>: {record.n} {record.n === 1 ? 'game' : 'games'} on {side} this season, top-side start in {record.top}, {record.wins}–{record.n - record.wins}.</>

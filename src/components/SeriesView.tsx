@@ -1,12 +1,16 @@
 import { useMemo } from 'react'
 import type { Pack } from '../core/pack'
 import { rankOf } from '../core/explain'
-import { burned, current, decision, isOver, isShowcase, ORDER, otherTeam, showcaseGame, unavailable, wins, type SeriesState } from '../core/series'
+import { ourBansLeft } from '../core/advice'
+import { bestMoves } from '../core/moves'
+import { dryPlayer, playersOver } from '../core/players'
+import { burned, current, decision, isOver, isShowcase, ORDER, otherTeam, showcaseGame, unavailable, type SeriesState } from '../core/series'
 import type { Outlook } from '../core/simulate'
 import { Advice } from './Advice'
 import { DraftBoard } from './DraftBoard'
 import { EarlyGame } from './EarlyGame'
 import { Ledger } from './Ledger'
+import { MatchHeader } from './MatchHeader'
 import { NextAction } from './NextAction'
 import { PlanLive } from './PlanLive'
 import { Portrait } from './Portrait'
@@ -27,7 +31,6 @@ type Props = {
   onUndo: () => void
   onRedo: () => void
   onScout: () => void
-  onNewSeries: () => void
   onSwap: () => void
   practice: boolean
   onPractice: (on: boolean) => void
@@ -36,6 +39,7 @@ type Props = {
   constraints: Constraint[]
   order: Order
   plans: Plan[]
+  proven: number
   onPlans: () => void
 }
 
@@ -55,60 +59,38 @@ function ranksFor(pack: Pack, series: SeriesState) {
 
 export function SeriesView(props: Props) {
   const { pack, series, us } = props
-  const show = pack.showcase
   const game = current(series)
   const gone = useMemo(() => unavailable(series), [series])
   const state = useMemo(() => decision(series), [series])
   const ranks = useMemo(() => ranksFor(pack, series), [pack, series])
   const them = otherTeam(series, us)
-  const name = (team: string) => pack.memory.teams[team]?.name ?? show?.names[team] ?? team
-  const score = wins(series)
+  const name = (team: string) => pack.memory.teams[team]?.name ?? team
   const lockouts = burned(series)
   const replaying = isShowcase(pack, series)
   const recorded = replaying ? showcaseGame(pack, series.games.length) : undefined
   const realAction = recorded && sameSoFar(series, recorded.draft) ? recorded.draft[game.actions.length] : undefined
+  const moves = useMemo(() => (props.outlook ? bestMoves(pack, series, us, { outlook: props.outlook, order: props.order, constraints: props.constraints, plans: props.plans }) : undefined),
+    [pack, series, us, props.outlook, props.order, props.constraints, props.plans])
+  const dry = useMemo(() => dryPlayer(playersOver(pack, series, them, [], props.proven), series.games.length, ourBansLeft(series, us).length), [pack, series, them, us, props.proven])
   const hits = ranks.filter(r => r && r.rank <= 5).length
   return (
     <div className="series">
-      <header className="match">
-        <div className="match-score">
-          <span className="us">{name(us)}</span>
-          <b>{score[us]}<i>–</i>{score[them]}</b>
-          <span className="them">{name(them)}</span>
-        </div>
-        <div className="match-meta">
-          {replaying && show ? `${show.event.replace(' - ', ' · ')} · ${show.stage} · ${show.date} · Patch ${show.patch} · Best of ${series.bestOf}` : `Your series · Best of ${series.bestOf} · forecast data as of ${pack.asOf}`}
-          <span className="match-tools">
-            <button type="button" className="link" onClick={props.onSwap}>View as {name(them)}</button>
-            <button type="button" className="link" onClick={props.onNewSeries}>New series</button>
-            <label className="switch" title={`${name(them)} drafts from the forecast, sampling its five likeliest choices`}>
-              <input type="checkbox" checked={props.practice} onChange={e => props.onPractice(e.target.checked)} /> Practice: {name(them)} drafts itself
-            </label>
-          </span>
-        </div>
-        <nav className="games" aria-label="Games">
-          {Array.from({ length: series.bestOf }, (_, i) => i + 1).map(n => {
-            const g = series.games[n - 1]
-            const available = replaying ? !!show?.games.find(s => s.number === n) : n === series.games.length
-            return (
-              <button key={n} type="button" disabled={!available} aria-current={n === series.games.length ? 'page' : undefined}
-                className={`game-tab ${n === series.games.length ? 'is-on' : ''}`} onClick={() => props.onOpenGame(n)}>
-                Game {n}
-                {g?.winner && <span className={`dot ${g.winner === us ? 'us' : 'them'}`} aria-label={`${name(g.winner)} won`} />}
-              </button>
-            )
-          })}
-        </nav>
-      </header>
+      <MatchHeader pack={pack} series={series} us={us} onOpenGame={props.onOpenGame} />
 
       <div className="context-strip">
-        <span title="2026 First Selection: the team that chooses first takes either the side or the first pick, and the other team gets the other choice"><b>{name(game.first)}</b> drafts first · <b>{name(game.blue)}</b> on blue <small className="muted">(side and draft order are chosen separately)</small></span>
+        <span title="2026 First Selection: the team that chooses first takes either the side or the first pick, and the other team gets the other choice"><b>{name(game.first)}</b> drafts first · <b>{name(game.blue)}</b> on blue</span>
         <span className="burned-count"><b>{lockouts.size}</b> champions burned by earlier games</span>
         {lockouts.size > 0 && (
           <span className="burned-strip" aria-label="Burned champions">
             {[...lockouts.entries()].map(([c, g]) => <Portrait key={c} champion={c} size={22} state="burned" label={`${c}, played in Game ${g}`} />)}
           </span>
         )}
+        <span className="match-tools">
+          <button type="button" className="link" onClick={props.onSwap}>View as {name(them)}</button>
+          <label className="switch" title={`${name(them)} drafts from the forecast, sampling its five likeliest choices`}>
+            <input type="checkbox" checked={props.practice} onChange={e => props.onPractice(e.target.checked)} /> Practice: {name(them)} drafts itself
+          </label>
+        </span>
         <span className="history">
           <button type="button" onClick={props.onUndo} disabled={!props.canUndo} aria-keyshortcuts="Control+Z">Undo</button>
           <button type="button" onClick={props.onRedo} disabled={!props.canRedo} aria-keyshortcuts="Control+Y">Redo</button>
@@ -125,16 +107,22 @@ export function SeriesView(props: Props) {
         <div className="col-next">
           {state
             ? <NextAction pack={pack} state={state} us={us} gone={gone} onCommit={props.onCommit}
-              real={realAction ? realAction[2] : null} />
+              real={realAction ? realAction[2] : null} moves={moves} plans={props.plans} dry={dry} />
             : <GameEnd {...props} />}
         </div>
         <div className="col-advice">
+          {dry && (
+            <p className="dry-note">
+              <b>{dry.name}</b> is down to {dry.champions.length === 1 ? 'one proven champion' : `${dry.champions.length} proven champions`}, and you have the bans for {dry.champions.length === 1 ? 'it' : 'all of them'}.
+              <span className="closing">{dry.champions.map(c => <span key={c.champion} className="named"><Portrait champion={c.champion} size={34} decorative /><small>{c.champion}</small></span>)}</span>
+            </p>
+          )}
           <PlanLive pack={pack} series={series} us={us} constraints={props.constraints} order={props.order} plans={props.plans} onPlans={props.onPlans} />
           <Advice pack={pack} series={series} us={us} outlook={props.outlook} pending={props.pending} />
           <EarlyGame pack={pack} series={series} us={us} onScout={props.onScout} />
         </div>
       </div>
-      <Ledger pack={pack} series={series} us={us} gone={gone} />
+      <Ledger pack={pack} series={series} us={us} gone={gone} constraints={props.constraints} proven={props.proven} />
     </div>
   )
 }

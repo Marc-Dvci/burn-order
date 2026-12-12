@@ -1,5 +1,5 @@
 import calibration from '../data/calibration.json'
-import { optionFor, wanted, type Slots, type Want } from '../core/advice'
+import { optionFor, wanted, type Option, type Want } from '../core/advice'
 import type { Pack } from '../core/pack'
 import { percent, ROLE_LABEL } from '../core/scout'
 import { otherTeam, type SeriesState } from '../core/series'
@@ -17,6 +17,8 @@ export function Advice({ pack, series, us, outlook, pending }: Props) {
   const result = outlook ? wanted(pack, series, outlook, us) : null
   const next = result?.next
   const number = series.games.length
+  const options = result?.rows.map(w => optionFor(w, next ?? null, result.slots)) ?? []
+  const same = options.length > 1 && options.every(o => o.label === options[0].label) ? options[0] : null
   return (
     <aside className={`advice ${pending ? 'is-pending' : ''}`} aria-busy={pending} aria-labelledby="advice-title">
       <header>
@@ -24,18 +26,18 @@ export function Advice({ pack, series, us, outlook, pending }: Props) {
         <h2 id="advice-title">What {name(them)} wants</h2>
         <p className="hint">
           {next === 'pick'
-            ? `Your next action is a pick, and a pick is burned for both teams until the series ends. Sorted by the chance ${name(them)} plays it before the series ends.`
-            : `A ban lasts one game. Sorted by the chance ${name(them)} picks it later in Game ${number}.`}
+            ? `A pick is burned for both teams until the series ends, so these are sorted by the chance ${name(them)} plays it before then.`
+            : `A ban lasts one game, so these are sorted by the chance ${name(them)} picks it later in Game ${number}.`}
+          {same && <> For each: <b>{same.label.charAt(0).toLowerCase() + same.label.slice(1)}</b>.</>}
         </p>
       </header>
       {result
-        ? <ol className="wants">{result.rows.map(w => <WantRow key={w.champion} want={w} next={next ?? null} slots={result.slots} />)}</ol>
+        ? <ol className="wants">{result.rows.map((w, i) => <WantRow key={w.champion} want={w} option={options[i]} shared={!!same} />)}</ol>
         : <p className="empty">Simulating the rest of the series…</p>}
       {outlook && (
         <p className="footnote">
-          {outlook.rollouts} finishes of the series simulated from this slot, with the forecast drafting for both teams and
-          game winners drawn from team strength and side. Chances are calibrated on {calibration.fittedOn.series} series played from May to June 2026.
-          {' '}{name(us)} win the series in {percent(outlook.seriesWins[us] ?? 0)} of finishes
+          From {outlook.rollouts} simulated finishes of the series, calibrated on {calibration.fittedOn.series} series of May and June 2026.
+          {' '}{name(us)} win the series in {percent(outlook.seriesWins[us] ?? 0)} of them
           {series.bestOf === 5 && number < 5 ? `; Game 5 is reached in ${percent(outlook.reach[5] ?? 0)}` : ''}.
         </p>
       )}
@@ -43,22 +45,20 @@ export function Advice({ pack, series, us, outlook, pending }: Props) {
   )
 }
 
-function WantRow({ want, next, slots }: { want: Want; next: 'pick' | 'ban' | null; slots: Slots }) {
-  const theirs = want.theirs
-  const ours = want.ours
-  const option = optionFor(want, next, slots)
+function WantRow({ want, option, shared }: { want: Want; option: Option; shared: boolean }) {
+  const { theirs, ours } = want
+  const ourProof = ours ? `${ours.player}, ${ours.wins === null ? games(ours.games) : `${ours.wins}–${ours.games - ours.wins}`}` : ''
   return (
     <li className={option.kind === 'take' ? 'is-take' : ''}>
-      <Portrait champion={want.champion} size={36} eager decorative />
+      <Portrait champion={want.champion} size={36} decorative />
       <span className="want-main">
         <span className="want-name">{want.champion}</span>
-        <span className="want-proof">{theirs ? `${theirs.player} · ${ROLE_LABEL[theirs.role]} · ${games(theirs.games)}${theirs.wins === null ? '' : `, ${theirs.wins}–${theirs.games - theirs.wins}`}` : 'not in their pools this season'}</span>
-        <span className="want-option">
-          <b>{option.label}</b>
-          {option.kind === 'take' || option.kind === 'ban or take'
-            ? <> · {ours!.player} {games(ours!.games)}{ours!.wins === null ? '' : `, ${ours!.wins}–${ours!.games - ours!.wins}`} · you would play it later in {percent(want.ourLater)}</>
-            : option.kind === 'expect' ? ' · no ban left for you this game' : ours ? ` · ${ours.player} ${games(ours.games)}` : ''}
-        </span>
+        <span className="want-proof">{theirs ? `${theirs.player}, ${theirs.wins === null ? games(theirs.games) : `${theirs.wins}–${theirs.games - theirs.wins} this season`}` : 'not in their pools this season'}</span>
+        {(!shared || ourProof) && (
+          <span className="want-option" title={option.kind === 'take' || option.kind === 'ban or take' ? `You would play it later in ${percent(want.ourLater)} of finishes` : undefined}>
+            {!shared && <b>{option.label}</b>}{!shared && (option.kind === 'expect' || ourProof) ? ' · ' : ''}{option.kind === 'expect' ? 'no ban left for you this game' : ourProof && `yours: ${ourProof}`}
+          </span>
+        )}
       </span>
       <span className="want-p">
         <span title="Chance they pick it later in this game"><b>{percent(want.thisGame)}</b> this game</span>

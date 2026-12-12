@@ -1,6 +1,10 @@
 import { optionFor, wanted } from '../core/advice'
 import type { Pack } from '../core/pack'
-import { fearlessShift, percent, poolsInSeries, repeatedBans, ROLE_LABEL } from '../core/scout'
+import { banCall, planCall } from '../core/call'
+import type { Constraint } from '../core/constraints'
+import { banEffects } from '../core/openers'
+import { BAN_PHASE, playersOver, type DryPlayer } from '../core/players'
+import { fearlessShift, longDate, percent, repeatedBans, ROLE_LABEL } from '../core/scout'
 import { burned, current, otherTeam, unavailable, wins, type SeriesState } from '../core/series'
 import type { Outlook } from '../core/simulate'
 import { Portrait } from './Portrait'
@@ -11,10 +15,10 @@ import { ROLES } from '../core/pack'
 import type { Plan } from '../core/plans'
 import { PRODUCT } from './Brand'
 
-type Props = { pack: Pack; series: SeriesState; us: string; outlook: Outlook | null; plans: Plan[]; steps: BurnStep[]; notes: string }
+type Props = { pack: Pack; series: SeriesState; us: string; outlook: Outlook | null; plans: Plan[]; steps: BurnStep[]; notes: string; bans: string[]; dry: DryPlayer | null; limits: readonly Constraint[]; proven: number }
 
 /** One printable page for the next game: what is gone, what they want with one option each, who runs thin. */
-export function BriefView({ pack, series, us, outlook, plans, steps, notes }: Props) {
+export function BriefView({ pack, series, us, outlook, plans, steps, notes, bans: set, dry, limits, proven }: Props) {
   const them = otherTeam(series, us)
   const name = (team: string) => pack.memory.teams[team]?.name ?? team
   const game = current(series)
@@ -24,7 +28,12 @@ export function BriefView({ pack, series, us, outlook, plans, steps, notes }: Pr
   const scout = pack.scout[them]
   const side = game.blue === them ? 'blue' : 'red'
   const macro = scout?.macro[side]
-  const thin = (team: string) => poolsInSeries(pack, team, gone).sort((a, b) => a.left - b.left).slice(0, 3)
+  const now = series.games.length
+  const rows = { [us]: playersOver(pack, series, us, limits, proven), [them]: playersOver(pack, series, them, [], proven) }
+  const thin = (team: string) => rows[team].filter(r => !r.games[now - 1].picked).sort((a, b) => a.games[now - 1].left.length - b.games[now - 1].left.length).slice(0, 3)
+  const left = game.winner ? 0 : ourBansLeft(series, us).length
+  const ban = left ? banCall({ other: name(them), game: now, rows: rows[them], dry, best: set.length ? banEffects(pack, series, them, set, plans) : null, typicalLeft: outlook?.typicalLeft?.[them], short: id => plans.find(p => p.id === id)?.short ?? id }) : null
+  const play = steps.some(st => st.plan) ? planCall(steps, name(them)) : null
   const bans = scout ? repeatedBans(scout, 60).filter(b => !gone.has(b.champion)).slice(0, 5) : []
   const filed = steps.filter(st => st.plan && st.cell)
   const want = outlook ? wanted(pack, series, outlook, us, filed.length ? 6 : 8) : null
@@ -38,10 +47,16 @@ export function BriefView({ pack, series, us, outlook, plans, steps, notes }: Pr
         <button type="button" className="primary" onClick={() => window.print()}>Print or save as PDF</button>
       </div>
       <header>
-        <p className="eyebrow">Game {series.games.length} brief · data as of {pack.asOf}</p>
+        <p className="eyebrow">Game {series.games.length} brief · data to {longDate(pack.asOf)}</p>
         <h1>{name(us)} {score[us]}–{score[them]} {name(them)}</h1>
         <p>{name(game.first)} drafts first · {name(game.blue)} on blue · {lockouts.length} champions burned</p>
       </header>
+      {(ban || play) && (
+        <section className="brief-call">
+          {ban && <p><b>{ban.headline}</b> {ban.reason}</p>}
+          {play && <p><b>{play.headline}</b> {play.reason}</p>}
+        </section>
+      )}
       {lockouts.length > 0 && (
         <section>
           <h2>Burned</h2>
@@ -82,7 +97,7 @@ export function BriefView({ pack, series, us, outlook, plans, steps, notes }: Pr
                     <td>{w.theirs ? `${w.theirs.player}, ${games(w.theirs.games)}` : 'not in their pools'}</td>
                     <td>{percent(w.thisGame)}</td>
                     <td>{percent(w.restOfSeries)}</td>
-                    <td><b>{option.label}</b>{(option.kind === 'take' || option.kind === 'ban or take') && w.ours ? ` · ${w.ours.player}, ${games(w.ours.games)} · you would play it later in ${percent(w.ourLater)}` : ''}</td>
+                    <td><b>{option.label}</b>{(option.kind === 'take' || option.kind === 'ban or take') && w.ours ? ` · ${w.ours.player}, ${games(w.ours.games)}` : ''}</td>
                   </tr>
                 )
               })}
@@ -106,7 +121,7 @@ export function BriefView({ pack, series, us, outlook, plans, steps, notes }: Pr
         {closers.length > 0 && (
           <section>
             <h2>Bans that close their plans</h2>
-            <ol>{closers.map(c => <li key={c.champions.join()}><b>{c.champions.join(' + ')}</b> closes {c.closes.map(short).join(', ')}</li>)}</ol>
+            <ol>{closers.map(c => <li key={c.champions.join()}><b>{c.champions.join(' + ')}</b> closes {c.closes.length >= plans.length - 1 ? 'every plan they have left' : c.closes.map(short).join(', ')}</li>)}</ol>
           </section>
         )}
         {notes.trim() && (
@@ -119,7 +134,7 @@ export function BriefView({ pack, series, us, outlook, plans, steps, notes }: Pr
           <h2>Who runs thin</h2>
           {[them, us].map(team => (
             <ol key={team} className="brief-thin">
-              {thin(team).map(row => <li key={row.role}><b>{row.name}</b> ({name(team)}, {ROLE_LABEL[row.role]}) {row.left} of {row.proven} proven available</li>)}
+              {thin(team).map(row => <li key={row.role}><b>{row.name}</b> ({name(team)}, {ROLE_LABEL[row.role]}) {row.games[now - 1].left.length} of {row.proven.length} proven left{row.games[now - 1].left.length <= BAN_PHASE ? `: ${row.games[now - 1].left.map(c => c.champion).join(', ')}` : ''}</li>)}
             </ol>
           ))}
         </section>
@@ -135,7 +150,7 @@ export function BriefView({ pack, series, us, outlook, plans, steps, notes }: Pr
           </section>
         )}
       </div>
-      <footer>{PRODUCT} · GRID official match data, {pack.source.games.toLocaleString('en-US')} games before {pack.asOf}</footer>
+      <footer>{PRODUCT} · GRID official match data, {pack.source.games.toLocaleString('en-US')} games before {longDate(pack.asOf)}</footer>
     </article>
   )
 }

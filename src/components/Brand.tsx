@@ -1,6 +1,6 @@
 /**
  * The mark: five games as five bars, each shorter than the one before, the way Fearless thins a
- * plan across a series (the pick plan needs 5.1 bans to close in Game 1 and 2.0 in Game 5); the
+ * plan across a series (the pick plan needs 5.2 bans to close in Game 1 and 1.4 in Game 5); the
  * last bar is the ember.
  */
 export function BrandMark({ size = 28 }: { size?: number }) {

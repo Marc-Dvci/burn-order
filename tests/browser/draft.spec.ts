@@ -11,14 +11,16 @@ async function simulated(page: Page) {
   await expect(page.locator('.advice')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 })
 }
 
-test('opens Game 4 at Cloud9 Kia’s first ban with a forecast and simulated targets', async ({ page }) => {
+test('opens Game 4 at Cloud9 Kia’s first ban with its best bans and what FlyQuest wants', async ({ page }) => {
   await page.goto('/?view=series&game=4&slot=0&suggest=0')
   await expect(page.getByRole('heading', { name: /Cloud9 Kia to ban/ })).toBeVisible()
-  await expect(page.getByLabel('Forecast').getByRole('listitem')).toHaveCount(6)
+  await expect(page.getByLabel('Your best options').getByRole('listitem')).toHaveCount(6)
+  await expect(page.getByLabel('Your best options').getByRole('listitem').first()).toContainText("one of Cryogen's last 3 proven champions")
+  await expect(page.locator('.dry-note')).toContainText('Cryogen is down to 3 proven champions')
   await expect(page.locator('.context-strip')).toContainText('30 champions burned by earlier games')
   await simulated(page)
   await expect(page.locator('.wants li')).toHaveCount(6)
-  await expect(page.locator('.wants li').first()).toContainText(/Ban it|Ban now or take at slot 7/)
+  await expect(page.locator('.advice')).toContainText(/ban now or take at slot 7|Ban it/)
   await expect(page.locator('.advice .footnote')).toContainText('win the series')
   await expect(page.locator('.ledger-row')).toHaveCount(10)
   await noSeriousAxeViolations(page)
@@ -29,6 +31,26 @@ test('at a pick, what they want is sorted by the series and offers the take', as
   await simulated(page)
   await expect(page.locator('.advice .eyebrow')).toContainText('next you pick')
   await expect(page.locator('.wants li.is-take').first()).toContainText('Take it')
+})
+
+test('on our turn the forecast of our own ban is one tab away; on theirs it is the list', async ({ page }) => {
+  await page.goto('/?view=draft&game=4&slot=0&suggest=0')
+  await page.getByRole('button', { name: 'What FlyQuest expects' }).click()
+  await expect(page.getByLabel('Forecast').getByRole('listitem')).toHaveCount(6)
+  await page.getByRole('button', { name: 'Play the real ban' }).click()
+  await expect(page.getByRole('heading', { name: /FlyQuest to ban/ })).toBeVisible()
+  await expect(page.getByLabel('Forecast').getByRole('listitem')).toHaveCount(6)
+  await expect(page.getByRole('button', { name: 'What FlyQuest expects' })).toHaveCount(0)
+})
+
+test('a plan filed on the board is followed live, with the bans the other team has left', async ({ page }) => {
+  await page.goto('/?view=plan&game=4&slot=0')
+  await page.getByLabel('Plan for Game 4').selectOption({ label: 'Engage' })
+  await page.keyboard.press('Tab')
+  await page.getByRole('button', { name: 'Draft', exact: true }).click()
+  const live = page.locator('.plan-live')
+  await expect(live).toContainText('Engage')
+  await expect(live).toContainText('FlyQuest has 5 bans left: bans alone cannot close it.')
 })
 
 test('a burned champion cannot be chosen and says which game used it', async ({ page }) => {
@@ -70,7 +92,7 @@ test('the scout report answers what repeats and what changes in Games 3 to 5', a
   await page.goto('/?view=scout&suggest=0')
   await expect(page.getByRole('heading', { level: 1, name: 'FlyQuest' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'What repeats' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Games 3 to 5' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Games 3 to 5', exact: true })).toBeVisible()
   await expect(page.locator('.tally li').first()).toContainText(/of \d+/)
   await page.getByRole('button', { name: 'Red side' }).click()
   await expect(page.locator('.rift figcaption')).toContainText('on red side')
@@ -80,9 +102,10 @@ test('the scout report answers what repeats and what changes in Games 3 to 5', a
 })
 
 test('the brief prints one page without the app chrome', async ({ page }) => {
-  await page.goto('/?view=brief&game=4&slot=0&suggest=0')
+  await page.goto('/?view=brief&game=4&slot=0')
   await expect(page.getByRole('heading', { name: /Cloud9 Kia 2–1 FlyQuest/ })).toBeVisible()
-  await expect(page.locator('.brief-wants tbody tr')).toHaveCount(8, { timeout: 15_000 })
+  await expect(page.locator('.brief-wants:not(.brief-burn) tbody tr').first()).toBeVisible()
+  await expect(page.locator('.brief-call')).toContainText('Ban Karma, Alistar and Neeko.')
   await expect(page.getByRole('heading', { name: 'What FlyQuest wants · your next action is a ban' })).toBeVisible()
   await noSeriousAxeViolations(page)
   await page.emulateMedia({ media: 'print' })

@@ -1,39 +1,52 @@
+import { useMemo } from 'react'
+import type { Constraint } from '../core/constraints'
 import type { Pack } from '../core/pack'
-import { poolsInSeries, ROLE_LABEL } from '../core/scout'
-import type { SeriesState, Unavailable } from '../core/series'
+import { BAN_PHASE, playersOver } from '../core/players'
+import { ROLE_LABEL } from '../core/scout'
+import { otherTeam, type SeriesState, type Unavailable } from '../core/series'
 import { Portrait } from './Portrait'
 
-type Props = { pack: Pack; series: SeriesState; us: string; gone: ReadonlyMap<string, Unavailable> }
+type Props = { pack: Pack; series: SeriesState; us: string; gone: ReadonlyMap<string, Unavailable>; constraints: readonly Constraint[]; proven: number }
 
-/** Each player's most-played champions with what the series has burned and banned. */
-export function Ledger({ pack, series, us, gone }: Props) {
-  const teams = [us, series.teams[0] === us ? series.teams[1] : series.teams[0]]
+const SHOWN = 10
+
+/** Each player's proven champions with what the series has burned and this game has banned or taken. */
+export function Ledger({ pack, series, us, gone, constraints, proven }: Props) {
+  const game = series.games.length
+  const teams = useMemo(() => [us, otherTeam(series, us)].map(team => ({ team, rows: playersOver(pack, series, team, team === us ? constraints : [], proven) })), [pack, series, us, constraints, proven])
   return (
     <section className="ledger" aria-labelledby="ledger-title">
       <header>
-        <p className="eyebrow">Fearless ledger</p>
         <h2 id="ledger-title">What each player has left</h2>
-        <p className="hint">Each player's six most-played champions this season, from GRID games. Struck champions were played earlier in this series; dimmed ones are banned or picked in this game. Proven means 2 or more games this season.</p>
+        <p className="hint">Proven champions, most played first, with stage games in the past year. Struck ones were played earlier in this series; dimmed ones are banned or picked in this game.</p>
       </header>
       <div className="ledger-teams">
-        {teams.map(team => (
+        {teams.map(({ team, rows }) => (
           <div key={team} className={`ledger-team ${team === us ? 'is-us' : 'is-them'}`}>
             <h3>{pack.memory.teams[team]?.name ?? team}</h3>
             <ul>
-              {poolsInSeries(pack, team, gone).map(row => (
-                <li key={row.role} className="ledger-row">
-                  <span className="ledger-who"><span className="ledger-role">{ROLE_LABEL[row.role]}</span>{row.name}</span>
-                  <span className="ledger-pool">
-                    {row.pool.map(entry => (
-                      <Portrait key={entry.champion} champion={entry.champion} size={32}
-                        state={entry.status ? (entry.status.reason === 'burned' ? 'burned' : 'banned') : null}
-                        tag={entry.status?.reason === 'burned' ? `G${entry.status.game}` : String(entry.games)}
-                        label={entry.status?.reason === 'burned' ? `${entry.champion}, played in Game ${entry.status.game}` : `${entry.champion}, ${entry.games} ${entry.games === 1 ? 'game' : 'games'}`} />
-                    ))}
-                  </span>
-                  <span className={`ledger-left ${row.left <= 2 ? 'is-thin' : ''}`}><b>{row.left}</b> of {row.proven} proven available</span>
-                </li>
-              ))}
+              {rows.map(row => {
+                const here = row.games[game - 1]
+                return (
+                  <li key={row.role} className="ledger-row">
+                    <span className="ledger-who"><span className="ledger-role">{ROLE_LABEL[row.role]}</span>{row.name}</span>
+                    <span className="ledger-pool">
+                      {row.proven.slice(0, SHOWN).map(entry => {
+                        const status = gone.get(entry.champion)
+                        return (
+                          <Portrait key={entry.champion} champion={entry.champion} size={32}
+                            state={status ? (status.reason === 'burned' ? 'burned' : 'banned') : null}
+                            tag={status?.reason === 'burned' ? `G${status.game}` : String(entry.stage || '+')}
+                            label={status?.reason === 'burned' ? `${entry.champion}, played in Game ${status.game}` : `${entry.champion}, ${entry.stage} stage ${entry.stage === 1 ? 'game' : 'games'}`} />
+                        )
+                      })}
+                    </span>
+                    <span className={`ledger-left ${!here.picked && here.left.length <= BAN_PHASE ? 'is-thin' : ''}`}>
+                      {here.picked ? <>on <b>{here.picked}</b></> : <><b>{here.left.length}</b> of {row.proven.length} left</>}
+                    </span>
+                  </li>
+                )
+              })}
             </ul>
           </div>
         ))}

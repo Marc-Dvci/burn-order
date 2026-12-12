@@ -1,0 +1,38 @@
+import type { Pack } from '../core/pack'
+import { longDate } from '../core/scout'
+import { isShowcase, otherTeam, wins, type SeriesState } from '../core/series'
+
+type Props = { pack: Pack; series: SeriesState; us: string; onOpenGame: (game: number) => void }
+
+/** The series in one line, with a tab per game: the same on the plan board, the draft and the Brief. */
+export function MatchHeader({ pack, series, us, onOpenGame }: Props) {
+  const show = pack.showcase
+  const them = otherTeam(series, us)
+  const name = (team: string) => pack.memory.teams[team]?.name ?? show?.names[team] ?? team
+  const score = wins(series)
+  const replaying = isShowcase(pack, series)
+  const now = series.games.length
+  return (
+    <header className="match">
+      <div>
+        <h1 className="match-score"><span className="us">{name(us)}</span> <b>{score[us]}–{score[them]}</b> <span className="them">{name(them)}</span></h1>
+        <p className="match-meta">
+          {replaying && show ? `${show.event.replace(' - ', ', ')} · ${show.stage} · ${longDate(show.date)} · Patch ${show.patch} · Best of ${series.bestOf}` : `Your series · Best of ${series.bestOf} · forecast data to ${longDate(pack.asOf)}`}
+        </p>
+      </div>
+      <nav className="games" aria-label="Games">
+        {Array.from({ length: series.bestOf }, (_, i) => i + 1).map(n => {
+          const winner = series.games[n - 1]?.winner
+          const available = replaying ? !!show?.games.find(s => s.number === n) : n === now
+          return (
+            <button key={n} type="button" disabled={!available} aria-current={n === now ? 'page' : undefined}
+              className={`game-tab ${n === now ? 'is-on' : ''}`} onClick={() => onOpenGame(n)}>
+              Game {n}
+              {winner && <span className={`dot ${winner === us ? 'us' : 'them'}`} aria-label={`${name(winner)} won`} />}
+            </button>
+          )
+        })}
+      </nav>
+    </header>
+  )
+}
