@@ -1,0 +1,14 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Plan evaluation" type="PythonConfigurationType" factoryName="Python">
+    <envs>
+      <env name="STL_DATA_DIR" value="$PROJECT_DIR$/../stl-hackathon-2026-grid-starter" />
+      <env name="PYTHONUNBUFFERED" value="1" />
+    </envs>
+    <option name="SCRIPT_NAME" value="pipeline.plan_eval" />
+    <option name="MODULE_MODE" value="true" />
+    <option name="PARAMETERS" value="" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="IS_MODULE_SDK" value="true" />
+    <method v="2" />
+  </configuration>
+</component>

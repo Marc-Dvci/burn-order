@@ -382,8 +382,8 @@ team-game.
 | Game 5 | 260 | 648 | 52% | 146 | 32 | 20 |
 | **All** | **7,496** | **6,951** | **53%** (51.9% to 54.1%, 95%, resampling series) | **1,236** | **382** | **267** |
 
-A team's own picks take a little more than half of what Fearless burns from its plans, and slightly
-more as the series goes on. That is the case for planning the order: half of the burning is a
+A team's own picks take a little more than half of what Fearless burns from its plans, about the same
+share in every game (53% in Game 2, 52% in Game 5). That is the case for planning the order: half of the burning is a
 decision the team makes itself. "Pushed within one ban phase" counts plans that needed 3 or more bans
 with nothing burned and fewer than 3 with both teams' earlier picks burned; the last two columns count
 those where one side's picks alone were enough to do it.
