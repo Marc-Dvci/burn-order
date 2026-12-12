@@ -67,7 +67,7 @@ describe('the outlooks shipped with the showcase', () => {
     const fresh = shipShowcase(only)
     expect(fresh[2]).toEqual(shipped[2])
     expect(fresh[3]).toEqual(shipped[3])
-  })
+  }, 120_000) // two full outlooks: about 6 s here, 25 s on a CI runner with coverage
 })
 
 describe('the fast path of the simulation', () => {

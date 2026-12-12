@@ -37,8 +37,8 @@ export function Advice({ pack, series, us, outlook, pending }: Props) {
       {outlook && (
         <p className="footnote">
           From {outlook.rollouts} simulated finishes of the series, calibrated on {calibration.fittedOn.series} series of May and June 2026.
-          {' '}{name(us)} win the series in {percent(outlook.seriesWins[us] ?? 0)} of them
-          {series.bestOf === 5 && number < 5 ? `; Game 5 is reached in ${percent(outlook.reach[5] ?? 0)}` : ''}.
+          {' '}From team strength and side alone, {name(us)} win the series {percent(outlook.seriesWins[us] ?? 0)} of the time
+          {series.bestOf === 5 && number < 5 ? ` and Game 5 is played ${percent(outlook.reach[5] ?? 0)} of the time` : ''}: no ban or pick moves these.
         </p>
       )}
     </aside>
