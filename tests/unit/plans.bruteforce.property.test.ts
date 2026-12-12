@@ -47,6 +47,24 @@ describe('the fewest bans to close a coach-written plan', () => {
     }), { seed: 20261211, numRuns: 400 })
   })
 
+  it('equals brute force up to five bans, the most the board answers, on deep pools that share champions', () => {
+    // needs that most champions meet, on pools of four to six per role drawn from 18 champions: answers of 4 and 5 bans
+    // (about two thirds of the runs), where the search's pruning matters most
+    const broad: fc.Arbitrary<Test> = fc.oneof(
+      { arbitrary: fc.constant<Test>({ tag: ['melee', 'ranged'] }), weight: 3 },
+      { arbitrary: fc.uniqueArray(fc.constantFrom(...tags), { minLength: 3, maxLength: 9 }).map(tag => ({ tag })), weight: 1 },
+    )
+    const need: fc.Arbitrary<Requirement> = fc.record({ roles: fc.uniqueArray(fc.constantFrom(...ROLES), { minLength: 1, maxLength: 3 }), count: fc.integer({ min: 1, max: 2 }), test: broad })
+      .map(r => ({ id: 'need', label: 'need', roles: r.roles as Role[], count: r.count, test: r.test, evidence: 'tag' as const }))
+    const deepPlan: fc.Arbitrary<Plan> = fc.array(need, { minLength: 1, maxLength: 2 })
+      .map(requires => ({ id: 'coach', name: 'Coach plan', short: 'Coach', does: '', requires: requires.map((r, i) => ({ ...r, id: `need-${i}` })), choices: [] }))
+    const deep: fc.Arbitrary<Candidates> = fc.tuple(...ROLES.map(() => fc.uniqueArray(fc.constantFrom(...champions.slice(0, 18)), { minLength: 4, maxLength: 6 })))
+      .map(lists => Object.fromEntries(ROLES.map((r, i) => [r, lists[i]])) as Candidates)
+    fc.assert(fc.property(deepPlan, deep, (p, candidates) => {
+      expect(bansToClose(p, candidates, TRAITS, [], 5).bans).toBe(bruteForce(p, candidates, 5))
+    }), { seed: 20261213, numRuns: 300 })
+  })
+
   it('returns a closing set that really closes the plan', () => {
     fc.assert(fc.property(plan, pools, (p, candidates) => {
       const answer = bansToClose(p, candidates, TRAITS, [], 3)

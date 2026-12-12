@@ -6,7 +6,7 @@ import { burned, type SeriesState } from './series'
 
 /**
  * Whose champion pool runs dry. Fearless removes champions from everyone, but it empties one player at a
- * time: by Game 5 half the teams have a player on three proven champions or fewer, so one ban phase can
+ * time: by Game 5 half the teams have an established player on three proven champions or fewer, so one ban phase can
  * leave that player with nothing proven (docs/dry-pools.json).
  */
 
@@ -27,6 +27,8 @@ export type PlayerRow = {
   /** Which game burned each of them, so far. */
   gone: { champion: string; game: number }[]
   games: PlayerGame[]
+  /** Enough stage history that running dry means something: the study's rule (ESTABLISHED). */
+  established: boolean
 }
 
 /**
@@ -34,12 +36,16 @@ export type PlayerRow = {
  * game when a player this thin ends up off the proven champions, and in how many team-games it was measured. A unit
  * test holds these to the file.
  */
-export const OFF_PROVEN = { points: 5.3, teamGames: 1623 }
+export const OFF_PROVEN = { points: 5.3, interval: [0.5, 10.2], teamGames: 1623 }
 
 /** One ban phase: the bans a team makes before the first pick. */
 export const BAN_PHASE = 3
-/** A player with fewer proven champions than this before the series has little stage history: running dry means nothing. */
-export const ESTABLISHED = 5
+/**
+ * A player with less stage history than this in the role before the series (a rookie, a role swap) is never called
+ * dry: the rule pipeline/dry_pools.py measured, 15 stage games and five champions with two or more of them. A team the
+ * coach typed in has no stage counts, so its players need five champions in the pool.
+ */
+export const ESTABLISHED = { games: 15, proven: 5 }
 
 /** A team's five players with the proven champions each still has, game by game. */
 export function playersOver(pack: Pack, series: SeriesState, team: string, constraints: readonly Constraint[] = [], stage = PROVEN): PlayerRow[] {
@@ -55,8 +61,11 @@ export function playersOver(pack: Pack, series: SeriesState, team: string, const
     const shown = (champion: string): Shown | null => { const r = rows.get(champion); return r?.counts ? { champion, stage: r.stage } : null }
     const order = (a: Shown, b: Shown) => b.stage - a.stage || a.champion.localeCompare(b.champion)
     const proven = [...rows.values()].filter(r => r.counts).map(({ champion, stage: n }) => ({ champion, stage: n })).sort(order)
+    const typed = entry.pool.every(([, n, soloq]) => n === 0 && soloq === 0)
+    const stageGames = entry.pool.reduce((sum, [, n]) => sum + n, 0)
+    const established = typed ? proven.length >= ESTABLISHED.proven : stageGames >= ESTABLISHED.games && entry.pool.filter(([, n]) => n >= PROVEN).length >= ESTABLISHED.proven
     return [{
-      role, name: entry.name, proven,
+      role, name: entry.name, proven, established,
       gone: proven.flatMap(p => (gone.has(p.champion) ? [{ champion: p.champion, game: gone.get(p.champion)! }] : [])),
       games: inputs.map((inp, i) => {
         const list = inp.candidates[role] ?? []
@@ -76,7 +85,7 @@ export type DryPlayer = { role: Role; name: string; champions: Shown[] }
 export function dryPlayer(rows: readonly PlayerRow[], game: number, bans: number): DryPlayer | null {
   const thin = rows.flatMap(row => {
     const now = row.games[game - 1]
-    return now && !now.picked && row.proven.length >= ESTABLISHED && now.left.length > 0 && now.left.length <= Math.min(bans, BAN_PHASE) ? [{ row, left: now.left }] : []
+    return now && !now.picked && row.established && now.left.length > 0 && now.left.length <= Math.min(bans, BAN_PHASE) ? [{ row, left: now.left }] : []
   }).sort((a, b) => a.left.length - b.left.length || b.row.proven.length - a.row.proven.length)[0]
   return thin ? { role: thin.row.role, name: thin.row.name, champions: thin.left } : null
 }

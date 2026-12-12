@@ -4,7 +4,7 @@ import { bansWord } from '../core/call'
 import { ROLES } from '../core/pack'
 import { carriers, EVIDENCE, type Plan } from '../core/plans'
 import { mixOf } from '../core/builds'
-import { BAN_PHASE, ESTABLISHED, OFF_PROVEN, type PlayerRow } from '../core/players'
+import { BAN_PHASE, OFF_PROVEN, type PlayerRow } from '../core/players'
 import { ROLE_LABEL } from '../core/scout'
 import { Portrait } from './Portrait'
 
@@ -39,8 +39,8 @@ export function PlayerDetail({ player, side, team, other, game, now, usual, onTr
             : <><b>{left.length} of {player.proven.length}</b> proven champions {game > now ? 'left today' : 'left'}.{dry ? ` One ban phase from ${other} covers them all.` : ''}</>}
         {usual !== undefined && game > now && ` Usually ${usual} by the start of Game ${game}.`}
       </p>
-      {dry && player.proven.length >= ESTABLISHED && (
-        <p className="detail-worth">When a player this thin ends up off the proven champions, the other team wins {OFF_PROVEN.points} points more often <span className="muted">({OFF_PROVEN.teamGames.toLocaleString('en-US')} team-games since July 2025)</span>.</p>
+      {dry && player.established && (
+        <p className="detail-worth">When a player this thin ends up off the proven champions, the other team wins {OFF_PROVEN.points} points more often in an even game <span className="muted">(95% interval {OFF_PROVEN.interval[0]} to {OFF_PROVEN.interval[1]}, {OFF_PROVEN.teamGames.toLocaleString('en-US')} team-games since July 2025)</span>.</p>
       )}
       {left.length > 0 && (
         <div className="detail-block">

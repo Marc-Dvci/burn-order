@@ -78,7 +78,7 @@ export function SeriesView(props: Props) {
       <MatchHeader pack={pack} series={series} us={us} onOpenGame={props.onOpenGame} />
 
       <div className="context-strip">
-        <span title="2026 First Selection: the team that chooses first takes either the side or the first pick, and the other team gets the other choice"><b>{name(game.first)}</b> drafts first · <b>{name(game.blue)}</b> on blue</span>
+        <span title="2026 First Selection: the team that chooses first takes either the side or the first pick, and the other team gets the other choice"><b>{name(game.first)}</b> drafts first · <b>{name(game.blue)}</b> on blue{game.first !== game.blue && <span className="muted"> (2026 First Selection: side and first pick are chosen apart)</span>}</span>
         <span className="burned-count"><b>{lockouts.size}</b> champions burned by earlier games</span>
         {lockouts.size > 0 && (
           <span className="burned-strip" aria-label="Burned champions">

@@ -88,6 +88,36 @@ export function shares(tally: Tally): Outlook {
   }
 }
 
+/**
+ * The chance each later game is played and each team wins the series, exactly. A game's winner depends only on team
+ * strength and side, never on the draft, so these need no sampling: every ban or pick leaves them where they were.
+ */
+export function fate(pack: Pack, start: SeriesState): { reach: Record<number, number>; seriesWins: Record<string, number> } {
+  const [a, b] = start.teams
+  const reach: Record<number, number> = {}
+  const seriesWins: Record<string, number> = { [a]: 0, [b]: 0 }
+  const totalWeight = NEXT_GAME_SETUPS.reduce((sum, s) => sum + s.weight, 0)
+  const won = (score: Record<string, number>) => start.teams.find(t => score[t] > start.bestOf / 2)
+  const after = (score: Record<string, number>, number: number, winner: string, p: number) => {
+    const done = won(score)
+    if (done) { seriesWins[done] += p; return }
+    const loser = winner === a ? b : a
+    reach[number + 1] = (reach[number + 1] ?? 0) + p
+    for (const s of NEXT_GAME_SETUPS) playGame(score, number + 1, s.loserSide === 'blue' ? loser : winner, (p * s.weight) / totalWeight)
+  }
+  const playGame = (score: Record<string, number>, number: number, blue: string, p: number) => {
+    const red = blue === a ? b : a
+    const q = blueWins(pack, blue, red)
+    for (const [winner, w] of [[blue, q], [red, 1 - q]] as const) after({ ...score, [winner]: score[winner] + 1 }, number, winner, p * w)
+  }
+  const score = wins(start)
+  const game = current(start)
+  if (isOver(start)) seriesWins[won(score)!] = 1
+  else if (game.winner) after(score, start.games.length, game.winner, 1)
+  else playGame(score, start.games.length, game.blue, 1)
+  return { reach, seriesWins }
+}
+
 /** Play the rest of the series many times with the forecast for both teams, and count. */
 export function play(pack: Pack, start: SeriesState, rollouts = 400, seed = 7, onGame?: (series: SeriesState) => void): Tally {
   const random = rng(seed)
@@ -161,6 +191,10 @@ export function play(pack: Pack, start: SeriesState, rollouts = 400, seed = 7, o
       for (const c of seenLater[team]) out.laterGames[team][c] = (out.laterGames[team][c] ?? 0) + 1
     }
   }
+  // the series score and the games it reaches are exact, as counts out of this batch's rollouts so batches still add up
+  const exact = fate(pack, start)
+  out.reach = Object.fromEntries(Object.entries(exact.reach).map(([g, p]) => [g, p * rollouts]))
+  out.seriesWins = Object.fromEntries(Object.entries(exact.seriesWins).map(([t, p]) => [t, p * rollouts]))
   return out
 }
 

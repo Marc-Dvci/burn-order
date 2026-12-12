@@ -1,6 +1,6 @@
 import { depth, type BurnStep, type Greedy } from './burn'
 import type { BanPlan } from './openers'
-import { BAN_PHASE, ESTABLISHED, type DryPlayer, type PlayerRow } from './players'
+import { BAN_PHASE, type DryPlayer, type PlayerRow } from './players'
 
 /** The answers a staff reads first: what to ban, what to play, and what the order is worth. */
 export type Call = { headline: string; reason: string; champions: string[] }
@@ -15,7 +15,7 @@ const planOf = (short: string) => `the ${short.toLowerCase()} plan`
 export function runsDryFirst(rows: readonly PlayerRow[], typicalLeft: Record<number, Record<string, number>> | undefined, game: number) {
   const later = Object.keys(typicalLeft ?? {}).map(Number).filter(g => g > game).sort((a, b) => a - b)
   for (const g of later) {
-    const thin = rows.filter(r => r.proven.length >= ESTABLISHED).map(r => ({ row: r, left: typicalLeft![g][r.role] ?? 99 }))
+    const thin = rows.filter(r => r.established).map(r => ({ row: r, left: typicalLeft![g][r.role] ?? 99 }))
       .filter(x => x.left <= BAN_PHASE).sort((a, b) => a.left - b.left)[0]
     if (thin) return { row: thin.row, game: g, left: thin.left }
   }
@@ -26,7 +26,7 @@ export function runsDryFirst(rows: readonly PlayerRow[], typicalLeft: Record<num
 function thinnestLater(rows: readonly PlayerRow[], typicalLeft: Record<number, Record<string, number>> | undefined, game: number) {
   const last = Math.max(0, ...Object.keys(typicalLeft ?? {}).map(Number))
   if (last <= game) return null
-  return rows.filter(r => r.proven.length >= ESTABLISHED && typicalLeft![last][r.role] !== undefined).map(row => ({ row, game: last, left: typicalLeft![last][row.role] }))
+  return rows.filter(r => r.established && typicalLeft![last][r.role] !== undefined).map(row => ({ row, game: last, left: typicalLeft![last][row.role] }))
     .sort((a, b) => a.left - b.left)[0] ?? null
 }
 

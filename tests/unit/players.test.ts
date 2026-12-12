@@ -5,7 +5,7 @@ import { burnOrder, deepestFirst, depth, suggestAny, withOurBans } from '../../s
 import { augment, PROVEN, provenPool } from '../../src/core/library'
 import { bestBans } from '../../src/core/openers'
 import { outlookOf } from '../../src/core/outlook'
-import type { Pack } from '../../src/core/pack'
+import type { Pack, PoolRow } from '../../src/core/pack'
 import { PLANS } from '../../src/core/plans'
 import { dryPlayer, playersOver } from '../../src/core/players'
 import { act, burned, fromShowcase } from '../../src/core/series'
@@ -66,9 +66,23 @@ describe('the player one ban phase can finish', () => {
     expect(at(3, 5)).toBeNull()
   })
 
-  it('ignores a player with little stage history', () => {
-    const rows = playersOver(pack, fromShowcase(pack, 4, 0), fly).map(r => (r.role === 'support' ? { ...r, proven: r.proven.slice(0, 4) } : r))
-    expect(dryPlayer(rows, 4, 5)).toBeNull()
+  it('ignores a player with little stage history, by the rule the study measured', () => {
+    const rows = playersOver(pack, fromShowcase(pack, 4, 0), fly)
+    expect(rows.find(r => r.role === 'support')!.established).toBe(true)
+    expect(dryPlayer(rows.map(r => (r.role === 'support' ? { ...r, established: false } : r)), 4, 5)).toBeNull()
+    const withPool = (pool: PoolRow[]) => {
+      const pools = { ...pack.plans!.pools, [fly]: { ...pack.plans!.pools[fly], support: { ...pack.plans!.pools[fly].support!, pool } } }
+      return playersOver({ ...pack, plans: { ...pack.plans!, pools } }, fromShowcase(pack, 4, 0), fly).find(r => r.role === 'support')!.established
+    }
+    const real = pack.plans!.pools[fly].support!.pool
+    // four champions with two games or more is not enough, whatever the total
+    expect(withPool(real.filter(([, n]) => n >= 2).slice(0, 4).map(([c]) => [c, 9, 0]))).toBe(false)
+    // five champions with two games each is ten stage games: under the study's fifteen
+    expect(withPool(real.slice(0, 5).map(([c]) => [c, 2, 0]))).toBe(false)
+    expect(withPool(real.slice(0, 5).map(([c]) => [c, 3, 0]))).toBe(true)
+    // a team the coach typed in has no stage counts: five champions in the pool are enough
+    expect(withPool(real.slice(0, 5).map(([c]) => [c, 0, 0]))).toBe(true)
+    expect(withPool(real.slice(0, 4).map(([c]) => [c, 0, 0]))).toBe(false)
   })
 })
 

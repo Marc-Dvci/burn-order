@@ -69,6 +69,10 @@ every GRID game before the pack date, and a logistic model of blue-side wins on 
 fitted on the pre-game ratings (`team_strength` in `pipeline/pack.py`). The next game's side and
 draft order are drawn from what losers chose in 247 game changes of 2026 (red side 78%, first pick 58%).
 
+Because a winner depends only on team strength and side, the chance that each later game is played and that
+each team wins the series is computed exactly over every possible score (`fate`), not counted from the
+finishes: a ban or a pick never moves it.
+
 From the finishes it reads, for each team and champion, the share in which the team picks it later
 in this game and the share in which it picks it in this game or a later one. Each share is combined
 with league meta and calibrated (below).
@@ -182,7 +186,8 @@ The Scout view reads season aggregates from the pack:
 Fearless empties one player at a time. `src/core/players.ts` counts, for each of the ten players and each
 game, the **proven** champions still open: two or more stage games in the role in the 365 days before the
 series, not burned by an earlier game, not banned or taken in this one, plus any pick the coach adds. A player
-with fewer than three proven champions (a rookie, a role swap) keeps the whole pool. The board's numbers for
+who is not established (fewer than 15 stage games in the role, or fewer than five proven champions: a rookie, a role
+swap) keeps the whole pool and is never called dry: the same rule as the study below. The board's numbers for
 games ahead are the middle of 400 simulated finishes of the series (section 3): half of them leave the player
 at least that many.
 
@@ -279,7 +284,8 @@ other team's picks, with the team's own picks fixed. A plan is open if one champ
 different, meets every requirement. The number on the board is the fewest bans that close it: any
 set that closes a plan removes a champion from every open draft, so `bansToClose` branches on the
 champions of one open draft and deepens one ban at a time, bounded from above by the thinnest role or
-requirement and from below by drafts that share no champion (each needs a ban of its own). It is exact: `tests/python/test_plans.py` checks it against brute force, and
+requirement and from below by drafts that share no champion (each needs a ban of its own). It is exact: `tests/python/test_plans.py` checks it against brute force up to four bans on the shipped plans,
+`tests/unit/plans.bruteforce.property.test.ts` up to five (the most the board answers) on coach-written plans, and
 `tests/unit/plans.parity.test.ts` requires the browser to give Python's answer, closing set
 included, on 300 problems.
 
@@ -287,7 +293,8 @@ included, on 300 problems.
 
 Mean bans to close each plan (more than five counted as six, a closed plan as zero), by game of the
 series, over 345 GRID series since July 2025 with every player's proven pool as of the series date; team-games:
-Game 1: 649 · Game 2: 512 · Game 3: 308 · Game 4: 89 · Game 5: 32. Drafts run: share of 1,230 and 456 team-games whose five champions executed the plan.
+Game 1: 649 · Game 2: 512 · Game 3: 308 · Game 4: 89 · Game 5: 32 (a team-game counts when every role still has a proven
+champion). Drafts run: share of 1,230 and 456 team-games, every one with five known roles, whose five champions executed the plan.
 
 | Plan | Game 1 | Game 2 | Game 3 | Game 4 | Game 5 | Run in Games 1-2 | Run in Games 3-5 |
 |---|---|---|---|---|---|---|---|
@@ -361,7 +368,7 @@ match results.
 ### Who burns a team's plans
 
 `python -m pipeline.plan_eval --self-burn` measures, for every team-game from Game 2 on in the same
-GRID series as section 6, each plan's depth with nothing burned, with only the team's own earlier
+GRID series as section 7, each plan's depth with nothing burned, with only the team's own earlier
 picks burned, with only the opponent's, and with both. The depth lost is split between the two
 sides by the average of each side's effect added first and added second. A plan the team's pools
 cannot run even with nothing burned is left out, which is why the cell counts below are not eight per

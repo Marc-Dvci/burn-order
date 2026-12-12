@@ -7,7 +7,7 @@ import { explain, rankOf } from '../../src/core/explain'
 import { forecast, openRoles } from '../../src/core/forecast'
 import type { Pack } from '../../src/core/pack'
 import { act, decision, fromShowcase, record, unavailable, undo } from '../../src/core/series'
-import { NEXT_GAME_SETUPS, rng, simulate } from '../../src/core/simulate'
+import { blueWins, fate, NEXT_GAME_SETUPS, rng, simulate } from '../../src/core/simulate'
 
 const pack = packJson as unknown as Pack
 const start = fromShowcase(pack, 4, 0)
@@ -47,6 +47,27 @@ describe('series simulation', () => {
     expect(outlook.reach[5]).toBeGreaterThan(0.25)
     expect(outlook.reach[5]).toBeLessThan(0.75)
     expect(NEXT_GAME_SETUPS.reduce((s, x) => s + x.weight, 0)).toBe(247)
+  })
+
+  it('computes the series score exactly, so a ban never moves it', () => {
+    const exact = fate(pack, start)
+    expect(exact.seriesWins[us] + exact.seriesWins[them]).toBeCloseTo(1, 12)
+    // from 2-1 the series ends in Game 4 or reaches Game 5: Game 5 is played exactly when Cloud9 lose Game 4
+    const game = start.games.at(-1)!
+    const red = start.teams.find(t => t !== game.blue)!
+    const blueWin = blueWins(pack, game.blue, red)
+    expect(exact.reach[5]).toBeCloseTo(game.blue === us ? 1 - blueWin : blueWin, 12)
+    expect(outlook.reach[5]).toBeCloseTo(exact.reach[5], 12)
+    const later = fromShowcase(pack, 4, 7)
+    expect(simulate(pack, later, 40, 3).seriesWins).toEqual(simulate(pack, start, 40, 11).seriesWins)
+    // a sampled count of the same quantity agrees with the exact one
+    let reached = 0
+    const random = rng(4)
+    for (let i = 0; i < 20000; i++) if (random() >= blueWin === (game.blue === us)) reached++
+    expect(Math.abs(reached / 20000 - exact.reach[5])).toBeLessThan(0.015)
+    const fromStart = fate(pack, fromShowcase(pack, 1, 0))
+    expect(fromStart.reach[4]! + 0).toBeGreaterThan(fromStart.reach[5]!)
+    expect(fromStart.seriesWins[us] + fromStart.seriesWins[them]).toBeCloseTo(1, 12)
   })
 })
 

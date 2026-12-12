@@ -175,7 +175,7 @@ export function PlansView(props: Props) {
           </label>
         </section>
       </div>
-      <p className="method-note">Proven means {proven === 1 ? 'played' : `${proven} or more games`} on stage in the past year. Plans are measured on {TRAIT_SOURCE.games.toLocaleString('en-US')} high-elo ranked games and checked on pro games.</p>
+      <p className="method-note">Proven means {proven === 1 ? 'played' : `${proven} or more games`} on stage in the past year. Plans are measured on {TRAIT_SOURCE.games.toLocaleString('en-US')} high-elo ranked games; every need says where its evidence comes from.</p>
     </div>
   )
 }

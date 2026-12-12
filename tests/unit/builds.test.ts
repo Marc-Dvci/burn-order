@@ -26,5 +26,5 @@ describe('the damage mix of a draft', () => {
 })
 
 it('the win-rate figure the app quotes is the one in docs/dry-pools.json', () => {
-  expect(OFF_PROVEN).toEqual({ points: study.offProvenPicks.points, teamGames: study.offProvenPicks.teamGames })
+  expect(OFF_PROVEN).toEqual({ points: study.offProvenPicks.points, interval: study.offProvenPicks.pointsInterval, teamGames: study.offProvenPicks.teamGames })
 })
