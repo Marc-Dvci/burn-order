@@ -220,13 +220,13 @@ def slim(match: dict[str, Any]) -> dict[str, Any]:
 
 def collect(riot: Path = RIOT, big: set[int] | None = None) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Every player row of every distinct ranked game. Timelines are read one at a time and dropped."""
-    big = big if big is not None else legendary_items()
+    items: set[int] = big if big is not None else legendary_items()
     rows: list[dict[str, Any]] = []
     seen: set[str] = set()
     stats = {"games": 0, "with_timeline": 0}
 
-    def add(match: dict[str, Any], timeline: dict[str, Any] | None) -> None:
-        got = participant_features(match, timeline, big)
+    def add(game: dict[str, Any], timeline: dict[str, Any] | None) -> None:
+        got = participant_features(game, timeline, items)
         if got:
             stats["games"] += 1
             stats["with_timeline"] += timeline is not None

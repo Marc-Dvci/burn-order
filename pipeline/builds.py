@@ -74,7 +74,7 @@ def main() -> None:
     seen: set[str] = set()
 
     def matches() -> Iterable[dict[str, Any]]:
-        for path in sorted(RIOT.glob("*matches*.jsonl.gz")):
+        for path in sorted(RIOT.glob("*matches*.jsonl.gz"), key=str):
             for m in read_jsonl(path):
                 if m.get("id") and m["id"] not in seen:
                     seen.add(m["id"])

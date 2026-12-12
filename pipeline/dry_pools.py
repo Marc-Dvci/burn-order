@@ -129,13 +129,13 @@ def fearless_series(games: Iterable[Game], since: str = SINCE) -> list[list[Game
             by_match[g.match].append(g)
     out = []
     for series in by_match.values():
-        series.sort(key=lambda g: g.number)
-        picks = [c for g in series for s in g.sides.values() for _, c in s.players.values()]
+        series.sort(key=lambda game: game.number)
+        picks = [c for game in series for s in game.sides.values() for _, c in s.players.values()]
         if (
             series[0].when[:10] >= since
             and len(series) >= 2
-            and [g.number for g in series] == list(range(1, len(series) + 1))
-            and len({frozenset(g.sides) for g in series}) == 1
+            and [game.number for game in series] == list(range(1, len(series) + 1))
+            and len({frozenset(game.sides) for game in series}) == 1
             and len(picks) == len(set(picks))
         ):
             out.append(series)
@@ -262,8 +262,8 @@ def late_use(rows: Sequence[Thin]) -> dict[str, Any]:
 
 def report(rows: Sequence[Thin], fearless: int | None = None) -> dict[str, Any]:
     def share(chosen: Sequence[Thin]) -> dict[str, Any]:
-        thin = [r for r in chosen if r.left <= BAN_PHASE]
-        return {"teamGames": len(chosen), "thin": len(thin), "share": round(len(thin) / len(chosen), 3) if chosen else None}
+        few = [r for r in chosen if r.left <= BAN_PHASE]
+        return {"teamGames": len(chosen), "thin": len(few), "share": round(len(few) / len(chosen), 3) if chosen else None}
 
     numbers = sorted({r.number for r in rows})
     thin = [r for r in rows if r.left <= BAN_PHASE]
