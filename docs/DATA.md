@@ -55,7 +55,8 @@ first legendary item, and Riot's per-game challenges (crowd control, healing and
 allies, share of the team's damage taken and dealt, skill shots landed, lane lead, plates). Each
 champion-role mean is shrunk towards the role average by 40 games of evidence, then ranked among
 champion-roles with 40 games or more. `pipeline/pools.py` builds each player's pool as of the
-pack date; `pipeline/plan_eval.py` writes the checks in `docs/plan-evaluation.json`.
+pack date; `pipeline/plan_eval.py` writes the checks in `docs/plan-evaluation.json`, and `pipeline/dry_pools.py` the
+study of players running out of proven champions in `docs/dry-pools.json`.
 
 `pipeline/library.py` builds the league library. A team's lineup is the five players of its most
 recent game (a role missing there falls back on the team's most frequent player in it); a player's
@@ -78,6 +79,7 @@ The licence forbids redistributing the data. The repository and the live app hol
 - `tests/fixtures/parity.json`: forecasts for the 100 actions of that same showcase series;
 - `src/data/traits.json` and `src/data/plans.json`: champion trait percentiles and the plan library;
 - `public/data/library.json`: the league library of rosters and pools from Leaguepedia (`python -m pipeline.library`);
+- `public/data/showcase-outlooks.json`: the simulated outlooks of that showcase series before each of its games (`npm run data:outlooks`);
 - `tests/fixtures/plans-parity.json`: 300 plan problems with the Python engine's answers;
 - `docs/*.json`: evaluation summaries.
 
@@ -95,8 +97,10 @@ npm run data
 
 ## Champion images
 
-Portraits load from Riot Games' Data Dragon CDN (version in `src/data/ddragon.json`) and are
-cached by the service worker after the first view. Burn Order isn't endorsed by Riot Games and
+Portraits come from Riot Games' Data Dragon (version in `src/data/ddragon.json`). `scripts/portraits.py`
+packs them into one sheet, `public/portraits.webp`, so a view loads one image instead of a hundred and the
+app works offline from its first visit. They are Riot Games' property and are not covered by this
+repository's licence. Burn Order isn't endorsed by Riot Games and
 doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or
 managing Riot Games properties. Riot Games, and all associated properties are trademarks or
 registered trademarks of Riot Games, Inc.

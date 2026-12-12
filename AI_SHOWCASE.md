@@ -13,7 +13,8 @@ it went into the repository.
 | Qodana's findings in the pipeline | Junie CLI | 30.0 min | USD 0.59 | 14 findings fixed; Qodana's own linter reports none |
 | Property tests and review of the burn order, shared preps and the library merge | Junie CLI | 11.1 min | USD 1.03 | 31 properties; 3 bugs fixed, 1 confirmed by turning its property red without the fix; 2 more reported and fixed by me |
 | Qodana's findings in the plan code, and tests for the data readers | Junie CLI | 3.8 min | USD 0.28 | 26 findings fixed; pipeline coverage 82% to 91%; plan fixture and league library byte-identical |
-| **Seven sessions** | | **74.5 min** | **USD 2.96** | |
+| The ban what-if: which three bans take most from a team's plans | Junie CLI, in its own Git worktree | 17.5 min | USD 1.77 | A new engine module with a brute-force oracle: 25 tests, 3 mutations caught; simplified by me afterwards against the same tests |
+| **Eight sessions** | | **92.0 min** | **USD 4.73** | |
 
 ## The setup
 
@@ -152,6 +153,26 @@ new data readers had no tests. Junie fixed the findings with renames and annotat
 readers of Leaguepedia scoreboards and ranked games, on small files written in a temporary folder. Coverage is
 91%. I regenerated the plan parity fixture and the league library afterwards: both are byte-identical.
 
+## Session 8: the ban what-if
+
+A coach has three bans in the opening phase and eight plans to worry about, and one champion can hold up
+several of them. I gave Junie that question as a feature to build from a specification: the two functions and
+their types, how sets are compared and how ties break, a time budget (the showcase's first game in under 1.5
+seconds), and the tests that decide whether it is right. The main one is an oracle: on small random pools, the
+search must give the same answer as trying every possible set of bans. Junie worked in its own Git worktree
+while I rewrote the plan engine in the main one.
+
+It wrote `src/core/openers.ts` and two test files: 25 tests, among them agreement with the board's own engine
+for every plan of both teams in all five games, the oracle, "each extra ban lowers a plan by at most one", and
+the same answer when the pools are shuffled. It then broke its own code three ways (ignoring picked champions,
+dropping the weights, dropping the tie-break), and a test failed each time.
+
+To meet the time budget on the engine it had, Junie added an index that counted every possible draft in one
+pass. My rewrite of the engine then made the index unnecessary: I asked Junie to remove it, it compared both
+versions on 100 random problems, kept part of it for speed and reported the timings. When the boards moved to
+proven champions only, the pools became small enough to drop the rest, and I did that by hand. The file went
+from 222 lines to 121 and Junie's 25 tests passed unchanged, which is what they were for.
+
 ## PyCharm's inspector and Qodana
 
 PyCharm's command-line inspector ran the project's inspection profile (then named `Fogless`) over the Python pipeline. It found names shadowed
@@ -164,6 +185,8 @@ component used, and I removed them.
 
 ## What I keep from this
 
+- A specification with an oracle beats a description. Junie's search was rewritten twice after it was delivered,
+  once by Junie and once by me, and the brute-force test decided each time whether the rewrite was right.
 - The rules file comes first. Every session opened by reading it, and no session edited a file it marks as
   generated.
 - Reviewing and fixing work best as separate sessions. A read-only review gave me findings to confirm on the

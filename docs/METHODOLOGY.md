@@ -1,14 +1,15 @@
 # Methodology
 
-Burn Order answers five questions a coaching staff asks before and during a Fearless series:
+Burn Order answers six questions a coaching staff asks before and during a Fearless series:
 
-1. What does this opponent repeat in the draft?
-2. How does their draft change in Games 3 to 5, when the champions played earlier are gone for both teams?
-3. Given everything burned so far, what should we ban this game, and what should we take before they can?
-4. Which of our game plans, and of theirs, survive Fearless, and how many bans does each take to close?
-5. In what order should we spend our plans, when every pick we make burns a champion we might need later?
+1. Which of their players is running out of champions, and which bans finish the job?
+2. Which of our game plans, and of theirs, survive Fearless, and how many bans does each take to close?
+3. In what order should we spend our plans, when every pick we make burns a champion we might need later?
+4. At this slot of the draft, what should we ban or take?
+5. What does this opponent repeat in the draft?
+6. How does their draft change in Games 3 to 5, when the champions played earlier are gone for both teams?
 
-Every number comes from code over GRID's official match feeds. There is no language model in the product.
+Every number comes from code over GRID's official match feeds, Leaguepedia's scoreboards and ranked games. There is no language model in the product.
 
 ## 1. From feeds to games
 
@@ -177,13 +178,60 @@ The Scout view reads season aggregates from the pack:
   12 by 12 map grid. These are descriptive with counts. On held-out 2026 games, team-specific jungle
   positions at 3:15 predicted no better than the league norm, so the map reports what happened.
 
-## 5. One model in two languages
+## 5. Whose pool runs dry
+
+Fearless empties one player at a time. `src/core/players.ts` counts, for each of the ten players and each
+game, the **proven** champions still open: two or more stage games in the role in the 365 days before the
+series, not burned by an earlier game, not banned or taken in this one, plus any pick the coach adds. A player
+with fewer than three proven champions (a rookie, a role swap) keeps the whole pool. The board's numbers for
+games ahead are the middle of 400 simulated finishes of the series (section 3): half of them leave the player
+at least that many.
+
+When an established player of the other team is down to as many proven champions as you have bans, up to one
+ban phase, the app says so first. In the showcase series that player is FlyQuest's support: Cryogen starts
+the series with 8 proven champions and has 7, 5, 3 and 1 left when Games 2 to 5 begin.
+
+### How often it happens, and what it is worth
+
+`python -m pipeline.dry_pools` measures this on every complete Fearless series on Leaguepedia since July 2025,
+all leagues: 4,736 series in which no champion is picked twice. It reads established players only (15 or
+more stage games in the role and five or more proven champions before the series) and takes the thinnest player
+of each team when the draft starts (`docs/dry-pools.json`).
+
+| Teams with a player on three proven champions or fewer | Game 1 | Game 2 | Game 3 | Game 4 | Game 5 |
+|---|---|---|---|---|---|
+| All leagues | 0% (0 of 8,224) | 3% (250 of 8,230) | 15% (670 of 4,453) | 30% (411 of 1,372) | 50% (292 of 587) |
+| LCK, LPL, LEC, LCS, LTA and international events | 0% (0 of 2,047) | 1% (14 of 2,047) | 4% (50 of 1,193) | 12% (41 of 351) | 24% (35 of 147) |
+
+In Games 3 to 5 such a player has 2.47 proven champions left on average; the other team bans
+0.44 of them, and bans them all 6% of the time.
+
+Does it matter? For these team-games in Games 2 to 5 (1,623, from 942 series), the player ends up on a
+champion that is not proven 59% of the time. A logistic regression of the other team's win on the Elo
+difference (from every Leaguepedia result since January 2025), the side and that fact gives +0.21 log-odds (95%
+interval +0.02 to +0.41, resampling series): +5.3 points of win rate in an even game (+0.5 to +10.2).
+The test, its sample and its controls were written down before it was first run, on real series, with team
+strength and side accounted for.
+
+### The bans to make
+
+`src/core/openers.ts` answers the joint question of a ban phase. For any set of bans it recounts every plan of
+the other team (section 7): the bans it still needs to close, and the share of its drafts that are gone. The
+best three are found by trying every trio of the ten champions that hurt most alone; a set is better when it
+takes more depth, each plan weighted by how often the team runs it at this stage of a series, then when it
+removes more drafts. `tests/unit/openers.property.test.ts` compares the search with brute force over every set
+on small pools. On your turn in the draft, `src/core/moves.ts` orders your bans by how much of the opponent's
+game they touch (the chance they pick the champion, joined with how far it thins each plan they run, less what
+it costs the plan you filed) and your picks by how safe they leave that plan from the bans the other team still
+has, the needs they fill, and whether a later filed plan hangs on the champion.
+
+## 6. One model in two languages
 
 The browser recomputes the forecast from the pack with the same features. `pipeline/parity.py`
 writes Python's probabilities for all 100 showcase decisions, and `tests/unit/parity.test.ts`
 requires the browser to give the same ranking and probabilities to nine decimal places.
 
-## 6. Game plans: what Fearless really burns
+## 7. Game plans: what Fearless really burns
 
 A coach drafts a plan, not a list of champions: play through mid and jungle, protect the carry, pick
 and catch. Fearless removes champions, and the plan board measures what that does to each plan of
@@ -213,51 +261,52 @@ seconds, box scores), with 95% intervals from resampling whole series
 
 | Trait | Role | r | 95% interval | Pro player-games |
 |---|---|---|---|---|
-| Time out of lane, 3:00 to 10:00 | Mid | 0.40 | 0.34 to 0.46 | 870 |
-| Time out of lane, 3:00 to 10:00 | Support | 0.44 | 0.39 to 0.49 | 869 |
-| Alone in an enemy side lane, 14:00 to 25:00 | Top | 0.25 | 0.21 to 0.30 | 870 |
-| Share of the team's damage taken | Top / Jungle / Mid / Support / Bot | 0.73 / 0.57 / 0.70 / 0.66 / 0.49 | 0.45 to 0.76 | 4,348 |
-| First legendary item (earlier is higher) | Top / Jungle / Mid / Bot | 0.30 / 0.30 / 0.18 / 0.23 | 0.11 to 0.36 | 3,479 |
-| Jungler on the top half, 3:00 to 10:00 | Jungle | 0.04 | −0.03 to 0.12 | 870 |
+| Time out of lane, 3:00 to 10:00 | Mid | 0.40 | 0.35 to 0.46 | 870 |
+| Time out of lane, 3:00 to 10:00 | Support | 0.43 | 0.38 to 0.48 | 869 |
+| Alone in an enemy side lane, 14:00 to 25:00 | Top | 0.25 | 0.20 to 0.29 | 870 |
+| Share of the team's damage taken | Top / Jungle / Mid / Support / Bot | 0.73 / 0.57 / 0.71 / 0.66 / 0.48 | 0.44 to 0.76 | 4,349 |
+| First legendary item (earlier is higher) | Top / Jungle / Mid / Bot | 0.29 / 0.29 / 0.18 / 0.21 | 0.11 to 0.35 | 3,480 |
+| Jungler on the top half, 3:00 to 10:00 | Jungle | 0.03 | −0.05 to 0.11 | 870 |
 
 Jungle pathing does not follow the champion, so the board leaves it to the team.
 
 ### Open, closed, and the bans that close a plan
 
-For one team at one moment, each role's candidates are the player's pool (stage games in the year
-before, every league on Leaguepedia, and three or more ranked games in the role in the 60 days
-before) minus the champions burned by earlier games of the series, minus this game's bans and the
+For one team at one moment, each role's candidates are the player's proven champions (two or more stage
+games in the role in the year before, every league on Leaguepedia; the app can also count every stage pick, or
+ask for three games) minus the champions burned by earlier games of the series, minus this game's bans and the
 other team's picks, with the team's own picks fixed. A plan is open if one champion per role, all
 different, meets every requirement. The number on the board is the fewest bans that close it: any
 set that closes a plan removes a champion from every open draft, so `bansToClose` branches on the
-champions of one open draft and deepens one ban at a time, bounded by the thinnest role or
-requirement. It is exact: `tests/python/test_plans.py` checks it against brute force, and
+champions of one open draft and deepens one ban at a time, bounded from above by the thinnest role or
+requirement and from below by drafts that share no champion (each needs a ban of its own). It is exact: `tests/python/test_plans.py` checks it against brute force, and
 `tests/unit/plans.parity.test.ts` requires the browser to give Python's answer, closing set
 included, on 300 problems.
 
 ### Fearless burns plans
 
 Mean bans to close each plan (more than five counted as six, a closed plan as zero), by game of the
-series, over 345 GRID series since July 2025 with every player's pool found; team-games: Game 1: 649 · Game 2: 512 · Game 3: 308 · Game 4: 89 · Game 5: 33.
-Drafts run: share of 1230 and 456 team-games whose five champions executed the plan.
+series, over 345 GRID series since July 2025 with every player's proven pool as of the series date; team-games:
+Game 1: 649 · Game 2: 512 · Game 3: 308 · Game 4: 89 · Game 5: 32. Drafts run: share of 1,230 and 456 team-games whose five champions executed the plan.
 
 | Plan | Game 1 | Game 2 | Game 3 | Game 4 | Game 5 | Run in Games 1-2 | Run in Games 3-5 |
 |---|---|---|---|---|---|---|---|
-| Mid-jungle | 5.1 | 4.5 | 3.9 | 3.3 | 2.5 | 14% | 15% |
-| Topside | 4.7 | 4.5 | 4.0 | 3.7 | 3.1 | 22% | 25% |
-| Front to back | 5.0 | 4.7 | 4.0 | 3.8 | 3.1 | 17% | 18% |
-| Engage | 5.9 | 5.9 | 5.8 | 5.5 | 4.7 | 49% | 52% |
-| Pick | 5.1 | 4.4 | 3.7 | 3.0 | 2.0 | 18% | 20% |
-| Split | 4.5 | 4.3 | 4.0 | 3.7 | 2.9 | 14% | 20% |
-| Poke | 5.7 | 5.5 | 4.9 | 4.4 | 3.6 | 15% | 17% |
-| Early | 5.4 | 5.2 | 4.8 | 4.3 | 3.8 | 5% | 7% |
-| **Plans needing 3+ bans (of 8)** | **7.5** | **7.4** | **6.8** | **6.3** | **5.0** | | |
+| Mid-jungle | 4.0 | 3.4 | 2.8 | 2.2 | 1.6 | 22% | 23% |
+| Topside | 4.8 | 4.1 | 3.2 | 2.8 | 2.0 | 50% | 35% |
+| Front to back | 4.7 | 4.2 | 3.6 | 3.2 | 2.5 | 26% | 25% |
+| Engage | 5.8 | 5.6 | 5.1 | 4.4 | 3.3 | 50% | 52% |
+| Pick | 5.2 | 4.3 | 3.4 | 2.5 | 1.4 | 23% | 27% |
+| Split | 3.3 | 3.0 | 2.7 | 2.4 | 1.9 | 12% | 17% |
+| Poke | 5.2 | 4.6 | 3.8 | 3.1 | 2.3 | 20% | 17% |
+| Early | 3.8 | 3.3 | 2.7 | 2.3 | 1.9 | 3% | 4% |
+| **Plans needing 3+ bans (of 8)** | **7.2** | **6.6** | **5.4** | **4.3** | **2.6** | | |
+| Plans already closed | 0% | 1% | 2% | 4% | 12% | | |
 
-Plans built on one role thin fastest, because one player's pool carries them. Games that reach
-Game 5 are not a random sample of series, so the table describes what Fearless did to these teams,
-not a causal effect of game number.
+Games that reach Game 5 are not a random sample of series, so the table describes what Fearless did to these
+teams, not a causal effect of game number. Counting every champion with a single stage game instead, the plans
+needing three or more bans go from 7.7 of 8 in Game 1 to 5.4 in Game 5 (`everyStagePick` in the same file).
 
-## 7. The burn order
+## 8. The burn order
 
 Under hard Fearless a team's own picks burn too: the five champions that execute Game 2's plan are
 gone for Games 3 to 5. The burn order (`src/core/burn.ts`) plays a filed order forward from the
@@ -274,14 +323,16 @@ first game still ahead.
   the likeliest of those as burned, as many as the team picks on average by then.
 - **What each draft costs.** For every filed game, the later games are played forward again without
   its draft burned; a later game that is deeper without it lists the champions it lost ("Takes
-  Taliyah from Game 2: mid-jungle 5 → 4"). The bans to close come from the same exact search as the
+  Taliyah from Game 2: mid-jungle 4 → 3"). The bans to close come from the same exact search as the
   board.
 - **The suggestion.** Orders are scored by their weakest game's bans to close (more than five counts
   as six), then by the total, then by the drafts left (the sum of log10 of each game's draft count).
-  The search fixes a bar, starting at the best the weakest game could reach without planned burns,
-  and walks the games depth-first, trying first the plans that thin most by the last game, so
-  fragile plans are spent early and deep ones kept; each bar gets 500 plan checks. By default each
-  plan is used once.
+  The search walks the games depth-first, trying first the plans that thin most by the last game, so
+  fragile plans are spent early and deep ones kept. It sets a bar on the weakest game, starting at the
+  best it could reach without planned burns, and lowers it one ban at a time until orders are found,
+  then once more, with 700 plan checks for each bar. The 30 best orders, and the order a staff gets by
+  playing its deepest plan first, are then played forward exactly as the app shows them, with each draft
+  steered, and the best of those is suggested. By default each plan is used once.
 
 Tests: `tests/unit/burn.test.ts` checks that no champion is drafted twice, that a later game equals
 the engine run on the thinned pools, the cost of each draft on the showcase, that the suggestion
@@ -293,16 +344,16 @@ fills every game ahead and is never weaker than a repeated single plan.
 pair of the 20 GRID teams with pools: a best-of-5 from Game 1, the other team's likely burns from 120
 simulated finishes, each order played forward by the same `burnOrder` (`docs/burn-check.json`).
 
-| 380 matchups | Weakest game: mean bans to close | Total over five games | Games one ban phase closes | Median drafts left in the weakest game |
+| 380 matchups | Weakest game: mean bans to close | Total over five games | Games one or two bans close | Median drafts left in the weakest game |
 |---|---|---|---|---|
-| Suggested (each plan once) | **5.5** | 29.3 | 0.00 | 36,135 |
-| Best plan now: each game files the deepest plan left | 4.3 | 27.5 | 0.03 | 22,608 |
-| One plan: the deepest in Game 1, every game | 4.8 | 28.0 | 0.15 | 30,510 |
-| Random order of five different plans (mean of five) | 3.0 | 24.2 | 0.37 | 41,815 |
+| Suggested (each plan once) | **3.6** | 24.1 | 0.41 | 4,080 |
+| Best plan now: each game files the deepest plan left | 2.7 | 22.4 | 0.62 | 2,754 |
+| One plan: the deepest in Game 1, every game | 2.7 | 22.6 | 0.84 | 2,576 |
+| Random order of five different plans (mean of five) | 1.9 | 18.5 | 1.25 | 3,073 |
 
-Matchup by matchup, the suggested order's weakest game is deeper than "best plan now" in 285, equal
-in 92 and shallower in 3; against "one plan" (which may repeat a plan) deeper in 145, equal in 187
-and shallower in 48. Spending the best plan first is what a staff does without the tool, and it
+Matchup by matchup, the suggested order's weakest game is deeper than "best plan now" in 252, equal
+in 123 and shallower in 5; against "one plan" (which may repeat a plan) deeper in 213, equal in 130
+and shallower in 37. Spending the best plan first is what a staff does without the tool, and it
 leaves the deciding games thinnest. The measure is the board's own (bans to close with the orders' drafts
 and the likely burns counted), so this shows the search does what it claims; it is not a check against
 match results.
@@ -318,11 +369,11 @@ team-game.
 
 | From Game 2, 277 series | Plan cells | Bans-to-close lost | Own picks' share | Pushed within one ban phase | Own picks alone did it | Opponent alone did it |
 |---|---|---|---|---|---|---|
-| Game 2 | 4,072 | 1,423 | 51% | 101 | 42 | 37 |
-| Game 3 | 2,450 | 2,015 | 52% | 215 | 55 | 45 |
-| Game 4 | 709 | 923 | 54% | 130 | 34 | 26 |
-| Game 5 | 259 | 505 | 54% | 84 | 21 | 16 |
-| **All** | **7,490** | **4,866** | **52%** (50.8% to 53.3%, 95%, resampling series) | **530** | **152** | **124** |
+| Game 2 | 4,074 | 2,180 | 53% | 287 | 107 | 92 |
+| Game 3 | 2,452 | 2,840 | 53% | 533 | 168 | 115 |
+| Game 4 | 710 | 1,283 | 53% | 270 | 75 | 40 |
+| Game 5 | 260 | 648 | 52% | 146 | 32 | 20 |
+| **All** | **7,496** | **6,951** | **53%** (51.9% to 54.1%, 95%, resampling series) | **1,236** | **382** | **267** |
 
 A team's own picks take a little more than half of what Fearless burns from its plans, and slightly
 more as the series goes on. That is the case for planning the order: half of the burning is a
@@ -330,7 +381,7 @@ decision the team makes itself. "Pushed within one ban phase" counts plans that 
 with nothing burned and fewer than 3 with both teams' earlier picks burned; the last two columns count
 those where one side's picks alone were enough to do it.
 
-## 8. The league library and the coach's own data
+## 9. The league library and the coach's own data
 
 The plan board needs only pools, traits and plans, so it works for any team with a pool. The league
 library (`pipeline/library.py`, [Data](DATA.md#plans-pools-and-solo-queue)) holds 512 teams from 62
