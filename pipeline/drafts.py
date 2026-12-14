@@ -145,7 +145,10 @@ def read_games(players: Iterable[Row], scoreboards: Iterable[Row], drafts: Itera
             if known and made is not None:
                 picks = [c for c in drafted[slot_of[n] or "1"] if c]
                 bans = [champion(made.get(f"Team{slot_of[n]}Ban{i}")) for i in range(1, 6)]
-            played: list[str] = [c for c in picks if c]
+            played: list[str] = []
+            for name in picks:
+                if name is not None:
+                    played.append(name)
             built[n] = Side(team, [sides[n][role][0] for role in ROLES], champions[n], bans, played)
         when = g["DateTime UTC"]
         out.append(

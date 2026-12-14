@@ -177,11 +177,14 @@ class AsOf:
         self.one, self.together, self.against = memory.one * kt, memory.together * kt, memory.against * kt
         seen = memory.roles.sum(axis=1, keepdims=True)
         self.share: Vector = np.where(seen > 0, memory.roles / np.maximum(seen, 1), 0.0)
-        self.priors: dict[str, dict[str, float]] = {
-            c: {ROLES[r]: float(self.share[i, r]) for r in range(5) if self.share[i, r] > 0}
-            for i, c in enumerate(memory.champions)
-            if seen[i, 0] > 0
-        }
+        self.priors: dict[str, dict[str, float]] = {}
+        for i, name in enumerate(memory.champions):
+            if seen[i, 0] > 0:
+                played: dict[str, float] = {}
+                for r, role in enumerate(ROLES):
+                    if self.share[i, r] > 0:
+                        played[role] = float(self.share[i, r])
+                self.priors[name] = played
         self.flex = ((self.share >= 0.15).sum(axis=1) > 1).astype(float)
         self.base: dict[tuple[str, int, int], Vector] = {}
         self.pools: dict[str, Vector] = {}
