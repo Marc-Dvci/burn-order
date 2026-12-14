@@ -1,5 +1,6 @@
 import { ROLES, type Kind, type Role, type Showcase, type ShowcaseGame } from './pack'
-import type { LibraryPlayer, LibraryTeam } from './library'
+import { POOL_CAP, type LibraryPlayer, type LibraryTeam } from './library'
+import { POOL_DAYS } from './report'
 import { ORDER } from './series'
 
 /**
@@ -13,10 +14,6 @@ export const WIKI_API = 'https://lol.fandom.com/api.php'
 export const WIKI_SOURCE = 'Leaguepedia' as const
 /** Rows per Cargo page, the API's ceiling for anonymous reads. */
 const PAGE = 500
-/** A player's pool keeps the champions played most, as in the league library. */
-export const POOL_CAP = 20
-/** Days of stage games behind a pool, as in the league library. */
-export const POOL_DAYS = 365
 /** A missing ban (a team let the timer run out) keeps its slot in the draft. */
 export const NO_BAN = 'No ban'
 
@@ -236,7 +233,7 @@ export function teamFrom(name: string, league: string, lineup: Partial<Record<Ro
     players[role] = { name: displayName(link), games: inRole, pool: championPool(rows, link, role) }
   }
   const games = Math.max(0, ...Object.values(players).map(p => p!.games))
-  return { id: wikiTeamId(name, asOf), name: displayName(name), league, region: '', games, last: asOf, players, source: WIKI_SOURCE, asOf }
+  return { id: wikiTeamId(name, asOf), name: displayName(name), league, region: '', games, last: asOf, players, source: WIKI_SOURCE, asOf, ...(displayName(name) === name ? {} : { wiki: name }) }
 }
 
 /** For each team, the player who played each role most in a set of games, the earliest game breaking ties. */

@@ -236,7 +236,8 @@ function isTeam(value: unknown): value is LibraryTeam {
   if (!isRecord(value) || typeof value.id !== 'string' || typeof value.name !== 'string' || typeof value.league !== 'string'
     || typeof value.region !== 'string' || typeof value.games !== 'number' || !Number.isFinite(value.games)
     || typeof value.last !== 'string' || (value.custom !== undefined && value.custom !== true) || !isRecord(value.players)
-    || (value.source !== undefined && value.source !== WIKI_SOURCE) || (value.asOf !== undefined && typeof value.asOf !== 'string')) return false
+    || (value.source !== undefined && value.source !== WIKI_SOURCE) || (value.asOf !== undefined && typeof value.asOf !== 'string')
+    || (value.wiki !== undefined && typeof value.wiki !== 'string')) return false
   return Object.values(value.players).every(player => isRecord(player) && typeof player.name === 'string'
     && typeof player.games === 'number' && Number.isFinite(player.games) && Array.isArray(player.pool)
     && player.pool.every(row => Array.isArray(row) && row.length === 2 && typeof row[0] === 'string' && typeof row[1] === 'number' && Number.isFinite(row[1])))

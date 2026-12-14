@@ -21,7 +21,7 @@ from pipeline.pools import LP_ROLE, STAGE_DAYS, player_key
 
 ROOT = Path(__file__).resolve().parents[1]
 BULK = ROOT / ".cache" / "bulk" / "leaguepedia"
-DEFAULT_OUT = ROOT / "public" / "data" / "library.json"
+DEFAULT_OUT = ROOT / "tests" / "fixtures" / "library.json"
 ROLES = ("top", "jungle", "mid", "bot", "support")
 MIN_GAMES = 10
 POOL_CAP = 20

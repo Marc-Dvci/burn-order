@@ -4,7 +4,8 @@ import type { LibraryTeam } from '../../src/core/library'
 import { ROLES, type Kind } from '../../src/core/pack'
 import { asShared, decodeShared, emptyPrep, emptyStore, encodeShared, keepLoaded, RECORDS_KEPT, type Shared, type Store } from '../../src/core/prep'
 import { ORDER } from '../../src/core/series'
-import { cargo, championPool, draftOf, LIVE_HOURS, matchOf, NO_BAN, POOL_CAP, type StageRow, type WikiRecord, type WikiRow } from '../../src/core/wiki'
+import { POOL_CAP } from '../../src/core/library'
+import { cargo, championPool, draftOf, LIVE_HOURS, matchOf, NO_BAN, type StageRow, type WikiRecord, type WikiRow } from '../../src/core/wiki'
 
 const seed = 20261214
 const runs = { seed, numRuns: 200 }

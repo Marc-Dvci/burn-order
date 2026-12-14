@@ -14,11 +14,13 @@ series counts as Fearless when it is complete, has the same two teams throughout
 4. Format: how many complete multi-game series follow hard Fearless (no champion twice in the series), per-team
    Fearless (no team repeats its own champion) or neither.
 
+``--openings`` writes every team-game of 1 whose thinnest player is that thin, with the champions left and what the other
+team did about them, to tests/fixtures/openings.json: the browser finds the same ones (``src/core/openings.ts``).
 ``--sensitivity`` runs 1 to 3 again under seven definitions of proven and established and writes
 docs/dry-pools-sensitivity.json.
 
 Source: Leaguepedia scoreboards (CC BY-SA 3.0), every league, read from ``.cache/bulk/leaguepedia``. Usage:
-    python -m pipeline.dry_pools [--sensitivity]
+    python -m pipeline.dry_pools [--sensitivity | --openings]
 """
 
 from __future__ import annotations
@@ -44,6 +46,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BULK = ROOT / ".cache" / "bulk" / "leaguepedia"
 OUT = ROOT / "docs" / "dry-pools.json"
 SENSITIVITY = ROOT / "docs" / "dry-pools-sensitivity.json"
+OPENINGS = ROOT / "tests" / "fixtures" / "openings.json"
 SINCE = "2025-07-01"
 BAN_PHASE = 3
 ESTABLISHED_GAMES = 15
@@ -184,6 +187,13 @@ class Thin:
     other_won: bool
     elo: float
     other_blue: bool
+    team: str = ""
+    player: str = ""
+    champions: tuple[str, ...] = ()
+    """The proven champions the player has left."""
+    taken: tuple[str, ...] = ()
+    """The ones of those the other team banned."""
+    picked: str = ""
 
 
 def thinnest(
@@ -220,6 +230,11 @@ def thinnest(
                         other_won=g.sides[other].won,
                         elo=(elo[g.id][other] - elo[g.id][team]) / 100,
                         other_blue=g.sides[other].blue,
+                        team=team,
+                        player=side.players[role][0],
+                        champions=tuple(sorted(left[role])),
+                        taken=tuple(sorted(left[role] & set(g.sides[other].bans))),
+                        picked=side.players[role][1],
                     )
                 )
             burned |= {c for s in g.sides.values() for _, c in s.players.values()}
@@ -364,6 +379,11 @@ def sensitivity(series: Sequence[list[Game]], stage: Stage, elo: Mapping[str, Ma
     return out
 
 
+def opening(r: Thin) -> list[Any]:
+    """[match, game, team, role, player, champions left, the ones banned, what the player picked, whether the other team won]"""
+    return [r.match, r.number, r.team, r.role, r.player, list(r.champions), list(r.taken), r.picked, r.other_won]
+
+
 def main(argv: Sequence[str] = ()) -> None:
     games = read_games(read_rows(BULK / "ScoreboardPlayers.jsonl"), read_rows(BULK / "ScoreboardGames.jsonl"))
     series = fearless_series(games.values())
@@ -378,6 +398,11 @@ def main(argv: Sequence[str] = ()) -> None:
         print(json.dumps(table, indent=1))
         return
     rows = thinnest(series, stage, elo)
+    if "--openings" in argv:
+        table = [opening(r) for r in rows if r.left <= BAN_PHASE]
+        OPENINGS.write_text("[\n" + ",\n".join(json.dumps(r, ensure_ascii=False) for r in table) + "\n]\n", encoding="utf-8")
+        print(f"{len(table)} openings in {len({r.match for r in rows if r.left <= BAN_PHASE})} series")
+        return
     result = {
         "source": "Leaguepedia scoreboards (CC BY-SA 3.0), every league",
         **report(rows, len(series)),

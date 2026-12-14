@@ -1,0 +1,304 @@
+{
+ "source": "Leaguepedia scoreboards and pick-and-ban tables (CC BY-SA 3.0), every league",
+ "train": {
+  "from": "2025-07-01",
+  "before": "2026-07-01",
+  "series": 2600
+ },
+ "test": {
+  "from": "2026-07-01",
+  "to": "2026-12-09",
+  "series": 1705,
+  "leagues": 68
+ },
+ "weights": {
+  "pick": {
+   "meta": 0.9805,
+   "phase": 0.9042,
+   "region": 0.6066,
+   "team": 0.1584,
+   "own_pool": 0.7303,
+   "role_fit": 1.2522,
+   "flex": 0.1936,
+   "late_pool": -0.0223,
+   "synergy": 2.3328,
+   "answer": 1.8055
+  },
+  "ban": {
+   "meta": 0.8201,
+   "phase": 0.672,
+   "region": 0.7328,
+   "team": 0.1328,
+   "enemy_pool": 0.8517,
+   "enemy_role_fit": 1.1616,
+   "reban": 1.3712,
+   "late_pool": -0.3177,
+   "enemy_synergy": 1.8125,
+   "threat": 0.9242
+  }
+ },
+ "strength": {
+  "blue": {
+   "a": 0.0992,
+   "b": 0.9907
+  },
+  "all": {
+   "games": 4693,
+   "favouriteWins": 0.6177,
+   "logLoss": 0.6453
+  },
+  "twoLeagues": {
+   "games": 1270,
+   "favouriteWins": 0.6165,
+   "logLoss": 0.644
+  }
+ },
+ "every": {
+  "pick": {
+   "model": {
+    "decisions": 39470,
+    "top1": 0.1731,
+    "top5": 0.4436,
+    "logLoss": 3.3338
+   },
+   "meta": {
+    "decisions": 39470,
+    "top1": 0.06,
+    "top5": 0.2189,
+    "logLoss": 4.1164
+   },
+   "sheet": {
+    "decisions": 39470,
+    "top1": 0.0618,
+    "top5": 0.2402,
+    "logLoss": 4.0656
+   },
+   "interval": {
+    "top5": [
+     0.4373,
+     0.4498
+    ],
+    "aboveMeta": [
+     0.2188,
+     0.2307
+    ]
+   }
+  },
+  "ban": {
+   "model": {
+    "decisions": 39289,
+    "top1": 0.1829,
+    "top5": 0.5146,
+    "logLoss": 3.1916
+   },
+   "meta": {
+    "decisions": 39289,
+    "top1": 0.0932,
+    "top5": 0.3132,
+    "logLoss": 3.9238
+   },
+   "sheet": {
+    "decisions": 39289,
+    "top1": 0.0949,
+    "top5": 0.3128,
+    "logLoss": 3.926
+   },
+   "interval": {
+    "top5": [
+     0.5087,
+     0.5207
+    ],
+    "aboveMeta": [
+     0.1945,
+     0.2091
+    ]
+   }
+  }
+ },
+ "major": {
+  "pick": {
+   "model": {
+    "decisions": 7600,
+    "top1": 0.1974,
+    "top5": 0.4817,
+    "logLoss": 3.1263
+   },
+   "meta": {
+    "decisions": 7600,
+    "top1": 0.0679,
+    "top5": 0.2262,
+    "logLoss": 4.0077
+   },
+   "sheet": {
+    "decisions": 7600,
+    "top1": 0.0637,
+    "top5": 0.2439,
+    "logLoss": 3.9444
+   },
+   "interval": {
+    "top5": [
+     0.4678,
+     0.4948
+    ],
+    "aboveMeta": [
+     0.2413,
+     0.2686
+    ]
+   }
+  },
+  "ban": {
+   "model": {
+    "decisions": 7598,
+    "top1": 0.1768,
+    "top5": 0.5288,
+    "logLoss": 3.0874
+   },
+   "meta": {
+    "decisions": 7598,
+    "top1": 0.1119,
+    "top5": 0.3804,
+    "logLoss": 3.6812
+   },
+   "sheet": {
+    "decisions": 7598,
+    "top1": 0.1061,
+    "top5": 0.3601,
+    "logLoss": 3.6555
+   },
+   "interval": {
+    "top5": [
+     0.5159,
+     0.5407
+    ],
+    "aboveMeta": [
+     0.1329,
+     0.1631
+    ]
+   }
+  }
+ },
+ "majorGames3to5": {
+  "pick": {
+   "model": {
+    "decisions": 2220,
+    "top1": 0.2014,
+    "top5": 0.4833,
+    "logLoss": 3.1233
+   },
+   "meta": {
+    "decisions": 2220,
+    "top1": 0.0581,
+    "top5": 0.2252,
+    "logLoss": 3.9855
+   },
+   "sheet": {
+    "decisions": 2220,
+    "top1": 0.0617,
+    "top5": 0.2514,
+    "logLoss": 3.918
+   },
+   "interval": {
+    "top5": [
+     0.4634,
+     0.5034
+    ],
+    "aboveMeta": [
+     0.2344,
+     0.2801
+    ]
+   }
+  },
+  "ban": {
+   "model": {
+    "decisions": 2219,
+    "top1": 0.2208,
+    "top5": 0.5931,
+    "logLoss": 3.0016
+   },
+   "meta": {
+    "decisions": 2219,
+    "top1": 0.1194,
+    "top5": 0.3975,
+    "logLoss": 3.6248
+   },
+   "sheet": {
+    "decisions": 2219,
+    "top1": 0.1176,
+    "top5": 0.3921,
+    "logLoss": 3.6062
+   },
+   "interval": {
+    "top5": [
+     0.5693,
+     0.6155
+    ],
+    "aboveMeta": [
+     0.1686,
+     0.2217
+    ]
+   }
+  }
+ },
+ "other": {
+  "pick": {
+   "model": {
+    "decisions": 31870,
+    "top1": 0.1673,
+    "top5": 0.4345,
+    "logLoss": 3.3833
+   },
+   "meta": {
+    "decisions": 31870,
+    "top1": 0.0581,
+    "top5": 0.2171,
+    "logLoss": 4.1423
+   },
+   "sheet": {
+    "decisions": 31870,
+    "top1": 0.0613,
+    "top5": 0.2393,
+    "logLoss": 4.0945
+   },
+   "interval": {
+    "top5": [
+     0.4277,
+     0.4409
+    ],
+    "aboveMeta": [
+     0.2114,
+     0.2237
+    ]
+   }
+  },
+  "ban": {
+   "model": {
+    "decisions": 31691,
+    "top1": 0.1844,
+    "top5": 0.5112,
+    "logLoss": 3.2166
+   },
+   "meta": {
+    "decisions": 31691,
+    "top1": 0.0888,
+    "top5": 0.2971,
+    "logLoss": 3.982
+   },
+   "sheet": {
+    "decisions": 31691,
+    "top1": 0.0922,
+    "top5": 0.3014,
+    "logLoss": 3.9909
+   },
+   "interval": {
+    "top5": [
+     0.504,
+     0.5187
+    ],
+    "aboveMeta": [
+     0.2059,
+     0.2229
+    ]
+   }
+  }
+ }
+}

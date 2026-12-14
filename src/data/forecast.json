@@ -1,0 +1,42 @@
+{
+ "source": "python -m pipeline.asof",
+ "halfLife": {
+  "league": 28.0,
+  "team": 75.0,
+  "player": 120.0
+ },
+ "weights": {
+  "pick": {
+   "meta": 0.9805,
+   "phase": 0.9042,
+   "region": 0.6066,
+   "team": 0.1584,
+   "own_pool": 0.7303,
+   "role_fit": 1.2522,
+   "flex": 0.1936,
+   "late_pool": -0.0223,
+   "synergy": 2.3328,
+   "answer": 1.8055
+  },
+  "ban": {
+   "meta": 0.8201,
+   "phase": 0.672,
+   "region": 0.7328,
+   "team": 0.1328,
+   "enemy_pool": 0.8517,
+   "enemy_role_fit": 1.1616,
+   "reban": 1.3712,
+   "late_pool": -0.3177,
+   "enemy_synergy": 1.8125,
+   "threat": 0.9242
+  }
+ },
+ "strength": {
+  "k": 24.0,
+  "leagueK": 6.0,
+  "blue": {
+   "a": 0.0992,
+   "b": 0.9907
+  }
+ }
+}

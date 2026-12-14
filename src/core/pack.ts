@@ -46,9 +46,12 @@ export type TeamScout = {
   banOpportunities: number
   bans: Record<string, BanTally>
   picks: Record<string, PickTally>
-  players: Record<string, { role: Role; games: number; pool: [string, number, number][] }>
+  players: Record<string, { role: Role; games: number; pool: [string, number, number][]; name?: string }>
   comfortByGame: Record<string, [number, number]>
-  macro: Record<'blue' | 'red', SideMacro>
+  /** The first fifteen minutes on each side, from GRID's positions: LCS and LEC teams. */
+  macro?: Record<'blue' | 'red', SideMacro>
+  /** Set when the report counts the days before the series rather than GRID's season. */
+  days?: number
 }
 
 export type ShowcaseGame = {
