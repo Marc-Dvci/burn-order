@@ -3,7 +3,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises'
 
 // Precache the build and the data pack so the app reopens offline, champion portraits included.
 const assets = (await readdir('dist/assets')).sort().map(name => `./assets/${name}`)
-const files = ['./index.html', './favicon.svg', './portraits.webp', './data/pack.json', './data/showcase-outlooks.json', './data/library.json', ...assets]
+const files = ['./index.html', './favicon.svg', './portraits.webp', './data/pack.json', './data/showcase-outlooks.json', './data/drafts.bin', ...assets]
 const hash = createHash('sha256')
 for (const file of files) hash.update(await readFile(`dist/${file}`))
 const cache = `burnorder-${hash.digest('hex').slice(0, 12)}`

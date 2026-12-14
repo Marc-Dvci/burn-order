@@ -23,7 +23,7 @@ export function ScoutView({ pack, team, us, plans, onTeam }: Props) {
   const curve = comfortCurve(scout.comfortByGame)
   const league = comfortCurve(pack.league.comfortByGame)
   const five = comfortCurve(pack.league.comfortByGameFive)
-  const macro = scout.macro[side]
+  const macro = scout.macro?.[side]
   const regions = [...new Set(teams.map(([, s]) => s.region))]
   return (
     <div className="scout">
@@ -108,7 +108,7 @@ export function ScoutView({ pack, team, us, plans, onTeam }: Props) {
 
       <PlanHabits pack={pack} team={team} plans={plans} />
 
-      <section className="scout-block" aria-labelledby="map-title">
+      {macro && <section className="scout-block" aria-labelledby="map-title">
         <div className="scout-block-head">
           <h2 id="map-title">First fifteen minutes</h2>
           <div className="toggles">
@@ -127,7 +127,7 @@ export function ScoutView({ pack, team, us, plans, onTeam }: Props) {
             label={`${scout.name} on ${side} side, ${macro.games} games: ${layer === 'jungle' ? 'where the jungler stood at 3:15' : 'where they scored kills before 10:00'}`} />
           <MacroFacts macro={macro} />
         </div>
-      </section>
+      </section>}
 
       <section className="scout-block" aria-labelledby="pool-title">
         <h2 id="pool-title">Player pools this season</h2>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import packJson from '../../public/data/pack.json'
-import libraryJson from '../../public/data/library.json'
+import libraryJson from '../fixtures/library.json'
 import { boardFor, poolsOf } from '../../src/core/board'
 import { decision } from '../../src/core/series'
 import { forecast } from '../../src/core/forecast'
@@ -93,12 +93,14 @@ describe('typed teams and edits', () => {
     expect(editPool(pool, undefined)).toEqual(pool)
   })
 
-  it('lists GRID teams first and skips library duplicates of them', () => {
+  it('lists the coach\'s own teams first, then the library with today\'s line-ups; the GRID teams only until it is there', () => {
     const typed: LibraryTeam = { ...blankTeam('Rift Academy'), players: {} }
     const options = teamOptions(pack, library, [typed])
-    expect(options[0].grid).toBe(true)
-    expect(options.find(o => o.custom)?.name).toBe('Rift Academy')
-    const names = options.map(o => o.name.toLowerCase())
-    expect(names.filter(n => n === 'flyquest').length).toBe(1)
+    expect(options[0]).toMatchObject({ name: 'Rift Academy', custom: true })
+    expect(options.slice(1).map(o => o.id)).toEqual(library.teams.map(t => t.id))
+    expect(options.some(o => o.grid)).toBe(false)
+    const early = teamOptions(pack, null, [typed])
+    expect(early.slice(1).map(o => o.id)).toEqual(Object.keys(pack.scout))
+    expect(early.slice(1).every(o => o.grid)).toBe(true)
   })
 })

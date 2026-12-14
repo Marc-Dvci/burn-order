@@ -3,7 +3,8 @@ and their champion pools, so a coach can pick any of them as an opponent.
 
 Source: Leaguepedia scoreboards (CC BY-SA 3.0), read from ``.cache/bulk/leaguepedia``. Each team's roster is its players
 in its most recent game of the window, one per role; each player's pool is their champions in that role across all
-teams. The result is written to ``public/data/library.json`` by ``python -m pipeline.library [--as-of YYYY-MM-DD]``.
+teams. The result is written to ``tests/fixtures/library.json`` by ``python -m pipeline.library [--as-of YYYY-MM-DD]``: the browser counts the same
+library from the draft file (``src/core/library.ts``), and a test holds the two equal.
 """
 
 from __future__ import annotations
@@ -243,7 +244,7 @@ def main(argv: list[str] | None = None) -> None:
     """Build library.json from the cached Leaguepedia files and print a one-line summary."""
     parser = argparse.ArgumentParser(description="Build the league library from the cached Leaguepedia scoreboards.")
     parser.add_argument("--as-of", help="YYYY-MM-DD; default: the day after the latest scoreboard game")
-    parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output file (default public/data/library.json)")
+    parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output file (default tests/fixtures/library.json)")
     args = parser.parse_args(argv)
     scoreboard = BULK / "ScoreboardPlayers.jsonl"
     as_of = args.as_of or day_after(latest_date(read_rows(scoreboard)))

@@ -13,53 +13,53 @@
  },
  "weights": {
   "pick": {
-   "meta": 0.9805,
-   "phase": 0.9042,
-   "region": 0.6066,
-   "team": 0.1584,
-   "own_pool": 0.7303,
-   "role_fit": 1.2522,
-   "flex": 0.1936,
-   "late_pool": -0.0223,
-   "synergy": 2.3328,
-   "answer": 1.8055
+   "meta": 0.9762,
+   "phase": 0.9175,
+   "region": 0.6174,
+   "team": 0.1483,
+   "own_pool": 0.7395,
+   "role_fit": 1.2463,
+   "flex": 0.1874,
+   "late_pool": -0.0301,
+   "synergy": 2.3241,
+   "answer": 1.7659
   },
   "ban": {
-   "meta": 0.8201,
-   "phase": 0.672,
-   "region": 0.7328,
-   "team": 0.1328,
-   "enemy_pool": 0.8517,
-   "enemy_role_fit": 1.1616,
-   "reban": 1.3712,
-   "late_pool": -0.3177,
-   "enemy_synergy": 1.8125,
-   "threat": 0.9242
+   "meta": 0.8223,
+   "phase": 0.6635,
+   "region": 0.743,
+   "team": 0.1272,
+   "enemy_pool": 0.8353,
+   "enemy_role_fit": 1.1585,
+   "reban": 1.3675,
+   "late_pool": -0.301,
+   "enemy_synergy": 1.8004,
+   "threat": 0.8689
   }
  },
  "strength": {
   "blue": {
-   "a": 0.0992,
-   "b": 0.9907
+   "a": 0.0991,
+   "b": 0.987
   },
   "all": {
    "games": 4693,
-   "favouriteWins": 0.6177,
-   "logLoss": 0.6453
+   "favouriteWins": 0.6188,
+   "logLoss": 0.6452
   },
   "twoLeagues": {
    "games": 1270,
    "favouriteWins": 0.6165,
-   "logLoss": 0.644
+   "logLoss": 0.6439
   }
  },
  "every": {
   "pick": {
    "model": {
     "decisions": 39470,
-    "top1": 0.1731,
-    "top5": 0.4436,
-    "logLoss": 3.3338
+    "top1": 0.1732,
+    "top5": 0.4432,
+    "logLoss": 3.335
    },
    "meta": {
     "decisions": 39470,
@@ -70,47 +70,47 @@
    "sheet": {
     "decisions": 39470,
     "top1": 0.0618,
-    "top5": 0.2402,
-    "logLoss": 4.0656
+    "top5": 0.2401,
+    "logLoss": 4.0658
    },
    "interval": {
     "top5": [
-     0.4373,
-     0.4498
+     0.4369,
+     0.4494
     ],
     "aboveMeta": [
-     0.2188,
-     0.2307
+     0.2184,
+     0.2303
     ]
    }
   },
   "ban": {
    "model": {
     "decisions": 39289,
-    "top1": 0.1829,
-    "top5": 0.5146,
+    "top1": 0.1836,
+    "top5": 0.5144,
     "logLoss": 3.1916
    },
    "meta": {
     "decisions": 39289,
     "top1": 0.0932,
-    "top5": 0.3132,
+    "top5": 0.3133,
     "logLoss": 3.9238
    },
    "sheet": {
     "decisions": 39289,
-    "top1": 0.0949,
-    "top5": 0.3128,
-    "logLoss": 3.926
+    "top1": 0.0947,
+    "top5": 0.3129,
+    "logLoss": 3.9261
    },
    "interval": {
     "top5": [
-     0.5087,
-     0.5207
+     0.5084,
+     0.5204
     ],
     "aboveMeta": [
-     0.1945,
-     0.2091
+     0.1942,
+     0.2088
     ]
    }
   }
@@ -119,9 +119,9 @@
   "pick": {
    "model": {
     "decisions": 7600,
-    "top1": 0.1974,
-    "top5": 0.4817,
-    "logLoss": 3.1263
+    "top1": 0.1982,
+    "top5": 0.4833,
+    "logLoss": 3.1266
    },
    "meta": {
     "decisions": 7600,
@@ -132,47 +132,47 @@
    "sheet": {
     "decisions": 7600,
     "top1": 0.0637,
-    "top5": 0.2439,
-    "logLoss": 3.9444
+    "top5": 0.2438,
+    "logLoss": 3.9448
    },
    "interval": {
     "top5": [
-     0.4678,
-     0.4948
+     0.4693,
+     0.4959
     ],
     "aboveMeta": [
-     0.2413,
-     0.2686
+     0.243,
+     0.2699
     ]
    }
   },
   "ban": {
    "model": {
     "decisions": 7598,
-    "top1": 0.1768,
-    "top5": 0.5288,
-    "logLoss": 3.0874
+    "top1": 0.1778,
+    "top5": 0.5286,
+    "logLoss": 3.0853
    },
    "meta": {
     "decisions": 7598,
     "top1": 0.1119,
-    "top5": 0.3804,
+    "top5": 0.3805,
     "logLoss": 3.6812
    },
    "sheet": {
     "decisions": 7598,
-    "top1": 0.1061,
+    "top1": 0.1058,
     "top5": 0.3601,
-    "logLoss": 3.6555
+    "logLoss": 3.6563
    },
    "interval": {
     "top5": [
-     0.5159,
-     0.5407
+     0.5158,
+     0.5406
     ],
     "aboveMeta": [
-     0.1329,
-     0.1631
+     0.1327,
+     0.1623
     ]
    }
   }
@@ -181,9 +181,9 @@
   "pick": {
    "model": {
     "decisions": 2220,
-    "top1": 0.2014,
+    "top1": 0.2027,
     "top5": 0.4833,
-    "logLoss": 3.1233
+    "logLoss": 3.1231
    },
    "meta": {
     "decisions": 2220,
@@ -194,47 +194,47 @@
    "sheet": {
     "decisions": 2220,
     "top1": 0.0617,
-    "top5": 0.2514,
-    "logLoss": 3.918
+    "top5": 0.2518,
+    "logLoss": 3.9181
    },
    "interval": {
     "top5": [
-     0.4634,
-     0.5034
+     0.4641,
+     0.5029
     ],
     "aboveMeta": [
      0.2344,
-     0.2801
+     0.28
     ]
    }
   },
   "ban": {
    "model": {
     "decisions": 2219,
-    "top1": 0.2208,
-    "top5": 0.5931,
-    "logLoss": 3.0016
+    "top1": 0.2217,
+    "top5": 0.5917,
+    "logLoss": 3.0009
    },
    "meta": {
     "decisions": 2219,
     "top1": 0.1194,
-    "top5": 0.3975,
+    "top5": 0.3979,
     "logLoss": 3.6248
    },
    "sheet": {
     "decisions": 2219,
-    "top1": 0.1176,
-    "top5": 0.3921,
-    "logLoss": 3.6062
+    "top1": 0.1167,
+    "top5": 0.3916,
+    "logLoss": 3.6068
    },
    "interval": {
     "top5": [
-     0.5693,
-     0.6155
+     0.5684,
+     0.6143
     ],
     "aboveMeta": [
-     0.1686,
-     0.2217
+     0.1669,
+     0.2192
     ]
    }
   }
@@ -244,8 +244,8 @@
    "model": {
     "decisions": 31870,
     "top1": 0.1673,
-    "top5": 0.4345,
-    "logLoss": 3.3833
+    "top5": 0.4336,
+    "logLoss": 3.3848
    },
    "meta": {
     "decisions": 31870,
@@ -255,48 +255,48 @@
    },
    "sheet": {
     "decisions": 31870,
-    "top1": 0.0613,
-    "top5": 0.2393,
-    "logLoss": 4.0945
+    "top1": 0.0614,
+    "top5": 0.2392,
+    "logLoss": 4.0947
    },
    "interval": {
     "top5": [
-     0.4277,
-     0.4409
+     0.4271,
+     0.4404
     ],
     "aboveMeta": [
-     0.2114,
-     0.2237
+     0.2108,
+     0.2226
     ]
    }
   },
   "ban": {
    "model": {
     "decisions": 31691,
-    "top1": 0.1844,
-    "top5": 0.5112,
-    "logLoss": 3.2166
+    "top1": 0.185,
+    "top5": 0.511,
+    "logLoss": 3.217
    },
    "meta": {
     "decisions": 31691,
     "top1": 0.0888,
-    "top5": 0.2971,
+    "top5": 0.2972,
     "logLoss": 3.982
    },
    "sheet": {
     "decisions": 31691,
-    "top1": 0.0922,
-    "top5": 0.3014,
-    "logLoss": 3.9909
+    "top1": 0.0921,
+    "top5": 0.3015,
+    "logLoss": 3.9908
    },
    "interval": {
     "top5": [
-     0.504,
-     0.5187
+     0.5038,
+     0.5186
     ],
     "aboveMeta": [
-     0.2059,
-     0.2229
+     0.2054,
+     0.2227
     ]
    }
   }

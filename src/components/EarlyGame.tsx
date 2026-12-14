@@ -8,10 +8,10 @@ type Props = { pack: Pack; series: SeriesState; us: string; onScout: () => void 
 export function EarlyGame({ pack, series, us, onScout }: Props) {
   const them = otherTeam(series, us)
   const scout = pack.scout[them]
-  if (!scout) return null
   const game = current(series)
   const side = game.blue === them ? 'blue' : 'red'
-  const macro = scout.macro[side]
+  const macro = scout?.macro?.[side]
+  if (!macro) return null
   const jungler = picksOf(game, them).find(c => (pack.priors[c]?.jungle ?? 0) >= 0.5)
   const record = jungler ? macro.byJungler[jungler] : undefined
   const n = macro.games

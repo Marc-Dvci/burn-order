@@ -108,35 +108,43 @@ def game_number(game_id: str) -> int:
 
 
 def read_games(players: Iterable[Row], scoreboards: Iterable[Row], drafts: Iterable[Row]) -> list[DraftGame]:
-    """Complete games, oldest first: both line-ups of five with their champions, a scoreboard and a result."""
+    """Complete games, oldest first: both line-ups of five with their champions, a scoreboard and a result.
+
+    A team renamed during the season can carry two names in two tables, so the tables are matched by side and by
+    champions; the name kept is the one the players' rows carry.
+    """
     line: dict[str, dict[str, dict[str, tuple[str, str]]]] = defaultdict(lambda: defaultdict(dict))
+    named: dict[tuple[str, str], tuple[str, bool]] = {}
     for r in players:
         role, pick = LP_ROLE.get(r.get("Role") or ""), champion(r.get("Champion"))
-        if role and pick and r.get("Link") and r.get("Team"):
-            line[r["GameId"]][r["Team"]][role] = (r["Link"].strip(), pick)
+        if role and pick and r.get("Link") and r.get("Team") and r.get("Side") in ("1", "2"):
+            line[r["GameId"]][r["Side"]][role] = (r["Link"].strip(), pick)
+            named[r["GameId"], r["Side"]] = (r["Team"], r.get("PlayerWin") == "Yes")
     order = {r["GameId"]: r for r in drafts}
     out: list[DraftGame] = []
     for g in scoreboards:
-        blue, red, sides = g.get("Team1") or "", g.get("Team2") or "", line.get(g["GameId"], {})
-        if blue == red or g.get("WinTeam") not in (blue, red) or any(len(sides.get(t, {})) != 5 for t in (blue, red)):
+        sides = line.get(g["GameId"], {})
+        if any(len(sides.get(n, {})) != 5 for n in ("1", "2")):
+            continue
+        (blue, blue_won), (red, red_won) = named[g["GameId"], "1"], named[g["GameId"], "2"]
+        if blue == red or blue_won == red_won:
             continue
         made = order.get(g["GameId"])
-        known = made is not None and {made.get("Team1"), made.get("Team2")} == {blue, red}
+        champions = {n: [sides[n][role][1] for role in ROLES] for n in ("1", "2")}
+        drafted = {slot: [champion((made or {}).get(f"Team{slot}Pick{i}")) for i in range(1, 6)] for slot in ("1", "2")}
+        # which of the draft table's teams is on each side: the one with its five champions
+        slot_of = {
+            n: next((s for s in ("1", "2") if sorted(c or "" for c in drafted[s]) == sorted(champions[n])), None) for n in ("1", "2")
+        }
+        known = made is not None and None not in slot_of.values()
         built: dict[str, Side] = {}
         for n, team in (("1", blue), ("2", red)):
-            rows = sides[team]
-            champions = [rows[role][1] for role in ROLES]
             bans = five([champion(b) for b in (g.get(f"Team{n}Bans") or "").split(",")])
-            picks = list(champions)
+            picks = list(champions[n])
             if known and made is not None:
-                slot = "1" if made["Team1"] == team else "2"
-                taken = [champion(made.get(f"Team{slot}Pick{i}")) for i in range(1, 6)]
-                if sorted(c or "" for c in taken) == sorted(champions):
-                    picks = [c for c in taken if c]
-                    bans = [champion(made.get(f"Team{slot}Ban{i}")) for i in range(1, 6)]
-                else:
-                    known = False
-            built[team] = Side(team, [rows[role][0] for role in ROLES], champions, bans, picks)
+                picks = [c for c in drafted[slot_of[n] or "1"] if c]
+                bans = [champion(made.get(f"Team{slot_of[n]}Ban{i}")) for i in range(1, 6)]
+            built[n] = Side(team, [sides[n][role][0] for role in ROLES], champions[n], bans, picks)
         when = g["DateTime UTC"]
         out.append(
             DraftGame(
@@ -147,17 +155,13 @@ def read_games(players: Iterable[Row], scoreboards: Iterable[Row], drafts: Itera
                 day=when[:10],
                 when=when,
                 patch=g.get("Patch") or "",
-                blue_first=made["Team1"] == blue if known and made is not None else True,
-                blue_won=g["WinTeam"] == blue,
-                blue=built[blue],
-                red=built[red],
+                blue_first=slot_of["1"] == "1" if known else True,
+                blue_won=blue_won,
+                blue=built["1"],
+                red=built["2"],
                 ordered=known,
             )
         )
-    for game in out:
-        if not game.ordered:
-            for side in game.sides:
-                side.picks = list(side.champions)
     return sorted(out, key=lambda x: (x.when, x.match, x.number))
 
 

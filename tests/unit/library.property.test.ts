@@ -199,17 +199,16 @@ describe('pool and library merge properties', () => {
     }), runs)
   })
 
-  it('lists GRID options before custom and non-duplicate library teams', () => {
-    fc.assert(fc.property(fc.constantFrom('Example', 'EXAMPLE', 'Another'), name => {
+  it('lists typed teams, then every library team, and GRID teams only while there is no library', () => {
+    fc.assert(fc.property(fc.constantFrom('Example', 'EXAMPLE', 'Another'), fc.boolean(), (name, loaded) => {
       const pack = emptyPack()
       pack.scout.grid = { name: 'Example', region: 'LCS', record: { games: 5 } } as Pack['scout'][string]
       const custom = [{ ...team([]), id: 'custom', name: 'Typed', custom: true as const }]
-      const library: Library = { asOf: '', days: 0, source: '', leagues: [], teams: [{ ...team([]), name }] }
+      const library: Library | null = loaded ? { asOf: '', leagues: [], teams: [{ ...team([]), name }] } : null
       const before = structuredClone({ pack, custom, library })
       const options = teamOptions(pack, library, custom)
-      expect(options.map(o => o.id)).toEqual(name.toLowerCase() === 'example' ? ['grid', 'custom'] : ['grid', 'custom', 'example'])
-      expect(options[0].grid).toBe(true)
-      expect(options[1].custom).toBe(true)
+      expect(options.map(o => o.id)).toEqual(loaded ? ['custom', 'example'] : ['custom', 'grid'])
+      expect(options.map(o => o.grid)).toEqual([false, !loaded])
       expect({ pack, custom, library }).toEqual(before)
     }), runs)
   })

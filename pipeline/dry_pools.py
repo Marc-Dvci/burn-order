@@ -97,8 +97,9 @@ def read_games(players: Iterable[dict[str, Any]], scoreboards: Iterable[dict[str
         found = games.get(r["GameId"])
         if not found:
             continue
-        for n in ("1", "2"):
-            team = found.sides.get(r.get(f"Team{n}") or "")
+        for n, blue in (("1", True), ("2", False)):
+            # a team renamed during the season can carry another name on the scoreboard: the first one is the blue side
+            team = found.sides.get(r.get(f"Team{n}") or "") or next((s for s in found.sides.values() if s.blue == blue), None)
             if team:
                 team.bans = [b.strip() for b in (r.get(f"Team{n}Bans") or "").split(",") if b.strip() not in ("", "None")]
     return games

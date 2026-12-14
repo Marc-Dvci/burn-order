@@ -27,7 +27,7 @@ export function BriefView({ pack, series, us, outlook, plans, steps, notes, bans
   const score = wins(series)
   const scout = pack.scout[them]
   const side = game.blue === them ? 'blue' : 'red'
-  const macro = scout?.macro[side]
+  const macro = scout?.macro?.[side]
   const now = series.games.length
   const rows = { [us]: playersOver(pack, series, us, limits, proven), [them]: playersOver(pack, series, them, [], proven) }
   const thin = (team: string) => rows[team].filter(r => !r.games[now - 1].picked).sort((a, b) => a.games[now - 1].left.length - b.games[now - 1].left.length).slice(0, 3)
