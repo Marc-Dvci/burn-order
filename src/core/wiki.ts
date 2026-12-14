@@ -70,7 +70,7 @@ export async function cargo(query: Query, options: WikiOptions = {}, maxRows = 4
   const get = options.fetch ?? fetch
   const sleep = options.sleep ?? ((ms: number) => pause(ms, options.signal))
   const cache = options.cache ?? pages
-  const limit = query.limit ?? PAGE
+  const limit = Math.max(1, Math.min(PAGE, Math.floor(query.limit ?? PAGE)))
   const out: WikiRow[] = []
   for (let offset = 0; offset < maxRows; offset += limit) {
     const url = queryUrl({ ...query, limit }, offset)
@@ -82,6 +82,7 @@ export async function cargo(query: Query, options: WikiOptions = {}, maxRows = 4
         const response = await get(url, { signal: options.signal })
         if (!response.ok) throw new WikiError(`Leaguepedia answered ${response.status}.`)
         body = await response.json() as typeof body
+        if (!body || (!Array.isArray(body.cargoquery) && !body.error)) throw new WikiError('Leaguepedia sent an answer the app cannot read.')
       } catch (reason) {
         if ((reason as Error).name === 'AbortError') throw reason
         if (attempt >= 2) throw reason instanceof WikiError ? reason : new WikiError('Leaguepedia could not be reached.')
@@ -94,7 +95,7 @@ export async function cargo(query: Query, options: WikiOptions = {}, maxRows = 4
         await sleep(BACKOFF[attempt] * 1000)
         continue
       }
-      page = (body.cargoquery ?? []).map(r => r.title)
+      page = (body.cargoquery ?? []).map(r => r.title).filter(r => !!r && typeof r === 'object')
       cache.set(url, { at: Date.now(), rows: page })
     }
     out.push(...page)
@@ -214,6 +215,17 @@ const slug = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a
 /** A loaded team's id: the team and the day its pools stand at, so two loads of one team never mix. */
 export const wikiTeamId = (name: string, asOf: string) => `wiki:${slug(name)}@${asOf}`
 
+/** Two teams whose names make the same id (rare, "Team-A" and "Team A") keep apart: the second gets a suffix. */
+export function distinct(teams: LibraryTeam[]): LibraryTeam[] {
+  const seen = new Set<string>()
+  return teams.map(t => {
+    let id = t.id
+    for (let n = 2; seen.has(id); n++) id = `${t.id}-${n}`
+    seen.add(id)
+    return id === t.id ? t : { ...t, id }
+  })
+}
+
 /** A team with its five players and their pools as of a day, from the players' stage games before it. */
 export function teamFrom(name: string, league: string, lineup: Partial<Record<Role, string>>, rows: readonly StageRow[], asOf: string): LibraryTeam {
   const players: Partial<Record<Role, LibraryPlayer>> = {}
@@ -310,7 +322,7 @@ export async function loadSeries(match: WikiMatch, options: WikiOptions = {}, on
   onStep?.('pools', links.length)
   const history = await stageGames(links, asOf, options)
   const league = match.page.split('/')[0]
-  const teams = match.teams.map(name => teamFrom(name, league, lineup[name] ?? {}, history, asOf))
+  const teams = distinct(match.teams.map(name => teamFrom(name, league, lineup[name] ?? {}, history, asOf)))
   const ids = Object.fromEntries(match.teams.map((name, i) => [name, teams[i].id]))
   const games: ShowcaseGame[] = []
   const numbers = [...new Set(rows.map(r => Number(r.N)).filter(n => n > 0))].sort((a, b) => a - b)
@@ -340,23 +352,24 @@ export async function loadSeries(match: WikiMatch, options: WikiOptions = {}, on
   }
 }
 
-/** Teams as they stand on a day: the line-up of each one's latest game before it, and those players' pools. Two requests. */
+/** Teams as they stand on a day: the line-up of each one's latest game before it, and those players' pools. One request per team, then one for the pools. */
 export async function teamsToday(names: readonly string[], asOf: string, options: WikiOptions = {}): Promise<{ teams: LibraryTeam[]; stageGames: number }> {
-  const latest = await cargo({
-    tables: 'ScoreboardPlayers',
-    fields: 'GameId,Link,Team,Role,Champion,DateTime_UTC=Start,OverviewPage',
-    where: `Team IN (${names.map(quote).join(',')}) AND DateTime_UTC < ${quote(asOf)} AND DateTime_UTC >= ${quote(shiftDay(asOf, -POOL_DAYS))}`,
-    order_by: 'DateTime_UTC DESC',
-    limit: 100,
-  }, options, 100)
-  const lineupOf = (name: string) => {
-    const game = latest.find(r => r.Team === name)?.GameId
-    return { lineup: lineups(latest.filter(r => r.GameId === game && r.Team === name))[name] ?? {}, page: latest.find(r => r.GameId === game)?.OverviewPage ?? '' }
+  const found: { lineup: Partial<Record<Role, string>>; page: string }[] = []
+  for (const name of names) {
+    // each team's own latest game: a team that has not played for a while is never crowded out by the other
+    const latest = await cargo({
+      tables: 'ScoreboardPlayers',
+      fields: 'GameId,Link,Team,Role,Champion,DateTime_UTC=Start,OverviewPage',
+      where: `Team=${quote(name)} AND DateTime_UTC < ${quote(asOf)} AND DateTime_UTC >= ${quote(shiftDay(asOf, -POOL_DAYS))}`,
+      order_by: 'DateTime_UTC DESC',
+      limit: 10,
+    }, options, 10)
+    const game = latest[0]?.GameId
+    found.push({ lineup: lineups(latest.filter(r => r.GameId === game))[name] ?? {}, page: latest[0]?.OverviewPage ?? '' })
   }
-  const found = names.map(lineupOf)
   const history = await stageGames(found.flatMap(f => Object.values(f.lineup)).filter((l): l is string => !!l), asOf, options)
   return {
-    teams: names.map((name, i) => teamFrom(name, found[i].page.split('/')[0], found[i].lineup, history, asOf)),
+    teams: distinct(names.map((name, i) => teamFrom(name, found[i].page.split('/')[0], found[i].lineup, history, asOf))),
     stageGames: history.reduce((n, r) => n + r.games, 0),
   }
 }

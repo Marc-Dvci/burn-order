@@ -14,7 +14,8 @@ it went into the repository.
 | Property tests and review of the burn order, shared preps and the library merge | Junie CLI | 11.1 min | USD 1.03 | 31 properties; 3 bugs fixed, 1 confirmed by turning its property red without the fix; 2 more reported and fixed by me |
 | Qodana's findings in the plan code, and tests for the data readers | Junie CLI | 3.8 min | USD 0.28 | 26 findings fixed; pipeline coverage 82% to 91%; plan fixture and league library byte-identical |
 | The ban what-if: which three bans take most from a team's plans | Junie CLI, in its own Git worktree | 17.5 min | USD 1.77 | A new engine module with a brute-force oracle: 25 tests, 3 mutations caught; simplified by me afterwards against the same tests |
-| **Eight sessions** | | **92.0 min** | **USD 4.73** | |
+| Properties and review of the Leaguepedia importer | Junie CLI | 5.5 min | USD 0.22 | 6 properties over 1,000 runs; 3 mutations caught; 10 review findings, 7 fixed by me with tests |
+| **Nine sessions** | | **97.5 min** | **USD 4.95** | |
 
 ## The setup
 
@@ -173,6 +174,33 @@ versions on 100 random problems, kept part of it for speed and reported the timi
 proven champions only, the pools became small enough to drop the rest, and I did that by hand. The file went
 from 222 lines to 121 and Junie's 25 tests passed unchanged, which is what they were for.
 
+## Session 9: properties and review of the Leaguepedia importer
+
+Burn Order reads any series from Leaguepedia in the browser: a team's schedule, a match's drafts joined to its
+scoreboards, and the ten players' pools as of the day. The example-based tests check it against recorded answers
+and against GRID's official record of the showcase series. I asked Junie for properties instead, over inputs no
+recording holds: any pick-and-ban row, any set of stage games, any schedule row, any page size, any refusal from a
+busy server, any sequence of loaded series, and then for a review of the importer and of how the browser keeps
+loaded series.
+
+It wrote [`tests/unit/wiki.property.test.ts`](tests/unit/wiki.property.test.ts): six properties with a fixed seed,
+1,000 runs in all. The 20 actions of a draft follow the tournament order with each drafter's numbered bans and picks
+and a missing ban kept in its slot; a pool sums only the player's games in the role, falls back on every role for a
+player new to it, and ignores row order; a schedule row is played, live, coming or left out exactly at the
+boundaries; every page arrives once and in order however often the server refuses it; the browser keeps the newest
+series and only the teams something still uses; a shared record survives a link, and a damaged one is dropped. It
+then broke the code three ways (the drafters' fields swapped, the fallback to every role removed, old series never
+dropped) and a property failed each time; I repeated the first myself before keeping the file.
+
+The review listed ten findings, and I fixed seven, each with a test. The line-ups of a coming match came from one
+query shared by both teams, so a team that had not played for a while could be crowded out: each team now has its
+own query. Two teams whose names make the same id would have merged: the second now gets a suffix. An answer the
+client could not read was kept as "no rows" for ten minutes: it is now an error and never kept. A page size of zero
+would have looped. A shared record could put both teams on one side, one load could carry the same team twice, and a
+record id could be one a browser sorts as a number: all three are refused now. The other three change nothing a
+coach sees: line-up ties are broken by game id, which within a match is the game number; the client may read one
+page past its row cap; and the matchup key joins two ids that never contain its separator.
+
 ## PyCharm's inspector and Qodana
 
 PyCharm's command-line inspector ran the project's inspection profile (then named `Fogless`) over the Python pipeline. It found names shadowed
@@ -230,5 +258,16 @@ Shares to likely burns: the rounded sum, in descending order. Share links round-
 The merge never changes the pack it is given, and drops and adds land where they should. If a property fails, do
 not weaken it: fix a real bug with the smallest change and keep the property. Change no forecast probability and
 no number the README quotes. Run `npx tsc -b` and `npm test`.
+
+**Session 9.** Write property-based tests for the Leaguepedia importer and review it. Properties, with a fixed seed:
+`draftOf` lays any pick-and-ban row out in tournament order, with each drafter's numbered bans and picks and a
+missing ban as `NO_BAN`; `championPool` sorts by games, holds at most `POOL_CAP`, never another player's champion,
+sums the player's games in the role (or every role when there are none in it) and ignores row order; `matchOf`
+gives null, played, live or coming exactly at the boundaries; `cargo` returns every row once and in order for any
+row count and page size, and still does when the server refuses any page up to twice, calling `onWait` once per
+refusal; `keepLoaded` keeps at most `RECORDS_KEPT` records, the newest, every team of a kept record and no loaded
+team nothing uses, and never a typed team; a record survives a share link, and one damaged action or a short draft
+makes `asShared` drop it. Change no existing file and add no dependency. Then try three mutations and confirm a
+property fails for each, restore the code, and report anything wrong in the importer or the store without fixing it.
 
 </details>

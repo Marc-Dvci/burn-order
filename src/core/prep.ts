@@ -121,9 +121,10 @@ export function keepLoaded(store: Store, teams: readonly LibraryTeam[], record?:
   }
   const ids = Object.keys(records)
   for (const id of ids.slice(0, Math.max(0, ids.length - RECORDS_KEPT))) delete records[id]
-  const used = new Set([...Object.values(records).flatMap(r => r.teams), ...store.recent.flatMap(r => [r.us, r.them]), ...teams.map(t => t.id)])
-  const fresh = new Set(teams.map(t => t.id))
-  return { ...store, records, teams: [...store.teams.filter(t => !fresh.has(t.id) && (!t.source || used.has(t.id))), ...teams] }
+  const incoming = [...new Map(teams.map(t => [t.id, t])).values()]
+  const used = new Set([...Object.values(records).flatMap(r => r.teams), ...store.recent.flatMap(r => [r.us, r.them]), ...incoming.map(t => t.id)])
+  const fresh = new Set(incoming.map(t => t.id))
+  return { ...store, records, teams: [...store.teams.filter(t => !fresh.has(t.id) && (!t.source || used.has(t.id))), ...incoming] }
 }
 
 export function remember(store: Store, entry: Omit<Recent, 'at'>, now = Date.now()): Store {
@@ -207,16 +208,20 @@ export function asShared(value: unknown): Shared | null {
   }
 }
 
+/** One game's sides: each of the two teams on one side, blue or red, and never both on the same. */
+const sidesOf = (sides: Record<string, unknown>, teams: string[]) => Object.keys(sides).length === 2
+  && teams.every(t => sides[t] === 'blue' || sides[t] === 'red') && sides[teams[0]] !== sides[teams[1]]
+
 /** A loaded series' record: two teams, and each game's sides, first drafter, winner and 20 actions by those teams. */
 export function isWikiRecord(value: unknown): value is WikiRecord {
-  if (!isRecord(value) || value.source !== WIKI_SOURCE || typeof value.seriesId !== 'string' || typeof value.matchId !== 'string'
+  if (!isRecord(value) || value.source !== WIKI_SOURCE || typeof value.seriesId !== 'string' || !value.seriesId.startsWith('wiki:') || typeof value.matchId !== 'string'
     || (value.bestOf !== 3 && value.bestOf !== 5) || !isStrings(value.teams) || value.teams.length !== 2 || !isRecord(value.names)
     || typeof value.event !== 'string' || typeof value.stage !== 'string' || typeof value.date !== 'string' || typeof value.patch !== 'string'
     || !Array.isArray(value.games)) return false
   const teams = value.teams
   return value.games.length <= value.bestOf && value.games.every((g: unknown, i: number) => isRecord(g) && g.number === i + 1
     && teams.includes(g.first as string) && teams.includes(g.winner as string) && isRecord(g.sides) && isRecord(g.players)
-    && Object.keys(g.sides).every(t => teams.includes(t))
+    && sidesOf(g.sides as Record<string, unknown>, teams)
     && Array.isArray(g.draft) && g.draft.length === 20 && g.draft.every(a => Array.isArray(a) && a.length === 3 && teams.includes(a[0])
       && (a[1] === 'ban' || a[1] === 'pick') && typeof a[2] === 'string'))
 }

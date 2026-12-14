@@ -132,6 +132,17 @@ describe('series loaded from Leaguepedia', () => {
     expect(Object.keys(loadStore(storage).records)).toEqual(Object.keys(store.records))
     store = keepLoaded(store, [team('wiki:today@x')])
     expect(store.teams.some(t => t.id === 'wiki:today@x')).toBe(true)
+    store = keepLoaded(store, [team('wiki:twice@x'), team('wiki:twice@x')])
+    expect(store.teams.filter(t => t.id === 'wiki:twice@x')).toHaveLength(1)
+  })
+
+  it('refuse a record with both teams on one side or an id a browser would sort as a number', () => {
+    const rec = record('wiki:m9')
+    const [a, b] = rec.teams
+    const s: Shared = { ...shared, us: a, them: b, series: { bestOf: 5, teams: [a, b], games: [{ blue: a, first: b, actions: [], winner: null }], replay: true, record: 'wiki:m9' }, pools: {}, record: rec }
+    expect(asShared(s)?.record).toEqual(rec)
+    expect(asShared({ ...s, record: { ...rec, games: [{ ...rec.games[0], sides: { [a]: 'blue', [b]: 'blue' } }] } })?.record).toBeUndefined()
+    expect(asShared({ ...s, series: { ...s.series, record: '42' }, record: { ...rec, seriesId: '42' } })?.record).toBeUndefined()
   })
 })
 

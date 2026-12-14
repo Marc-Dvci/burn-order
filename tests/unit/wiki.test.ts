@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import type { Pack } from '../../src/core/pack'
-import { BACKOFF, cargo, championPool, draftOf, eventName, loadSeries, matchOf, NO_BAN, quote, schedule, teamsToday, wikiTeamId, type WikiRow } from '../../src/core/wiki'
+import { BACKOFF, cargo, championPool, distinct, draftOf, eventName, loadSeries, matchOf, NO_BAN, quote, schedule, teamsToday, wikiTeamId, type WikiRow } from '../../src/core/wiki'
 
 /** Leaguepedia's answers to the importer's queries, recorded once by tests/eval/wiki.eval.ts. */
 const responses = JSON.parse(readFileSync('tests/fixtures/wiki/responses.json', 'utf8')) as Record<string, unknown>
@@ -76,6 +76,19 @@ describe('reading a team from Leaguepedia', () => {
       for (const player of Object.values(team.players)) expect(player!.pool.length).toBeGreaterThan(0)
     }
     expect(stageGames).toBeGreaterThan(500)
+  })
+
+  it('keeps two teams whose names make the same id apart', () => {
+    const a = { id: 'wiki:team-a@2026-05-23', name: 'Team-A', league: 'L', region: '', games: 1, last: '', players: {} }
+    const b = { ...a, name: 'Team A' }
+    expect(distinct([a, b]).map(t => t.id)).toEqual(['wiki:team-a@2026-05-23', 'wiki:team-a@2026-05-23-2'])
+  })
+
+  it('refuses an answer it cannot read rather than keep it as no rows', async () => {
+    const cache = new Map()
+    const odd = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ warnings: {} })))
+    await expect(cargo({ tables: 'T', fields: 'F', where: 'x', limit: 0 }, { cache, fetch: odd as unknown as typeof fetch, sleep: async () => {} })).rejects.toThrow('cannot read')
+    expect(cache.size).toBe(0)
   })
 
   it('reads a match and its pools in two requests, and the second load of a series in none', async () => {

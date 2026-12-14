@@ -4,7 +4,7 @@
 [![Qodana](https://github.com/Marc-Dvci/burn-order/actions/workflows/qodana.yml/badge.svg)](https://github.com/Marc-Dvci/burn-order/actions/workflows/qodana.yml)
 [![CodeQL](https://github.com/Marc-Dvci/burn-order/actions/workflows/codeql.yml/badge.svg)](https://github.com/Marc-Dvci/burn-order/actions/workflows/codeql.yml)
 [![Live demo](https://img.shields.io/badge/live%20demo-marc--dvci.github.io%2Fburn--order-4cc3ff)](https://marc-dvci.github.io/burn-order/)
-![Tests](https://img.shields.io/badge/tests-772%20passing-2ea043)
+![Tests](https://img.shields.io/badge/tests-803%20passing-2ea043)
 ![Game 5](https://img.shields.io/badge/an%20established%20player%20on%203%20proven%20champions%20by%20Game%205-50%25%20of%20teams-ff8a4c)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
@@ -90,7 +90,7 @@ Type limits the way you say them ("Thanatos: melee only", "save Azir for Game 5"
 | Criterion | Where to look |
 |---|---|
 | Technological implementation | The exact [fewest-bans search](src/core/plans.ts) and its [Python twin](pipeline/plans.py), held equal by a [parity test](tests/unit/plans.parity.test.ts) and checked against [brute force](tests/python/test_plans.py); a [Leaguepedia client](src/core/wiki.ts) that loads any series in two requests and is [held to GRID's record](tests/unit/wiki.test.ts); the [simulation](src/core/simulate.ts) split over [four workers](src/core/outlook.ts); the [GRID reader](pipeline/grid.py) and [forecast](pipeline/forecast.py); [JetBrains tools](#jetbrains-tools) with [prompts, costs and checks](AI_SHOWCASE.md) |
-| Design | One answer first, the evidence under it, then the tools to change it; a [tour](src/components/Tour.tsx) of the real app; keyboard control throughout; [35 browser tests](tests/browser/) with axe on every view and dialog |
+| Design | One answer first, the evidence under it, then the tools to change it; a [tour](src/components/Tour.tsx) of the real app; keyboard control throughout; [37 browser tests](tests/browser/) with axe on every view and dialog |
 | Potential impact | [A measured gap](docs/METHODOLOGY.md#5-whose-pool-runs-dry) between what Fearless hands a team and what teams do with it; [a board that predicts real drafts](docs/METHODOLOGY.md#does-the-board-read-real-drafts); any real series loaded live, any matchup planned, shareable by link |
 | Quality of the idea | Burn Order follows the player who is running out of champions, names the bans that finish the job, and plans the order in which you burn your own |
 | Presentation | The [live demo](https://marc-dvci.github.io/burn-order/) opens on the answer |
@@ -108,7 +108,7 @@ Everything runs in the browser, and every number comes from code. Details: [Meth
 
 ## JetBrains tools
 
-PyCharm carries the project's run configurations and inspection profile, Junie wrote features, tests and fixes in the decision core, Air ran Junie inside PyCharm to type the Python pipeline, and Qodana inspects every push. [AI_SHOWCASE.md](AI_SHOWCASE.md) has the full account: eight Junie sessions with their prompts, what each cost and how I checked the result.
+PyCharm carries the project's run configurations and inspection profile, Junie wrote features, tests and fixes in the decision core, Air ran Junie inside PyCharm to type the Python pipeline, and Qodana inspects every push. [AI_SHOWCASE.md](AI_SHOWCASE.md) has the full account: nine Junie sessions with their prompts, what each cost and how I checked the result.
 
 | Tool | What it did |
 |---|---|
@@ -135,7 +135,7 @@ PyCharm carries the project's run configurations and inspection profile, Junie w
 | A live load is the official record | Loaded from Leaguepedia, the showcase series has GRID's 100 draft actions, sides, first drafters and winners, and every player the stage games the pipeline counted for that day | `npm test` ([test](tests/unit/wiki.test.ts)) |
 | Fearless means hard Fearless | 98.8% of the 5,858 complete multi-game series since July 2025 never repeat a champion, and all 1,027 in the major leagues | `python -m pipeline.dry_pools` |
 
-Tests: 93 pipeline (pytest), 644 unit (vitest, with property-based tests of the Fearless rules, the burn order, the ban search, shared preps and the library merge) and 35 browser (Playwright with axe: the call, both boards, the what-if, the tour, a new series against a library team, pool and plan editors, a share link opened in a second browser, keyboard control, practice drafting, a one-page print check and an offline reload). CI runs them against the production build and again against the Docker image.
+Tests: 97 pipeline (pytest), 669 unit (vitest, with property-based tests of the Fearless rules, the burn order, the ban search, shared preps, the library merge and the Leaguepedia importer) and 37 browser (Playwright with axe: the call, both boards, the what-if, the tour, a new series against a library team, a series loaded from Leaguepedia, pool and plan editors, a share link opened in a second browser, keyboard control, practice drafting, a one-page print check and an offline reload). CI runs them against the production build and again against the Docker image.
 
 The draft data, positions and results are GRID's official records of real LCK, LEC, LCS and LTA games.
 
