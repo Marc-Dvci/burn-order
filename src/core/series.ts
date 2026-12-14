@@ -11,7 +11,8 @@ export const ORDER: readonly (readonly [Kind, 'F' | 'S'])[] = [
 
 export type Action = { team: string; kind: Kind; champion: string }
 export type GameState = { blue: string; first: string; actions: Action[]; winner: string | null }
-export type SeriesState = { bestOf: 3 | 5; teams: readonly [string, string]; games: GameState[]; replay?: true }
+/** `record` names the Leaguepedia record a loaded series replays (src/core/wiki.ts); the showcase has none. */
+export type SeriesState = { bestOf: 3 | 5; teams: readonly [string, string]; games: GameState[]; replay?: true; record?: string }
 
 export const otherTeam = (series: SeriesState, team: string) => series.teams[0] === team ? series.teams[1] : series.teams[0]
 export const current = (series: SeriesState) => series.games[series.games.length - 1]

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { rank } from '../../src/components/Palette'
-import { asShared, decodeShared, emptyPrep, emptyStore, encodeShared, fileName, isPlan, loadStore, matchKey, remember, saveStore, type Shared } from '../../src/core/prep'
+import { asShared, decodeShared, emptyPrep, emptyStore, encodeShared, fileName, isPlan, keepLoaded, loadStore, matchKey, RECORDS_KEPT, remember, saveStore, type Shared } from '../../src/core/prep'
+import type { LibraryTeam } from '../../src/core/library'
+import { ORDER } from '../../src/core/series'
+import type { WikiRecord } from '../../src/core/wiki'
 import { PLANS } from '../../src/core/plans'
 
 class Memory {
@@ -94,6 +97,41 @@ describe('shared preps', () => {
 
   it('names an exported file after the teams', () => {
     expect(fileName('Cloud9 Kia', 'Gen.G')).toBe('burn-order-cloud9-kia-vs-gen.g.json')
+  })
+})
+
+describe('series loaded from Leaguepedia', () => {
+  const team = (id: string): LibraryTeam => ({ id, name: id, league: 'L', region: '', games: 9, last: '2026-05-23', players: { mid: { name: 'P', games: 9, pool: [['Azir', 4]] } }, source: 'Leaguepedia', asOf: '2026-05-23' })
+  const record = (id: string, teams: [string, string] = ['wiki:a@1', 'wiki:b@1']): WikiRecord => ({
+    seriesId: id, matchId: id.slice(5), source: 'Leaguepedia', event: 'LCS 2026 Spring Playoffs', stage: 'Round 1', date: '2026-05-23', patch: '26.10', bestOf: 5,
+    teams, names: { [teams[0]]: 'A', [teams[1]]: 'B' },
+    games: [{ number: 1, sides: { [teams[0]]: 'blue', [teams[1]]: 'red' }, first: teams[1], winner: teams[0], players: {},
+      draft: ORDER.map(([kind, who], i) => [who === 'F' ? teams[1] : teams[0], kind, `C${i}`] as [string, 'ban' | 'pick', string]) }],
+  })
+
+  it('travel in a share link with their record, and a damaged record is dropped', async () => {
+    const rec = record('wiki:m1')
+    const s: Shared = { ...shared, us: 'wiki:a@1', them: 'wiki:b@1', series: { bestOf: 5, teams: ['wiki:a@1', 'wiki:b@1'], games: [{ blue: 'wiki:a@1', first: 'wiki:b@1', actions: [], winner: null }], replay: true, record: 'wiki:m1' }, pools: {}, teams: [team('wiki:a@1'), team('wiki:b@1')], record: rec }
+    const back = await decodeShared(await encodeShared(s))
+    expect(back?.record).toEqual(rec)
+    expect(back?.teams?.map(t => t.source)).toEqual(['Leaguepedia', 'Leaguepedia'])
+    const cut = { ...rec, games: [{ ...rec.games[0], draft: rec.games[0].draft.slice(0, 19) }] }
+    expect(asShared({ ...s, record: cut })?.record).toBeUndefined()
+    expect(asShared({ ...s, record: { ...rec, seriesId: 'wiki:other' } })?.record).toBeUndefined()
+  })
+
+  it(`keep the ${RECORDS_KEPT} newest, and a loaded team only while a kept series or a recent matchup uses it`, () => {
+    let store = emptyStore()
+    for (let i = 0; i < RECORDS_KEPT + 2; i++) store = keepLoaded(store, [team(`wiki:a@${i}`), team(`wiki:b@${i}`)], record(`wiki:m${i}`, [`wiki:a@${i}`, `wiki:b@${i}`]))
+    expect(Object.keys(store.records)).toHaveLength(RECORDS_KEPT)
+    expect(store.records['wiki:m0']).toBeUndefined()
+    expect(store.teams.some(t => t.id === 'wiki:a@0')).toBe(false)
+    expect(store.teams.some(t => t.id === `wiki:a@${RECORDS_KEPT + 1}`)).toBe(true)
+    const storage = new Memory()
+    saveStore(storage, store)
+    expect(Object.keys(loadStore(storage).records)).toEqual(Object.keys(store.records))
+    store = keepLoaded(store, [team('wiki:today@x')])
+    expect(store.teams.some(t => t.id === 'wiki:today@x')).toBe(true)
   })
 })
 

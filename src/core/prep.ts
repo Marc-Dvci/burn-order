@@ -2,6 +2,7 @@ import type { Order } from './burn'
 import { PROVEN, type LibraryTeam, type PoolEdits } from './library'
 import type { Plan } from './plans'
 import type { SeriesState } from './series'
+import { WIKI_SOURCE, type WikiRecord } from './wiki'
 
 /**
  * What a coach prepares, kept in the browser and nowhere else: per matchup the burn order and the
@@ -25,11 +26,15 @@ export type Store = {
   practice: boolean
   /** Stage games in the year a champion needs before the boards count it. */
   proven: number
+  /** Series loaded from Leaguepedia, by id, oldest first; their teams are in `teams`. */
+  records: Record<string, WikiRecord>
 }
 
 export const STORE_KEY = 'burnorder.v1'
 export const emptyPrep = (): Prep => ({ order: {}, constraints: '', repeats: false, notes: '', updated: 0 })
-export const emptyStore = (): Store => ({ v: 1, preps: {}, pools: {}, plans: [], hidden: [], teams: [], recent: [], guided: false, practice: false, proven: PROVEN })
+export const emptyStore = (): Store => ({ v: 1, preps: {}, pools: {}, plans: [], hidden: [], teams: [], recent: [], guided: false, practice: false, proven: PROVEN, records: {} })
+/** Loaded series kept in the browser; the oldest go first. */
+export const RECORDS_KEPT = 12
 export const matchKey = (us: string, them: string) => `${us}|${them}`
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
@@ -79,6 +84,7 @@ export function loadStore(storage: StorageLike, legacyMatch?: string): Store {
       guided: saved.guided === true,
       practice: saved.practice === true,
       proven: isProven(saved.proven) ? saved.proven : PROVEN,
+      records: isRecord(saved.records) ? Object.fromEntries(Object.entries(saved.records).filter(([id, r]) => isWikiRecord(r) && r.seriesId === id)) as Record<string, WikiRecord> : {},
     }
     const store = emptyStore()
     const constraints = storage.getItem('fogless.constraints')
@@ -103,6 +109,23 @@ export function saveStore(storage: StorageLike, store: Store) {
   }
 }
 
+/**
+ * Keep loaded teams (and a loaded series, when there is one): the newest replace older copies, the oldest
+ * series go past RECORDS_KEPT, and a loaded team stays while a kept series or a recent matchup uses it.
+ */
+export function keepLoaded(store: Store, teams: readonly LibraryTeam[], record?: WikiRecord): Store {
+  const records = { ...store.records }
+  if (record) {
+    delete records[record.seriesId]
+    records[record.seriesId] = record
+  }
+  const ids = Object.keys(records)
+  for (const id of ids.slice(0, Math.max(0, ids.length - RECORDS_KEPT))) delete records[id]
+  const used = new Set([...Object.values(records).flatMap(r => r.teams), ...store.recent.flatMap(r => [r.us, r.them]), ...teams.map(t => t.id)])
+  const fresh = new Set(teams.map(t => t.id))
+  return { ...store, records, teams: [...store.teams.filter(t => !fresh.has(t.id) && (!t.source || used.has(t.id))), ...teams] }
+}
+
 export function remember(store: Store, entry: Omit<Recent, 'at'>, now = Date.now()): Store {
   const recent = [{ ...entry, at: now }, ...store.recent.filter(r => r.us !== entry.us || r.them !== entry.them)].slice(0, 8)
   return { ...store, recent }
@@ -120,6 +143,8 @@ export type Shared = {
   teams?: LibraryTeam[]
   proven?: number
   view?: string
+  /** The Leaguepedia record a loaded series replays. */
+  record?: WikiRecord
 }
 
 const toBase64Url = (bytes: Uint8Array) => {
@@ -162,6 +187,7 @@ export function asShared(value: unknown): Shared | null {
   const s = v.series
   if (!s || (s.bestOf !== 3 && s.bestOf !== 5) || !Array.isArray(s.teams) || s.teams.length !== 2 || !Array.isArray(s.games) || !s.games.length) return null
   if (s.replay !== undefined && s.replay !== true) return null
+  if (s.record !== undefined && typeof s.record !== 'string') return null
   if (!s.teams.includes(v.us) || !s.teams.includes(v.them)) return null
   for (const g of s.games) {
     if (!g || !s.teams.includes(g.blue) || !s.teams.includes(g.first) || (g.winner !== null && !s.teams.includes(g.winner)) || !Array.isArray(g.actions)) return null
@@ -177,7 +203,22 @@ export function asShared(value: unknown): Shared | null {
     teams: Array.isArray(v.teams) ? v.teams.filter(isTeam) : undefined,
     proven: isProven(v.proven) ? v.proven : undefined,
     view: typeof v.view === 'string' ? v.view : undefined,
+    record: isWikiRecord(v.record) && v.record.seriesId === s.record ? v.record : undefined,
   }
+}
+
+/** A loaded series' record: two teams, and each game's sides, first drafter, winner and 20 actions by those teams. */
+export function isWikiRecord(value: unknown): value is WikiRecord {
+  if (!isRecord(value) || value.source !== WIKI_SOURCE || typeof value.seriesId !== 'string' || typeof value.matchId !== 'string'
+    || (value.bestOf !== 3 && value.bestOf !== 5) || !isStrings(value.teams) || value.teams.length !== 2 || !isRecord(value.names)
+    || typeof value.event !== 'string' || typeof value.stage !== 'string' || typeof value.date !== 'string' || typeof value.patch !== 'string'
+    || !Array.isArray(value.games)) return false
+  const teams = value.teams
+  return value.games.length <= value.bestOf && value.games.every((g: unknown, i: number) => isRecord(g) && g.number === i + 1
+    && teams.includes(g.first as string) && teams.includes(g.winner as string) && isRecord(g.sides) && isRecord(g.players)
+    && Object.keys(g.sides).every(t => teams.includes(t))
+    && Array.isArray(g.draft) && g.draft.length === 20 && g.draft.every(a => Array.isArray(a) && a.length === 3 && teams.includes(a[0])
+      && (a[1] === 'ban' || a[1] === 'pick') && typeof a[2] === 'string'))
 }
 
 function isPools(value: unknown): value is PoolEdits {
@@ -189,7 +230,8 @@ function isPools(value: unknown): value is PoolEdits {
 function isTeam(value: unknown): value is LibraryTeam {
   if (!isRecord(value) || typeof value.id !== 'string' || typeof value.name !== 'string' || typeof value.league !== 'string'
     || typeof value.region !== 'string' || typeof value.games !== 'number' || !Number.isFinite(value.games)
-    || typeof value.last !== 'string' || (value.custom !== undefined && value.custom !== true) || !isRecord(value.players)) return false
+    || typeof value.last !== 'string' || (value.custom !== undefined && value.custom !== true) || !isRecord(value.players)
+    || (value.source !== undefined && value.source !== WIKI_SOURCE) || (value.asOf !== undefined && typeof value.asOf !== 'string')) return false
   return Object.values(value.players).every(player => isRecord(player) && typeof player.name === 'string'
     && typeof player.games === 'number' && Number.isFinite(player.games) && Array.isArray(player.pool)
     && player.pool.every(row => Array.isArray(row) && row.length === 2 && typeof row[0] === 'string' && typeof row[1] === 'number' && Number.isFinite(row[1])))

@@ -7,7 +7,7 @@ import { PlansView } from './components/PlansView'
 import { PoolEditor } from './components/PoolEditor'
 import { ScoutView } from './components/ScoutView'
 import { SeriesView } from './components/SeriesView'
-import { SetupDialog } from './components/SetupDialog'
+import { SetupDialog, type SetupMode } from './components/SetupDialog'
 import { Shortcuts } from './components/Shortcuts'
 import { Toasts, useToasts } from './components/Toasts'
 import { Tour, Welcome } from './components/Tour'
@@ -21,10 +21,11 @@ import type { Extra } from './core/outlook.worker'
 import type { Shipped } from './core/outlook'
 import { ROLES, type Pack, type Role } from './core/pack'
 import { PLANS, type Plan } from './core/plans'
-import { asShared, decodeShared, emptyPrep, encodeShared, fileName, loadStore, matchKey, remember, saveStore, type Prep, type Shared, type Store } from './core/prep'
+import { asShared, decodeShared, emptyPrep, encodeShared, fileName, keepLoaded, loadStore, matchKey, remember, saveStore, type Prep, type Shared, type Store } from './core/prep'
 import { longDate } from './core/scout'
 import { searchChampions } from './core/search'
-import { act, current, decision, fromShowcase, isShowcase, nextTurn, open, otherTeam, record, showcaseGame, unavailable, type SeriesState } from './core/series'
+import { act, current, decision, fromShowcase, isOver, isShowcase, nextTurn, open, otherTeam, record, showcaseGame, unavailable, type SeriesState } from './core/series'
+import { displayName, type Loaded, type WikiMatch } from './core/wiki'
 import { BAN_PHASE, dryPlayer, playersOver } from './core/players'
 import { useBans, useLibrary, useOutlook, usePack } from './data'
 
@@ -92,6 +93,7 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
   }, [series, us, view])
 
   const [dialog, setDialog] = useState<null | 'palette' | 'setup' | 'pools' | 'plans' | 'keys'>(null)
+  const [setupMode, setSetupMode] = useState<SetupMode>('load')
   const [touring, setTouring] = useState(false)
   const [poolTeam, setPoolTeam] = useState<string>(us)
   const [draftTeam, setDraftTeam] = useState<LibraryTeam | null>(null)
@@ -105,9 +107,14 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
 
   const extraTeams = useMemo(() => {
     const ids = new Set(series.teams)
-    return [...store.teams, ...(library?.teams.filter(t => ids.has(t.id)) ?? [])]
+    return [...store.teams.filter(t => !t.source || ids.has(t.id)), ...(library?.teams.filter(t => ids.has(t.id)) ?? [])]
   }, [store.teams, library, series.teams])
-  const pack = useMemo(() => augment(base, extraTeams, store.pools, store.proven), [base, extraTeams, store.pools, store.proven])
+  // a series loaded from Leaguepedia replays like the showcase: its games, sides and drafts are the record
+  const loadedRecord = series.record ? store.records[series.record] : undefined
+  const pack = useMemo(() => {
+    const merged = augment(base, extraTeams, store.pools, store.proven)
+    return loadedRecord ? { ...merged, showcase: loadedRecord } : merged
+  }, [base, extraTeams, store.pools, store.proven, loadedRecord])
   const unedited = useMemo(() => augment(base, extraTeams, {}), [base, extraTeams])
   const plans = useMemo<Plan[]>(() => [...PLANS.filter(p => !store.hidden.includes(p.id)), ...store.plans], [store.hidden, store.plans])
   const name = useCallback((team: string) => pack.memory.teams[team]?.name ?? show.names[team] ?? team, [pack, show])
@@ -166,6 +173,36 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
     startSeries(fromShowcase(base, 4, 0), c9, true)
     setView('plan')
   }, [base, show, startSeries])
+
+  // a series from Leaguepedia: a finished one opens before its last game, a live one on the game about to be drafted
+  const loadRecord = useCallback((loaded: Loaded, usName: string) => {
+    const rec = loaded.record
+    const mine = loaded.teams.find(t => t.name === displayName(usName))?.id ?? rec.teams[0]
+    const theirs = rec.teams.find(t => t !== mine) ?? rec.teams[1]
+    setStore(s => keepLoaded(s, loaded.teams, rec))
+    const replay = { ...base, showcase: rec }
+    const n = rec.games.length
+    let next: SeriesState
+    if (!n) {
+      next = { bestOf: rec.bestOf, teams: [rec.teams[0], rec.teams[1]], games: [{ blue: theirs, first: mine, actions: [], winner: null }], replay: true }
+    } else {
+      const decided = record(fromShowcase(replay, n, 20), rec.games[n - 1].winner)
+      const loser = otherTeam(decided, rec.games[n - 1].winner)
+      next = isOver(decided) ? fromShowcase(replay, n, 0) : open(decided, otherTeam(decided, loser), loser)
+    }
+    startSeries({ ...next, record: rec.seriesId }, mine, true)
+    setView('plan')
+    const score = `${rec.names[rec.teams[0]]} vs ${rec.names[rec.teams[1]]}`
+    pushToast(`Loaded ${score} from Leaguepedia: ${n} game${n === 1 ? '' : 's'}, pools from ${loaded.stageGames.toLocaleString('en-US')} stage games before ${longDate(rec.date)}.`)
+  }, [base, startSeries, pushToast])
+  const prepareMatch = useCallback((teams: [LibraryTeam, LibraryTeam], match: WikiMatch, usName: string) => {
+    const mine = teams.find(t => t.name === displayName(usName)) ?? teams[0]
+    const other = teams.find(t => t !== mine) ?? teams[1]
+    setStore(s => keepLoaded(s, teams))
+    startSeries({ bestOf: match.bestOf, teams: [mine.id, other.id], games: [{ blue: other.id, first: mine.id, actions: [], winner: null }] }, mine.id, true)
+    setView('plan')
+    pushToast(`${mine.name} vs ${other.name}, ${match.event}: both line-ups and pools as of today, from Leaguepedia.`)
+  }, [startSeries, pushToast])
 
   const nextGame = () => {
     const finished = current(series)
@@ -231,11 +268,11 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
 
   // share, export, import
   const shared = useCallback((): Shared => ({
-    v: 1, us, them, series, prep, view, proven: store.proven,
+    v: 1, us, them, series, prep, view, proven: store.proven, record: loadedRecord,
     pools: Object.fromEntries(Object.entries(store.pools).filter(([t]) => t === us || t === them)),
     plans: store.plans,
     teams: store.teams.filter(t => series.teams.includes(t.id)),
-  }), [us, them, series, prep, view, store])
+  }), [us, them, series, prep, view, store, loadedRecord])
   const applyShared = useCallback((s: Shared, how: string) => {
     setStore(st => ({
       ...st,
@@ -244,6 +281,7 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
       plans: [...st.plans.filter(p => !(s.plans ?? []).some(q => q.id === p.id)), ...(s.plans ?? [])],
       teams: [...st.teams.filter(t => !(s.teams ?? []).some(q => q.id === t.id)), ...(s.teams ?? [])],
       proven: s.proven ?? st.proven,
+      records: s.record ? { ...st.records, [s.record.seriesId]: s.record } : st.records,
     }))
     if (s.series.teams.some(t => t.startsWith('lp:'))) setWantLibrary(true)
     setUs(s.us)
@@ -298,7 +336,7 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
     setDraftTeam(blankTeam('My team', [...store.teams.map(t => t.id), ...Object.keys(base.memory.teams)]))
     setDialog('pools')
   }, [store.teams, base])
-  const customTeam = draftTeam ?? store.teams.find(t => t.id === poolTeam)
+  const customTeam = draftTeam ?? store.teams.find(t => t.id === poolTeam && t.custom)
   const poolBase = useMemo(() => {
     const out: Partial<Record<Role, { name: string; pool: [string, number, number][] }>> = {}
     if (customTeam) {
@@ -333,7 +371,7 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
     const url = new URL(window.location.href)
     url.search = ''
     url.searchParams.set('view', view)
-    if (isShowcase(pack, series)) {
+    if (isShowcase(pack, series) && !series.record) {
       url.searchParams.set('game', String(series.games.length))
       url.searchParams.set('slot', String(current(series).actions.length))
       url.searchParams.set('us', us)
@@ -347,7 +385,7 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
 
   const options = useMemo(() => teamOptions(base, library, store.teams), [base, library, store.teams])
   const firstGame = firstOpenGame(series)
-  const teamName = useCallback((id: string) => pack.memory.teams[id]?.name ?? options.find(o => o.id === id)?.name ?? id, [pack, options])
+  const teamName = useCallback((id: string) => pack.memory.teams[id]?.name ?? store.teams.find(t => t.id === id)?.name ?? options.find(o => o.id === id)?.name ?? id, [pack, store.teams, options])
 
   const startTour = useCallback(() => {
     if (!isShowcase(base, series) || series.games.length !== 4 || current(series).actions.length) showcase()
@@ -359,7 +397,8 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
   // the palette
   const commands = useMemo<Command[]>(() => [
     ...VIEWS.map(v => ({ id: `view-${v.id}`, group: 'Views', label: `${v.label}${v.id === 'plan' ? ' board and burn order' : v.id === 'brief' ? ': one printable page' : ''}`, keys: v.key, run: () => setView(v.id) })),
-    { id: 'new', group: 'Series', label: 'New series', keys: 'N', keywords: 'matchup opponent team', run: () => { setWantLibrary(true); setDialog('setup') } },
+    { id: 'new', group: 'Series', label: 'New series', keys: 'N', keywords: 'matchup opponent team', run: () => { setWantLibrary(true); setSetupMode('plan'); setDialog('setup') } },
+    { id: 'load', group: 'Series', label: 'Load a series from Leaguepedia', keys: 'L', keywords: 'wiki import replay live played coming today rosters line-ups', run: () => { setWantLibrary(true); setSetupMode('load'); setDialog('setup') } },
     { id: 'showcase', group: 'Series', label: 'Open the showcase: Cloud9 Kia vs FlyQuest, LCS 2026', run: showcase },
     { id: 'swap', group: 'Series', label: `View the series as ${name(them)}`, run: () => { setUs(them); setScoutTeam(us) } },
     { id: 'practice', group: 'Series', label: store.practice ? 'Practice off: draft both teams yourself' : `Practice on: ${name(them)} drafts itself`, keywords: 'scrim mock opponent auto', run: () => setStore(s => ({ ...s, practice: !s.practice })) },
@@ -408,7 +447,8 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
       const v = VIEWS.find(x => x.key === e.key)
       if (v) { setView(v.id); return }
       if (e.key === '?') { setDialog('keys'); return }
-      if (e.key === 'n' || e.key === 'N') { setWantLibrary(true); setDialog('setup'); return }
+      if (e.key === 'n' || e.key === 'N') { setWantLibrary(true); setSetupMode('plan'); setDialog('setup'); return }
+      if (e.key === 'l' || e.key === 'L') { setWantLibrary(true); setSetupMode('load'); setDialog('setup'); return }
       if ((e.key === 's' || e.key === 'S') && view === 'plan') { void runSuggest(); return }
       if (e.key === '/' && view === 'draft') {
         const input = document.querySelector<HTMLInputElement>('.picker input')
@@ -426,7 +466,12 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
   }, [waiting, pack, series, us, parsed, plans, firstGame])
   const editorCandidates = useMemo(() => (waiting ? {} : inputsFor(pack, series, us, series.games.length - 1, parsed.constraints).candidates), [waiting, pack, series, us, parsed])
   const openSetup = () => { setWantLibrary(true); setDialog('setup') }
-  const openGame = (n: number) => { if (isShowcase(pack, series)) push(fromShowcase(pack, n, 0)) }
+  const wikiName = useMemo(() => {
+    const mine = name(us)
+    const lp = options.filter(o => !o.grid && !o.custom)
+    return (lp.find(o => o.name === mine) ?? lp.find(o => mine.startsWith(`${o.name} `)))?.name ?? ''
+  }, [name, us, options])
+  const openGame = (n: number) => { if (isShowcase(pack, series)) push({ ...fromShowcase(pack, n, 0), ...(series.record ? { record: series.record } : {}) }) }
 
   return (
     <div className="app">
@@ -447,7 +492,7 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
           <button type="button" className="help-button" onClick={startTour} aria-label="Take the one-minute tour" title="Take the one-minute tour">?</button>
         </div>
       </header>
-      {!store.guided && !touring && isShowcase(pack, series) && <Welcome onTour={startTour} onDismiss={() => setStore(s => ({ ...s, guided: true }))} />}
+      {!store.guided && !touring && !series.record && isShowcase(pack, series) && <Welcome onTour={startTour} onLoad={() => { setWantLibrary(true); setSetupMode('load'); setDialog('setup') }} onDismiss={() => setStore(s => ({ ...s, guided: true }))} />}
       {notice && <p className="notice" role="alert">{notice}</p>}
       <main id="main">
         {waiting ? (
@@ -487,7 +532,8 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
         onChange={e => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = '' }} />
       <Palette open={dialog === 'palette'} onClose={() => setDialog(null)} commands={commands} search={searchCommands} />
       <SetupDialog open={dialog === 'setup'} onClose={() => setDialog(null)} options={options} loading={!library && !libraryFailed}
-        us={us} them={them} onStart={startSeries} onShowcase={showcase} onNewTeam={newTeam} />
+        us={us} them={them} onStart={startSeries} onShowcase={showcase} onNewTeam={newTeam}
+        mode={setupMode} onMode={setSetupMode} wikiName={wikiName} today={new Date().toISOString().slice(0, 10)} onLoaded={loadRecord} onPrepared={prepareMatch} />
       <PoolEditor open={dialog === 'pools'} onClose={() => { setDialog(null); setDraftTeam(null) }}
         teamName={customTeam?.name ?? name(poolTeam)} base={poolBase} edits={poolEdits} proven={store.proven} champions={champions} custom={customTeam}
         onSave={(edits: Partial<Record<Role, PoolEdit>>) => {

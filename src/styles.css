@@ -420,6 +420,31 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius
 .setup-rules label { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; }
 .setup-rules input { accent-color: var(--us); }
 
+.setup-modes { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--rule-strong); border-radius: 11px; margin-bottom: 18px; }
+.setup-modes button { background: none; border: 0; border-radius: 8px; padding: 8px 14px; color: var(--text-2); font-weight: 600; font-size: 14px; }
+.setup-modes button.is-on { background: var(--band-2); color: var(--text); }
+.setup-modes button:hover:not(.is-on) { color: var(--text); }
+
+/* Load from Leaguepedia */
+.load { display: grid; grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.4fr); gap: 28px; min-height: 360px; }
+.load-matches { display: grid; gap: 14px; align-content: start; max-height: 440px; overflow: auto; padding-right: 4px; }
+.load-note { color: var(--text-2); font-size: 14px; max-width: 520px; }
+.load-error { color: var(--alert); font-size: 14px; }
+.load-error .link { margin: 0 0 0 6px; }
+.load-group { font: 600 12px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.load-list { display: grid; gap: 4px; }
+.load-match { width: 100%; display: grid; grid-template-columns: 108px minmax(0, 1fr) auto; grid-template-areas: 'when vs go' 'when event go'; column-gap: 14px; row-gap: 2px; align-items: center;
+  text-align: left; background: none; border: 1px solid transparent; border-bottom-color: var(--rule); border-radius: 9px; padding: 9px 10px; color: var(--text); }
+.load-match:hover:not(:disabled), .load-match:focus-visible { background: var(--band-2); border-color: var(--rule-strong); }
+.load-match:disabled:not(.is-working) { opacity: 0.55; }
+.load-when { grid-area: when; color: var(--text-2); font-size: 13px; }
+.load-vs { grid-area: vs; display: flex; gap: 10px; align-items: baseline; font-size: 15px; }
+.load-score { font: 600 14px var(--mono); color: var(--text); }
+.load-event { grid-area: event; color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.load-go { grid-area: go; color: var(--us); font-weight: 600; font-size: 13.5px; text-align: right; max-width: 260px; }
+.load-match.is-working .load-go { color: var(--text-2); font-weight: 500; }
+.slot-none { color: var(--muted); font-style: italic; }
+
 /* Pool editor */
 .pool-editor { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px; margin-top: 8px; }
 .pool-role header { display: grid; gap: 6px; margin-bottom: 10px; }
@@ -498,7 +523,8 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius
   .topbar nav { grid-column: 1 / -1; grid-row: 2; overflow-x: auto; }
   .topbar nav button { padding: 10px 14px; }
   .matchup { display: none; }
-  .setup-teams, .plan-editor, .plan-form-names { grid-template-columns: 1fr; }
+  .setup-teams, .plan-editor, .plan-form-names, .load { grid-template-columns: 1fr; }
+  .load-match { grid-template-columns: 1fr auto; grid-template-areas: "vs go" "event go" "when go"; }
   .pool-editor { grid-template-columns: 1fr 1fr; }
 }
 @media print {
@@ -547,6 +573,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius
 .welcome b { color: var(--text); }
 .welcome .primary { padding: 7px 14px; font-size: 13.5px; margin-left: auto; white-space: nowrap; }
 .welcome .link { margin: 0; white-space: nowrap; }
+.welcome .ghost { padding: 6px 13px; font-size: 13.5px; white-space: nowrap; }
 
 /* The call: the two answers before any number */
 .call { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 0 56px; padding: 14px 0 18px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }

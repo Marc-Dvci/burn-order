@@ -9,6 +9,7 @@ export const SHORTCUTS: [string, string][] = [
   ['Enter', 'Commit the first champion found'],
   ['Ctrl Z / Ctrl Y', 'Undo and redo a draft action'],
   ['N', 'New series'],
+  ['L', 'Load a series from Leaguepedia'],
   ['S', 'Suggest a burn order'],
   ['?', 'This list'],
 ]

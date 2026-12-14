@@ -1,5 +1,6 @@
 import type { Pack } from '../core/pack'
 import { ORDER, current, otherTeam, type SeriesState } from '../core/series'
+import { NO_BAN } from '../core/wiki'
 import { Portrait } from './Portrait'
 
 type Props = {
@@ -48,7 +49,9 @@ export function DraftBoard({ pack, series, us, ranks }: Props) {
                     <li key={slot} className={`slot ${ORDER[slot][0]} ${active ? 'is-active' : ''} ${action ? 'is-done' : ''}`}
                       aria-current={active ? 'step' : undefined}>
                       <span className="slot-number">{slot + 1}</span>
-                      {action
+                      {action?.champion === NO_BAN
+                        ? <span className="slot-name slot-none">No ban</span>
+                        : action
                         ? <>
                           <Portrait champion={action.champion} size={28} state={action.kind === 'ban' ? 'banned' : null} decorative />
                           <span className="slot-name">{action.champion}</span>

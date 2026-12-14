@@ -15,7 +15,7 @@ const STOPS: Stop[] = [
   { view: 'draft', target: '.col-next', title: 'Draft with it',
     body: 'On your turn, your best bans or picks with the reason for each. On theirs, what they are likely to do. “Play the real ban” replays the series as it happened.' },
   { view: 'brief', target: '.brief', title: 'Take one page to the stage',
-    body: 'The call, the order and the pools on a single A4 page. Press N to start your own matchup: 512 teams are in the library.' },
+    body: 'The call, the order and the pools on a single A4 page. Press L to load any series from Leaguepedia, played, live or coming, or N to plan any matchup of 512 teams.' },
 ]
 
 type Props = { open: boolean; onView: (view: TourView) => void; onClose: () => void }
@@ -76,11 +76,12 @@ export function Tour({ open, onView, onClose }: Props) {
 }
 
 /** One line for a first visit, out of the way of the work. */
-export function Welcome({ onTour, onDismiss }: { onTour: () => void; onDismiss: () => void }) {
+export function Welcome({ onTour, onLoad, onDismiss }: { onTour: () => void; onLoad: () => void; onDismiss: () => void }) {
   return (
     <div className="welcome" role="region" aria-label="First visit">
       <p><b>Burn Order</b> tells a coaching staff whose champion pool runs dry in a Fearless series, what to ban, and which game plan to keep.</p>
       <button type="button" className="primary" onClick={onTour}>One-minute tour</button>
+      <button type="button" className="ghost" onClick={onLoad}>Load any series</button>
       <button type="button" className="link" onClick={onDismiss}>Not now</button>
     </div>
   )

@@ -19,6 +19,9 @@ export type LibraryTeam = {
   players: Partial<Record<Role, LibraryPlayer>>
   /** Typed in by the coach rather than read from Leaguepedia. */
   custom?: true
+  /** Loaded live from the wiki (src/core/wiki.ts), with pools as of `asOf`. */
+  source?: 'Leaguepedia'
+  asOf?: string
 }
 export type League = { id: string; region: string; teams: number }
 export type Library = { asOf: string; days: number; source: string; leagues: League[]; teams: LibraryTeam[] }

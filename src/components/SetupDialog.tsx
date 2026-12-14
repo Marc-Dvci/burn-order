@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
-import type { TeamOption } from '../core/library'
+import type { LibraryTeam, TeamOption } from '../core/library'
 import type { SeriesState } from '../core/series'
+import type { Loaded, WikiMatch } from '../core/wiki'
 import { Dialog } from './Dialog'
+import { LoadSeries } from './LoadSeries'
 import { TeamPicker } from './TeamPicker'
+
+export type SetupMode = 'plan' | 'load'
 
 type Props = {
   open: boolean
@@ -14,10 +18,17 @@ type Props = {
   onStart: (series: SeriesState, us: string) => void
   onShowcase: () => void
   onNewTeam: () => void
+  mode: SetupMode
+  onMode: (mode: SetupMode) => void
+  /** The Leaguepedia name of the coach's team, to start the series list on it. */
+  wikiName: string
+  today: string
+  onLoaded: (loaded: Loaded, us: string) => void
+  onPrepared: (teams: [LibraryTeam, LibraryTeam], match: WikiMatch, us: string) => void
 }
 
-/** Set up a series between any two teams: GRID, the league library or the coach's own. */
-export function SetupDialog({ open, onClose, options, loading, us, them, onStart, onShowcase, onNewTeam }: Props) {
+/** Set up a series between any two teams (GRID, the league library or the coach's own), or load a real one from Leaguepedia. */
+export function SetupDialog({ open, onClose, options, loading, us, them, onStart, onShowcase, onNewTeam, mode, onMode, wikiName, today, onLoaded, onPrepared }: Props) {
   const [ours, setOurs] = useState(us)
   const [theirs, setTheirs] = useState(them)
   const [bestOf, setBestOf] = useState<3 | 5>(5)
@@ -28,14 +39,21 @@ export function SetupDialog({ open, onClose, options, loading, us, them, onStart
   const ready = ours && theirs && ours !== theirs
   return (
     <Dialog open={open} onClose={onClose} title="New series" wide
-      lede="Any two teams: the LCS and LEC teams in the GRID data, 500+ teams from the league library, or a team you type in."
+      lede={mode === 'load'
+        ? 'Any team on Leaguepedia, read live: a played series loads every draft with each player’s pool as it stood that day; a coming one opens with today’s line-ups.'
+        : 'Any two teams: the LCS and LEC teams in the GRID data, 500+ teams from the league library, or a team you type in.'}
       footer={<>
         <button type="button" className="link" onClick={onShowcase}>Open the recorded showcase: Cloud9 Kia vs FlyQuest</button>
         <span className="grow" />
         <button type="button" className="ghost" onClick={onClose}>Cancel</button>
-        <button type="submit" form="setup-form" className="primary" disabled={!ready}>Start Game 1</button>
+        {mode === 'plan' && <button type="submit" form="setup-form" className="primary" disabled={!ready}>Start Game 1</button>}
       </>}>
-      <form id="setup-form" className="setup" onSubmit={e => {
+      <div className="setup-modes" role="group" aria-label="How to start">
+        <button type="button" aria-pressed={mode === 'load'} className={mode === 'load' ? 'is-on' : ''} onClick={() => onMode('load')}>Load from Leaguepedia</button>
+        <button type="button" aria-pressed={mode === 'plan'} className={mode === 'plan' ? 'is-on' : ''} onClick={() => onMode('plan')}>Plan any matchup</button>
+      </div>
+      {mode === 'load' && <LoadSeries open={open} options={options} initial={wikiName} today={today} onLoaded={onLoaded} onPrepared={onPrepared} />}
+      {mode === 'plan' && <form id="setup-form" className="setup" onSubmit={e => {
         e.preventDefault()
         if (!ready) return
         onStart({ bestOf, teams: [ours, theirs], games: [{ blue: pick(blue), first: pick(first), actions: [], winner: null }] }, ours)
@@ -61,7 +79,7 @@ export function SetupDialog({ open, onClose, options, loading, us, them, onStart
             <label><input type="radio" name="first" checked={first === 'them'} onChange={() => setFirst('them')} /> Opponent</label>
           </fieldset>
         </div>
-      </form>
+      </form>}
     </Dialog>
   )
 }
