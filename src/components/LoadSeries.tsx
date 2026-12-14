@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { LibraryTeam, TeamOption } from '../core/library'
 import { longDate } from '../core/scout'
-import { displayName, loadSeries, schedule, teamToday, type Loaded, type WikiMatch } from '../core/wiki'
+import { displayName, loadSeries, schedule, teamsToday, type Loaded, type WikiMatch } from '../core/wiki'
 import { TeamPicker } from './TeamPicker'
 
 /** The leagues listed before a coach types anything, in this order. */
@@ -77,12 +77,11 @@ export function LoadSeries({ open, options, initial, today, onLoaded, onPrepared
     try {
       if (match.state === 'coming') {
         say('Reading both line-ups…')
-        const both = [] as LibraryTeam[]
-        for (const t of match.teams) both.push((await teamToday(t, today, reading)).team)
+        const { teams: both } = await teamsToday(match.teams, today, reading)
         onPrepared([both[0], both[1]], match, name)
       } else {
         say('Reading the drafts…')
-        const loaded = await loadSeries(match, reading, (step, n) => say(step === 'drafts' ? 'Reading the drafts…' : `Reading the stage games of ${plural(n ?? 10, 'player')} before ${longDate(match.start.slice(0, 10))}…`))
+        const loaded = await loadSeries(match, reading, (step, n) => say(step === 'drafts' ? 'Reading the drafts…' : `Reading the pools of ${plural(n ?? 10, 'player')} before ${longDate(match.start.slice(0, 10))}…`))
         if (!loaded.record.games.length && match.state === 'played') throw new Error('Leaguepedia has no drafts for this series yet.')
         onLoaded(loaded, name)
       }

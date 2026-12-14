@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import type { Pack } from '../../src/core/pack'
-import { BACKOFF, cargo, championPool, draftOf, eventName, loadSeries, matchOf, NO_BAN, quote, schedule, teamToday, wikiTeamId, type WikiRow } from '../../src/core/wiki'
+import { BACKOFF, cargo, championPool, draftOf, eventName, loadSeries, matchOf, NO_BAN, quote, schedule, teamsToday, wikiTeamId, type WikiRow } from '../../src/core/wiki'
 
 /** Leaguepedia's answers to the importer's queries, recorded once by tests/eval/wiki.eval.ts. */
 const responses = JSON.parse(readFileSync('tests/fixtures/wiki/responses.json', 'utf8')) as Record<string, unknown>
@@ -64,15 +64,29 @@ describe('reading a team from Leaguepedia', () => {
     }
     expect(compared).toBeGreaterThan(120)
     expect(loaded.teams[0].id).toBe(wikiTeamId('Cloud9', '2026-05-23'))
-    expect(loaded.stageGames).toBeGreaterThan(200)
+    expect(loaded.stageGames).toBe(888)
   })
 
-  it('reads a team as it stands on a day: its latest line-up and their pools', async () => {
-    const { team, stageGames } = await teamToday('FlyQuest', '2026-12-10', { fetch: replay })
-    expect(Object.keys(team.players)).toHaveLength(5)
-    expect(team.asOf).toBe('2026-12-10')
-    expect(stageGames).toBeGreaterThan(50)
-    for (const player of Object.values(team.players)) expect(player!.pool.length).toBeGreaterThan(0)
+  it('reads teams as they stand on a day: the latest line-up of each, and their pools', async () => {
+    const { teams, stageGames } = await teamsToday(['FlyQuest', 'Cloud9'], '2026-12-10', { fetch: replay })
+    expect(teams.map(t => t.name)).toEqual(['FlyQuest', 'Cloud9'])
+    for (const team of teams) {
+      expect(Object.keys(team.players)).toHaveLength(5)
+      expect(team.asOf).toBe('2026-12-10')
+      for (const player of Object.values(team.players)) expect(player!.pool.length).toBeGreaterThan(0)
+    }
+    expect(stageGames).toBeGreaterThan(500)
+  })
+
+  it('reads a match and its pools in two requests, and the second load of a series in none', async () => {
+    const asked: string[] = []
+    const counting = (async (url: string) => { asked.push(url); return replay(url) }) as unknown as typeof fetch
+    const cache = new Map()
+    const match = (await schedule('Cloud9', '2026-05-01', { fetch: replay }, NOW)).find(m => m.id === SHOWCASE)!
+    await loadSeries(match, { fetch: counting, cache })
+    expect(asked).toHaveLength(2)
+    await loadSeries(match, { fetch: counting, cache })
+    expect(asked).toHaveLength(2)
   })
 })
 
@@ -83,7 +97,7 @@ describe('the Cargo client', () => {
 
   it('reads page after page until a short page', async () => {
     const get = vi.fn().mockResolvedValueOnce(answer(page(500))).mockResolvedValueOnce(answer(page(3, 500)))
-    const rows = await cargo(query, { fetch: get as unknown as typeof fetch })
+    const rows = await cargo(query, { cache: new Map(), fetch: get as unknown as typeof fetch })
     expect(rows).toHaveLength(503)
     expect(String(get.mock.calls[1][0])).toContain('offset=500')
   })
@@ -91,24 +105,24 @@ describe('the Cargo client', () => {
   it('waits and tries again when Leaguepedia asks for a pause', async () => {
     const waits: number[] = []
     const get = vi.fn().mockResolvedValueOnce(answer({ error: { code: 'ratelimited' } })).mockResolvedValueOnce(answer(page(2)))
-    const rows = await cargo(query, { fetch: get as unknown as typeof fetch, onWait: s => waits.push(s), sleep: async () => {} })
+    const rows = await cargo(query, { cache: new Map(), fetch: get as unknown as typeof fetch, onWait: s => waits.push(s), sleep: async () => {} })
     expect(rows).toHaveLength(2)
     expect(waits).toEqual([BACKOFF[0]])
   })
 
   it('gives up with a plain message after repeated failures', async () => {
     const get = vi.fn().mockRejectedValue(new TypeError('offline'))
-    await expect(cargo(query, { fetch: get as unknown as typeof fetch, sleep: async () => {} })).rejects.toThrow('Leaguepedia could not be reached.')
+    await expect(cargo(query, { cache: new Map(), fetch: get as unknown as typeof fetch, sleep: async () => {} })).rejects.toThrow('Leaguepedia could not be reached.')
     expect(get).toHaveBeenCalledTimes(3)
     const busy = vi.fn().mockImplementation(async () => answer({ error: { code: 'ratelimited' } }))
-    await expect(cargo(query, { fetch: busy as unknown as typeof fetch, sleep: async () => {} })).rejects.toThrow('busy')
+    await expect(cargo(query, { cache: new Map(), fetch: busy as unknown as typeof fetch, sleep: async () => {} })).rejects.toThrow('busy')
   })
 
   it('stops at once when the reader is closed', async () => {
     const stop = new AbortController()
     stop.abort()
     const get = vi.fn().mockRejectedValue(Object.assign(new Error('aborted'), { name: 'AbortError' }))
-    await expect(cargo(query, { fetch: get as unknown as typeof fetch, signal: stop.signal })).rejects.toThrow('aborted')
+    await expect(cargo(query, { cache: new Map(), fetch: get as unknown as typeof fetch, signal: stop.signal })).rejects.toThrow('aborted')
     expect(get).toHaveBeenCalledTimes(1)
   })
 })
@@ -144,13 +158,15 @@ describe('reading the rows', () => {
 
   it('builds a pool from the role, or from every role for a player new to it, most played first', () => {
     const rows = [
-      { link: 'P', role: 'mid' as const, champion: 'Azir', game: '1' },
-      { link: 'P', role: 'mid' as const, champion: 'Azir', game: '2' },
-      { link: 'P', role: 'mid' as const, champion: 'Ahri', game: '3' },
-      { link: 'P', role: 'top' as const, champion: 'Gnar', game: '4' },
-      { link: 'Q', role: 'mid' as const, champion: 'Zoe', game: '5' },
+      { link: 'P', role: 'mid' as const, champion: 'Azir', games: 2 },
+      { link: 'P', role: 'mid' as const, champion: 'Ahri', games: 1 },
+      { link: 'P', role: 'top' as const, champion: 'Gnar', games: 1 },
+      { link: 'P', role: 'top' as const, champion: 'Azir', games: 2 },
+      { link: 'Q', role: 'mid' as const, champion: 'Zoe', games: 5 },
     ]
     expect(championPool(rows, 'P', 'mid')).toEqual([['Azir', 2], ['Ahri', 1]])
-    expect(championPool(rows, 'P', 'support')).toEqual([['Azir', 2], ['Ahri', 1], ['Gnar', 1]])
+    expect(championPool(rows, 'P', 'support')).toEqual([['Azir', 4], ['Ahri', 1], ['Gnar', 1]])
+    const many = Array.from({ length: 25 }, (_, i) => ({ link: 'R', role: 'bot' as const, champion: `C${String(i).padStart(2, '0')}`, games: 30 - i }))
+    expect(championPool(many, 'R', 'bot')).toHaveLength(20)
   })
 })

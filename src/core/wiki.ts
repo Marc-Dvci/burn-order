@@ -23,14 +23,20 @@ export const NO_BAN = 'No ban'
 const LP_ROLE: Record<string, Role> = { Top: 'top', Jungle: 'jungle', Mid: 'mid', Bot: 'bot', Support: 'support' }
 
 export type WikiRow = Record<string, string>
-export type Query = { tables: string; fields: string; where: string; order_by?: string; limit?: number }
+export type Query = { tables: string; fields: string; where: string; join_on?: string; group_by?: string; order_by?: string; limit?: number }
 export type WikiOptions = {
   fetch?: typeof fetch
   signal?: AbortSignal
   /** Called when Leaguepedia asks for a pause, with the seconds before the next try. */
   onWait?: (seconds: number) => void
   sleep?: (ms: number) => Promise<void>
+  /** Answers read in the last CACHE_MS are reused; tests pass a fresh map. */
+  cache?: Map<string, { at: number; rows: WikiRow[] }>
 }
+
+/** How long a page read from Leaguepedia is reused in this session. */
+export const CACHE_MS = 10 * 60_000
+const pages = new Map<string, { at: number; rows: WikiRow[] }>()
 
 /** A string literal for a Cargo where clause. */
 export const quote = (text: string) => `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
@@ -41,6 +47,8 @@ export function queryUrl(query: Query, offset = 0): string {
     tables: query.tables, fields: query.fields, where: query.where,
     limit: String(query.limit ?? PAGE), offset: String(offset),
   })
+  if (query.join_on) params.set('join_on', query.join_on)
+  if (query.group_by) params.set('group_by', query.group_by)
   if (query.order_by) params.set('order_by', query.order_by)
   return `${WIKI_API}?${params}`
 }
@@ -56,19 +64,22 @@ export const BACKOFF = [2, 5, 10, 20, 30]
 
 /**
  * Every row a query matches, page by page. Cargo names a field `DateTime UTC` when it is asked for
- * `DateTime_UTC`; rows come back with the spaced names, so readers below use those.
+ * `DateTime_UTC` without an alias; the queries below alias the fields they join or count.
  */
 export async function cargo(query: Query, options: WikiOptions = {}, maxRows = 4000): Promise<WikiRow[]> {
   const get = options.fetch ?? fetch
   const sleep = options.sleep ?? ((ms: number) => pause(ms, options.signal))
+  const cache = options.cache ?? pages
   const limit = query.limit ?? PAGE
   const out: WikiRow[] = []
   for (let offset = 0; offset < maxRows; offset += limit) {
-    let page: WikiRow[] | null = null
+    const url = queryUrl({ ...query, limit }, offset)
+    const kept = cache.get(url)
+    let page: WikiRow[] | null = kept && Date.now() - kept.at < CACHE_MS ? kept.rows : null
     for (let attempt = 0; page === null; attempt++) {
       let body: { cargoquery?: { title: WikiRow }[]; error?: { code?: string; info?: string } }
       try {
-        const response = await get(queryUrl({ ...query, limit }, offset), { signal: options.signal })
+        const response = await get(url, { signal: options.signal })
         if (!response.ok) throw new WikiError(`Leaguepedia answered ${response.status}.`)
         body = await response.json() as typeof body
       } catch (reason) {
@@ -84,6 +95,7 @@ export async function cargo(query: Query, options: WikiOptions = {}, maxRows = 4
         continue
       }
       page = (body.cargoquery ?? []).map(r => r.title)
+      cache.set(url, { at: Date.now(), rows: page })
     }
     out.push(...page)
     if (page.length < limit) break
@@ -147,13 +159,15 @@ export async function schedule(team: string, from: string, options: WikiOptions 
 /** A player as Leaguepedia links them, without the disambiguation: "Faker (Lee Sang-hyeok)" gives "Faker". */
 export const displayName = (link: string) => link.split(' (')[0].trim()
 
-type StageRow = { link: string; role: Role; champion: string; game: string }
+/** A player's stage games on one champion in one role. */
+export type StageRow = { link: string; role: Role; champion: string; games: number }
 
 function stageRows(rows: readonly WikiRow[]): StageRow[] {
   const out: StageRow[] = []
   for (const r of rows) {
     const role = LP_ROLE[r.Role ?? '']
-    if (role && r.Link && r.Champion && r.GameId) out.push({ link: r.Link, role, champion: r.Champion, game: r.GameId })
+    const games = Number(r.Games)
+    if (role && r.Link && r.Champion && games > 0) out.push({ link: r.Link, role, champion: r.Champion, games })
   }
   return out
 }
@@ -165,25 +179,26 @@ function stageRows(rows: readonly WikiRow[]): StageRow[] {
 export function championPool(rows: readonly StageRow[], link: string, role: Role): [string, number][] {
   const mine = rows.filter(r => r.link === link)
   const scope = mine.some(r => r.role === role) ? mine.filter(r => r.role === role) : mine
-  const games = new Map<string, Set<string>>()
-  for (const r of scope) {
-    if (!games.has(r.champion)) games.set(r.champion, new Set())
-    games.get(r.champion)!.add(r.game)
-  }
-  return [...games].map(([c, g]) => [c, g.size] as [string, number])
+  const games = new Map<string, number>()
+  for (const r of scope) games.set(r.champion, (games.get(r.champion) ?? 0) + r.games)
+  return [...games]
     .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
     .slice(0, POOL_CAP)
 }
 
-/** Every stage game the players played in the POOL_DAYS before a day (exclusive). */
-export async function stageGames(links: readonly string[], before: string, options: WikiOptions = {}): Promise<WikiRow[]> {
+/**
+ * The players' stage games in the POOL_DAYS before a day (exclusive), counted by Leaguepedia per player, role
+ * and champion: one request for all ten players' pools, where a row per game would take several.
+ */
+export async function stageGames(links: readonly string[], before: string, options: WikiOptions = {}): Promise<StageRow[]> {
   if (!links.length) return []
-  return cargo({
+  return stageRows(await cargo({
     tables: 'ScoreboardPlayers',
-    fields: 'GameId,Link,Role,Champion,DateTime_UTC',
-    where: `Link IN (${links.map(quote).join(',')}) AND DateTime_UTC >= ${quote(shiftDay(before, -POOL_DAYS))} AND DateTime_UTC < ${quote(before)}`,
-    order_by: 'DateTime_UTC,GameId',
-  }, options)
+    fields: 'Link,Role,Champion,COUNT(*)=Games',
+    where: `Link IN (${[...links].sort().map(quote).join(',')}) AND DateTime_UTC >= ${quote(shiftDay(before, -POOL_DAYS))} AND DateTime_UTC < ${quote(before)}`,
+    group_by: 'Link,Role,Champion',
+    order_by: 'Link,Role,Champion',
+  }, options))
 }
 
 const slug = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'team'
@@ -191,16 +206,15 @@ const slug = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a
 export const wikiTeamId = (name: string, asOf: string) => `wiki:${slug(name)}@${asOf}`
 
 /** A team with its five players and their pools as of a day, from the players' stage games before it. */
-export function teamFrom(name: string, league: string, lineup: Partial<Record<Role, string>>, history: readonly WikiRow[], asOf: string): LibraryTeam {
-  const rows = stageRows(history)
+export function teamFrom(name: string, league: string, lineup: Partial<Record<Role, string>>, rows: readonly StageRow[], asOf: string): LibraryTeam {
   const players: Partial<Record<Role, LibraryPlayer>> = {}
   for (const role of ROLES) {
     const link = lineup[role]
     if (!link) continue
-    const inRole = new Set(rows.filter(r => r.link === link && r.role === role).map(r => r.game))
-    players[role] = { name: displayName(link), games: inRole.size, pool: championPool(rows, link, role) }
+    const inRole = rows.filter(r => r.link === link && r.role === role).reduce((n, r) => n + r.games, 0)
+    players[role] = { name: displayName(link), games: inRole, pool: championPool(rows, link, role) }
   }
-  const games = new Set(rows.filter(r => Object.values(lineup).includes(r.link)).map(r => r.game)).size
+  const games = Math.max(0, ...Object.values(players).map(p => p!.games))
   return { id: wikiTeamId(name, asOf), name: displayName(name), league, region: '', games, last: asOf, players, source: WIKI_SOURCE, asOf }
 }
 
@@ -249,38 +263,40 @@ export type WikiRecord = Showcase & { source: typeof WIKI_SOURCE; matchId: strin
 export type Loaded = {
   record: WikiRecord
   teams: LibraryTeam[]
-  /** Stage games read for the pools. */
+  /** The ten players' stage games behind the pools, added up. */
   stageGames: number
 }
 
 export type Step = 'drafts' | 'pools'
 
+const DRAFT_FIELDS = ['Team1', 'Team2'].flatMap(t => [1, 2, 3, 4, 5].flatMap(n => [`${t}Ban${n}`, `${t}Pick${n}`]))
+
+/**
+ * Every player-game of a match with its game's sides, winner, patch and draft, in one request: Leaguepedia's
+ * scoreboards joined to its pick-and-ban table. In the scoreboard Team1 is the blue side; in the pick-and-ban
+ * table Team1 drafted first.
+ */
+export async function matchRows(matchId: string, options: WikiOptions = {}): Promise<WikiRow[]> {
+  return cargo({
+    tables: 'ScoreboardPlayers=SP,ScoreboardGames=SG,PicksAndBansS7=PB',
+    join_on: 'SP.GameId=SG.GameId,SG.GameId=PB.GameId',
+    fields: ['SP.GameId=GameId', 'SP.Link=Link', 'SP.Team=Team', 'SP.Role=Role', 'SP.Champion=Champion', 'SG.N_GameInMatch=N',
+      'SG.Team1=Blue', 'SG.Team2=Red', 'SG.WinTeam=WinTeam', 'SG.Patch=Patch', 'SG.DateTime_UTC=Start', 'PB.Team1=First', 'PB.Team2=Second',
+      ...DRAFT_FIELDS.map(f => `PB.${f}=${f}`)].join(','),
+    where: `SP.MatchId=${quote(matchId)}`,
+    order_by: 'SG.N_GameInMatch,SP.Team,SP.Role',
+  }, options)
+}
+
 /**
  * A played (or live) series: its finished games with their drafts, sides, first drafters and winners, and both
- * teams with their pools as of the day the series began.
+ * teams with their pools as of the day the series began. Two requests: the match, then the ten players' pools.
  */
 export async function loadSeries(match: WikiMatch, options: WikiOptions = {}, onStep?: (step: Step, detail?: number) => void): Promise<Loaded> {
   onStep?.('drafts')
-  const id = quote(match.id)
-  const draftRows = await cargo({
-    tables: 'PicksAndBansS7',
-    fields: 'GameId,MatchId,N_GameInMatch,Team1,Team2,Winner,' + ['Team1', 'Team2'].flatMap(t => [1, 2, 3, 4, 5].flatMap(n => [`${t}Ban${n}`, `${t}Pick${n}`])).join(','),
-    where: `MatchId=${id}`,
-    order_by: 'N_GameInMatch',
-  }, options)
-  const gameRows = await cargo({
-    tables: 'ScoreboardGames',
-    fields: 'GameId,MatchId,N_GameInMatch,Team1,Team2,WinTeam,Patch,DateTime_UTC,Tournament',
-    where: `MatchId=${id}`,
-    order_by: 'N_GameInMatch',
-  }, options)
-  const playerRows = await cargo({
-    tables: 'ScoreboardPlayers',
-    fields: 'GameId,Link,Team,Role,Champion,DateTime_UTC',
-    where: `MatchId=${id}`,
-  }, options)
-  const asOf = day(gameRows[0]?.['DateTime UTC']) || day(match.start)
-  const lineup = lineups(playerRows)
+  const rows = await matchRows(match.id, options)
+  const asOf = rows.map(r => day(r.Start)).filter(Boolean).sort()[0] || day(match.start)
+  const lineup = lineups(rows)
   const links = [...new Set(Object.values(lineup).flatMap(l => Object.values(l)).filter((l): l is string => !!l))]
   onStep?.('pools', links.length)
   const history = await stageGames(links, asOf, options)
@@ -288,29 +304,22 @@ export async function loadSeries(match: WikiMatch, options: WikiOptions = {}, on
   const teams = match.teams.map(name => teamFrom(name, league, lineup[name] ?? {}, history, asOf))
   const ids = Object.fromEntries(match.teams.map((name, i) => [name, teams[i].id]))
   const games: ShowcaseGame[] = []
-  for (const g of gameRows) {
-    const number = Number(g['N GameInMatch'])
-    const draft = draftRows.find(d => Number(d['N GameInMatch']) === number)
+  const numbers = [...new Set(rows.map(r => Number(r.N)).filter(n => n > 0))].sort((a, b) => a - b)
+  for (const number of numbers) {
+    const mine = rows.filter(r => Number(r.N) === number)
+    const g = mine[0]
     const winner = ids[g.WinTeam]
-    if (!draft || !winner || !ids[g.Team1] || !ids[g.Team2] || !ids[draft.Team1] || !ids[draft.Team2]) break
-    if (games.length + 1 !== number) break
+    if (games.length + 1 !== number || !winner || !ids[g.Blue] || !ids[g.Red] || !ids[g.First] || !ids[g.Second]) break
     const players: ShowcaseGame['players'] = {}
-    for (const r of playerRows.filter(p => p.GameId === g.GameId)) {
+    for (const r of mine) {
       const role = LP_ROLE[r.Role ?? '']
       if (role && ids[r.Team]) players[r.Link] = [ids[r.Team], role, r.Champion]
     }
-    const actions = draftOf(draft, ids)
+    const actions = draftOf({ ...g, Team1: g.First, Team2: g.Second }, ids)
     if (actions.some(([, kind, champion]) => kind === 'pick' && !champion)) break
-    games.push({
-      number,
-      sides: { [ids[g.Team1]]: 'blue', [ids[g.Team2]]: 'red' },
-      first: ids[draft.Team1],
-      winner,
-      draft: actions,
-      players,
-    })
+    games.push({ number, sides: { [ids[g.Blue]]: 'blue', [ids[g.Red]]: 'red' }, first: ids[g.First], winner, draft: actions, players })
   }
-  const patch = gameRows.map(g => g.Patch).filter(Boolean).pop() ?? ''
+  const patch = rows.map(r => r.Patch).filter(Boolean).pop() ?? ''
   return {
     record: {
       seriesId: `wiki:${match.id}`, matchId: match.id, source: WIKI_SOURCE,
@@ -318,22 +327,27 @@ export async function loadSeries(match: WikiMatch, options: WikiOptions = {}, on
       teams: teams.map(t => t.id), names: Object.fromEntries(teams.map(t => [t.id, t.name])), games,
     },
     teams,
-    stageGames: new Set(history.map(r => r.GameId)).size,
+    stageGames: history.reduce((n, r) => n + r.games, 0),
   }
 }
 
-/** A team as it stands on a day: the line-up of its latest game before it, and those players' pools. */
-export async function teamToday(name: string, asOf: string, options: WikiOptions = {}): Promise<{ team: LibraryTeam; stageGames: number }> {
+/** Teams as they stand on a day: the line-up of each one's latest game before it, and those players' pools. Two requests. */
+export async function teamsToday(names: readonly string[], asOf: string, options: WikiOptions = {}): Promise<{ teams: LibraryTeam[]; stageGames: number }> {
   const latest = await cargo({
     tables: 'ScoreboardPlayers',
-    fields: 'GameId,Link,Team,Role,Champion,DateTime_UTC,OverviewPage',
-    where: `Team=${quote(name)} AND DateTime_UTC < ${quote(asOf)}`,
+    fields: 'GameId,Link,Team,Role,Champion,DateTime_UTC=Start,OverviewPage',
+    where: `Team IN (${names.map(quote).join(',')}) AND DateTime_UTC < ${quote(asOf)} AND DateTime_UTC >= ${quote(shiftDay(asOf, -POOL_DAYS))}`,
     order_by: 'DateTime_UTC DESC',
-    limit: 10,
-  }, options, 10)
-  const game = latest[0]?.GameId
-  const lineup = lineups(latest.filter(r => r.GameId === game))[name] ?? {}
-  const history = await stageGames(Object.values(lineup).filter((l): l is string => !!l), asOf, options)
-  const league = (latest[0]?.OverviewPage ?? '').split('/')[0]
-  return { team: teamFrom(name, league, lineup, history, asOf), stageGames: new Set(history.map(r => r.GameId)).size }
+    limit: 100,
+  }, options, 100)
+  const lineupOf = (name: string) => {
+    const game = latest.find(r => r.Team === name)?.GameId
+    return { lineup: lineups(latest.filter(r => r.GameId === game && r.Team === name))[name] ?? {}, page: latest.find(r => r.GameId === game)?.OverviewPage ?? '' }
+  }
+  const found = names.map(lineupOf)
+  const history = await stageGames(found.flatMap(f => Object.values(f.lineup)).filter((l): l is string => !!l), asOf, options)
+  return {
+    teams: names.map((name, i) => teamFrom(name, found[i].page.split('/')[0], found[i].lineup, history, asOf)),
+    stageGames: history.reduce((n, r) => n + r.games, 0),
+  }
 }

@@ -1,0 +1,237 @@
+{
+ "source": "Leaguepedia scoreboards (CC BY-SA 3.0), every league",
+ "since": "2025-07-01",
+ "rules": [
+  {
+   "proven": 2,
+   "establishedGames": 15,
+   "establishedChampions": 5,
+   "series": 4736,
+   "thinShare": {
+    "3": 0.15,
+    "4": 0.3,
+    "5": 0.497
+   },
+   "thinShareGame5MajorLeagues": 0.238,
+   "games3to5": {
+    "teamGames": 1373,
+    "provenLeft": 2.47,
+    "banned": 0.44,
+    "allBanned": 0.06
+   },
+   "offProvenPicks": {
+    "teamGames": 1623,
+    "series": 942,
+    "offProven": 0.592,
+    "logOdds": 0.214,
+    "interval": [
+     0.02,
+     0.413
+    ],
+    "points": 5.3,
+    "pointsInterval": [
+     0.5,
+     10.2
+    ]
+   }
+  },
+  {
+   "proven": 1,
+   "establishedGames": 15,
+   "establishedChampions": 5,
+   "series": 4894,
+   "thinShare": {
+    "3": 0.012,
+    "4": 0.051,
+    "5": 0.155
+   },
+   "thinShareGame5MajorLeagues": 0.014,
+   "games3to5": {
+    "teamGames": 223,
+    "provenLeft": 2.65,
+    "banned": 0.52,
+    "allBanned": 0.031
+   },
+   "offProvenPicks": {
+    "teamGames": 241,
+    "series": 170,
+    "offProven": 0.523,
+    "logOdds": 0.158,
+    "interval": [
+     -0.381,
+     0.724
+    ],
+    "points": 3.9,
+    "pointsInterval": [
+     -9.4,
+     17.3
+    ]
+   }
+  },
+  {
+   "proven": 3,
+   "establishedGames": 15,
+   "establishedChampions": 5,
+   "series": 4144,
+   "thinShare": {
+    "3": 0.23,
+    "4": 0.454,
+    "5": 0.672
+   },
+   "thinShareGame5MajorLeagues": 0.469,
+   "games3to5": {
+    "teamGames": 1741,
+    "provenLeft": 2.41,
+    "banned": 0.38,
+    "allBanned": 0.056
+   },
+   "offProvenPicks": {
+    "teamGames": 2085,
+    "series": 1182,
+    "offProven": 0.611,
+    "logOdds": -0.005,
+    "interval": [
+     -0.175,
+     0.159
+    ],
+    "points": -0.1,
+    "pointsInterval": [
+     -4.4,
+     4.0
+    ]
+   }
+  },
+  {
+   "proven": 2,
+   "establishedGames": 10,
+   "establishedChampions": 5,
+   "series": 4747,
+   "thinShare": {
+    "3": 0.154,
+    "4": 0.302,
+    "5": 0.497
+   },
+   "thinShareGame5MajorLeagues": 0.238,
+   "games3to5": {
+    "teamGames": 1393,
+    "provenLeft": 2.47,
+    "banned": 0.44,
+    "allBanned": 0.06
+   },
+   "offProvenPicks": {
+    "teamGames": 1662,
+    "series": 961,
+    "offProven": 0.591,
+    "logOdds": 0.233,
+    "interval": [
+     0.027,
+     0.44
+    ],
+    "points": 5.8,
+    "pointsInterval": [
+     0.7,
+     10.8
+    ]
+   }
+  },
+  {
+   "proven": 2,
+   "establishedGames": 25,
+   "establishedChampions": 5,
+   "series": 4409,
+   "thinShare": {
+    "3": 0.079,
+    "4": 0.21,
+    "5": 0.428
+   },
+   "thinShareGame5MajorLeagues": 0.238,
+   "games3to5": {
+    "teamGames": 819,
+    "provenLeft": 2.59,
+    "banned": 0.43,
+    "allBanned": 0.042
+   },
+   "offProvenPicks": {
+    "teamGames": 878,
+    "series": 562,
+    "offProven": 0.558,
+    "logOdds": 0.201,
+    "interval": [
+     -0.09,
+     0.492
+    ],
+    "points": 5.0,
+    "pointsInterval": [
+     -2.3,
+     12.1
+    ]
+   }
+  },
+  {
+   "proven": 2,
+   "establishedGames": 15,
+   "establishedChampions": 4,
+   "series": 4845,
+   "thinShare": {
+    "3": 0.197,
+    "4": 0.334,
+    "5": 0.521
+   },
+   "thinShareGame5MajorLeagues": 0.238,
+   "games3to5": {
+    "teamGames": 1700,
+    "provenLeft": 2.31,
+    "banned": 0.41,
+    "allBanned": 0.077
+   },
+   "offProvenPicks": {
+    "teamGames": 2381,
+    "series": 1290,
+    "offProven": 0.618,
+    "logOdds": 0.221,
+    "interval": [
+     0.045,
+     0.391
+    ],
+    "points": 5.5,
+    "pointsInterval": [
+     1.1,
+     9.7
+    ]
+   }
+  },
+  {
+   "proven": 2,
+   "establishedGames": 15,
+   "establishedChampions": 6,
+   "series": 4541,
+   "thinShare": {
+    "3": 0.087,
+    "4": 0.239,
+    "5": 0.451
+   },
+   "thinShareGame5MajorLeagues": 0.231,
+   "games3to5": {
+    "teamGames": 929,
+    "provenLeft": 2.6,
+    "banned": 0.45,
+    "allBanned": 0.043
+   },
+   "offProvenPicks": {
+    "teamGames": 935,
+    "series": 605,
+    "offProven": 0.568,
+    "logOdds": 0.398,
+    "interval": [
+     0.13,
+     0.649
+    ],
+    "points": 9.8,
+    "pointsInterval": [
+     3.2,
+     15.7
+    ]
+   }
+  }
+ ]
+}

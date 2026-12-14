@@ -6,7 +6,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { it } from 'vitest'
-import { loadSeries, schedule, teamToday, type WikiMatch } from '../../src/core/wiki'
+import { loadSeries, schedule, teamsToday, type WikiMatch } from '../../src/core/wiki'
 
 const DIR = 'tests/fixtures/wiki'
 const SHOWCASE = 'LCS/2026 Season/Spring Playoffs_Round 1_1'
@@ -25,7 +25,7 @@ it('records the Leaguepedia answers behind the wiki tests', async () => {
   const match = matches.find(m => m.id === SHOWCASE) as WikiMatch
   if (!match) throw new Error('showcase match not found')
   const loaded = await loadSeries(match, { fetch: polite as typeof fetch })
-  const today = await teamToday('FlyQuest', '2026-12-10', { fetch: polite as typeof fetch })
+  const today = await teamsToday(['FlyQuest', 'Cloud9'], '2026-12-10', { fetch: polite as typeof fetch })
   writeFileSync(`${DIR}/responses.json`, JSON.stringify(recorded))
   console.log(Object.keys(recorded).length, 'responses;', loaded.record.games.length, 'games;', loaded.stageGames, 'stage games;', today.stageGames)
 })

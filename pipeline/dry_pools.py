@@ -11,8 +11,14 @@ series counts as Fearless when it is complete, has the same two teams throughout
    side, and whether the thin player ended up on a champion that is not proven. 95% interval by resampling series. The test,
    its sample and its controls were written down before it was first run.
 
+4. Format: how many complete multi-game series follow hard Fearless (no champion twice in the series), per-team
+   Fearless (no team repeats its own champion) or neither.
+
+``--sensitivity`` runs 1 to 3 again under seven definitions of proven and established and writes
+docs/dry-pools-sensitivity.json.
+
 Source: Leaguepedia scoreboards (CC BY-SA 3.0), every league, read from ``.cache/bulk/leaguepedia``. Usage:
-    python -m pipeline.dry_pools
+    python -m pipeline.dry_pools [--sensitivity]
 """
 
 from __future__ import annotations
@@ -20,6 +26,7 @@ from __future__ import annotations
 import json
 import math
 import random
+import sys
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -36,6 +43,7 @@ from pipeline.pools import LP_ROLE, PROVEN, STAGE_DAYS, player_key
 ROOT = Path(__file__).resolve().parents[1]
 BULK = ROOT / ".cache" / "bulk" / "leaguepedia"
 OUT = ROOT / "docs" / "dry-pools.json"
+SENSITIVITY = ROOT / "docs" / "dry-pools-sensitivity.json"
 SINCE = "2025-07-01"
 BAN_PHASE = 3
 ESTABLISHED_GAMES = 15
@@ -142,12 +150,24 @@ def fearless_series(games: Iterable[Game], since: str = SINCE) -> list[list[Game
     return sorted(out, key=lambda s: (s[0].when, s[0].id))
 
 
-def proven_before(stage: Stage, player: str, role: str, day: str) -> set[str] | None:
+@dataclass(frozen=True)
+class Rule:
+    """What makes a champion proven and a player established."""
+
+    proven: int = PROVEN
+    games: int = ESTABLISHED_GAMES
+    champions: int = ESTABLISHED_PROVEN
+
+
+STUDY_RULE = Rule()
+
+
+def proven_before(stage: Stage, player: str, role: str, day: str, rule: Rule = STUDY_RULE) -> set[str] | None:
     """The player's proven champions before a day, or None when the player is not established in the role."""
     low = (date.fromisoformat(day) - timedelta(days=STAGE_DAYS)).isoformat()
     counts = Counter(c for d, r, c in stage.get(player, ()) if low <= d < day and r == role)
-    proven = {c for c, n in counts.items() if n >= PROVEN}
-    return proven if sum(counts.values()) >= ESTABLISHED_GAMES and len(proven) >= ESTABLISHED_PROVEN else None
+    proven = {c for c, n in counts.items() if n >= rule.proven}
+    return proven if sum(counts.values()) >= rule.games and len(proven) >= rule.champions else None
 
 
 @dataclass(frozen=True)
@@ -166,7 +186,9 @@ class Thin:
     other_blue: bool
 
 
-def thinnest(series: Iterable[list[Game]], stage: Stage, elo: Mapping[str, Mapping[str, float]]) -> list[Thin]:
+def thinnest(
+    series: Iterable[list[Game]], stage: Stage, elo: Mapping[str, Mapping[str, float]], rule: Rule = STUDY_RULE
+) -> list[Thin]:
     """The thinnest player of every team-game with at least four established players."""
     out = []
     for games in series:
@@ -179,7 +201,7 @@ def thinnest(series: Iterable[list[Game]], stage: Stage, elo: Mapping[str, Mappi
                 left: dict[str, set[str]] = {}
                 for role, (player, _) in side.players.items():
                     if (player, role) not in known:
-                        known[(player, role)] = proven_before(stage, player, role, day)
+                        known[(player, role)] = proven_before(stage, player, role, day, rule)
                     proven = known[(player, role)]
                     if proven is not None:
                         left[role] = proven - burned
@@ -282,14 +304,88 @@ def report(rows: Sequence[Thin], fearless: int | None = None) -> dict[str, Any]:
     }
 
 
-def main() -> None:
+def formats(games: Iterable[Game], since: str = SINCE) -> dict[str, Any]:
+    """Complete multi-game series since a date by Fearless format, in every league and in the major leagues."""
+    by_match: dict[str, list[Game]] = defaultdict(list)
+    for g in games:
+        if len(g.sides) == 2 and all(len(s.players) == 5 for s in g.sides.values()):
+            by_match[g.match].append(g)
+    tally: dict[str, Counter[str]] = {"all": Counter(), "major": Counter()}
+    for series in by_match.values():
+        series.sort(key=lambda game: game.number)
+        if series[0].when[:10] < since or len(series) < 2:
+            continue
+        own: dict[str, list[str]] = defaultdict(list)
+        for g in series:
+            for team, s in g.sides.items():
+                own[team] += [c for _, c in s.players.values()]
+        picks = [c for cs in own.values() for c in cs]
+        kind = (
+            "hard"
+            if len(picks) == len(set(picks))
+            else "perTeam"
+            if all(len(cs) == len(set(cs)) for cs in own.values())
+            else "none"
+        )
+        tally["all"][kind] += 1
+        if any(page in series[0].page for page in MAJOR):
+            tally["major"][kind] += 1
+    return {
+        scope: {
+            "series": sum(c.values()),
+            **{k: c[k] for k in ("hard", "perTeam", "none")},
+            "hardShare": round(c["hard"] / sum(c.values()), 3),
+        }
+        for scope, c in tally.items()
+        if c
+    }
+
+
+RULES = [STUDY_RULE, Rule(proven=1), Rule(proven=3), Rule(games=10), Rule(games=25), Rule(champions=4), Rule(champions=6)]
+
+
+def sensitivity(series: Sequence[list[Game]], stage: Stage, elo: Mapping[str, Mapping[str, float]]) -> list[dict[str, Any]]:
+    """The study's three answers under each definition in RULES."""
+    out = []
+    for rule in RULES:
+        r = report(thinnest(series, stage, elo, rule))
+        out.append(
+            {
+                "proven": rule.proven,
+                "establishedGames": rule.games,
+                "establishedChampions": rule.champions,
+                "series": r["series"],
+                "thinShare": {n: r["byGame"][n]["share"] for n in ("3", "4", "5") if n in r["byGame"]},
+                "thinShareGame5MajorLeagues": r["byGameMajorLeagues"].get("5", {}).get("share"),
+                "games3to5": r["games3to5"],
+                "offProvenPicks": r["offProvenPicks"],
+            }
+        )
+    return out
+
+
+def main(argv: Sequence[str] = ()) -> None:
     games = read_games(read_rows(BULK / "ScoreboardPlayers.jsonl"), read_rows(BULK / "ScoreboardGames.jsonl"))
     series = fearless_series(games.values())
-    rows = thinnest(series, stage_history(games.values()), elo_before(games.values()))
-    result = {"source": "Leaguepedia scoreboards (CC BY-SA 3.0), every league", **report(rows, len(series))}
+    stage, elo = stage_history(games.values()), elo_before(games.values())
+    if "--sensitivity" in argv:
+        table = {
+            "source": "Leaguepedia scoreboards (CC BY-SA 3.0), every league",
+            "since": SINCE,
+            "rules": sensitivity(series, stage, elo),
+        }
+        SENSITIVITY.write_text(json.dumps(table, indent=1) + "\n", encoding="utf-8")
+        print(json.dumps(table, indent=1))
+        return
+    rows = thinnest(series, stage, elo)
+    result = {
+        "source": "Leaguepedia scoreboards (CC BY-SA 3.0), every league",
+        **report(rows, len(series)),
+        "formats": formats(games.values()),
+    }
     OUT.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=1))
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

@@ -92,5 +92,21 @@
    0.5,
    10.2
   ]
+ },
+ "formats": {
+  "all": {
+   "series": 5858,
+   "hard": 5789,
+   "perTeam": 8,
+   "none": 61,
+   "hardShare": 0.988
+  },
+  "major": {
+   "series": 1027,
+   "hard": 1027,
+   "perTeam": 0,
+   "none": 0,
+   "hardShare": 1.0
+  }
  }
 }

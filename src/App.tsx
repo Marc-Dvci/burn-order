@@ -193,7 +193,7 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
     startSeries({ ...next, record: rec.seriesId }, mine, true)
     setView('plan')
     const score = `${rec.names[rec.teams[0]]} vs ${rec.names[rec.teams[1]]}`
-    pushToast(`Loaded ${score} from Leaguepedia: ${n} game${n === 1 ? '' : 's'}, pools from ${loaded.stageGames.toLocaleString('en-US')} stage games before ${longDate(rec.date)}.`)
+    pushToast(`Loaded ${score} from Leaguepedia: ${n} game${n === 1 ? '' : 's'}, pools from the players' ${loaded.stageGames.toLocaleString('en-US')} stage games before ${longDate(rec.date)}.`)
   }, [base, startSeries, pushToast])
   const prepareMatch = useCallback((teams: [LibraryTeam, LibraryTeam], match: WikiMatch, usName: string) => {
     const mine = teams.find(t => t.name === displayName(usName)) ?? teams[0]
