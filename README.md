@@ -21,7 +21,7 @@ I peaked Grandmaster in solo queue and Challenger in flex. In Fearless a team ra
 | Category | Cloud9 x JetBrains Sky's The Limit 2026, Category 2: Macro Scouting & Draft Management |
 | The finding | 50% of teams that reach Game 5 have an established player on three proven champions or fewer, and one in four in the major leagues. Opponents ban them all 6% of the time |
 | The check | The board predicts what teams play: over 28,453 team-games in every league, a plan it scores more than five bans deep is run 2.9 times as often as one it scores closed |
-| Data | GRID official match data (746 series, 1,736 games); 69,619 ranked games with timelines from the Riot Games API; Leaguepedia scoreboards, with 512 teams from 62 leagues ready to load |
+| Data | GRID official match data (746 series, 1,736 games); 69,619 ranked games with timelines from the Riot Games API; Leaguepedia scoreboards, with 512 teams from 62 leagues built in and any series read live |
 | Built with | PyCharm, Junie, Air, Qodana, Python, NumPy, SciPy, React, TypeScript, Vite, Web Workers |
 
 [See it work](#see-it-work) · [The problem](#the-problem) · [What it does](#what-it-does) · [How it works](#how-it-works) · [JetBrains tools](#jetbrains-tools) · [Evidence](#evidence) · [Run it](#run-it)
