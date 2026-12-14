@@ -107,7 +107,7 @@ export class WikiError extends Error {
 
 /** "LCS/2026 Season/Spring Playoffs" reads "LCS 2026 Spring Playoffs". */
 export function eventName(page: string): string {
-  return page.replace(/\bSeason\b/g, '').replace(/\//g, ' ').replace(/\s+/g, ' ').trim()
+  return page.replace(/(?<!-)\bSeason\b/g, '').replace(/\//g, ' ').replace(/\s+/g, ' ').trim()
 }
 
 const day = (stamp: string | undefined) => (stamp ?? '').slice(0, 10)

@@ -250,6 +250,16 @@ export class Drafts {
     return this.ofMatch.get(match) ?? []
   }
 
+  /** The league and region of the tournament where some games were mostly played, first-tier tournaments first. */
+  homeOf(games: readonly number[]): readonly [string, string] {
+    const { page } = this.wide
+    const played = new Map<number, number>()
+    for (const g of games) played.set(page[g], (played.get(page[g]) ?? 0) + 1)
+    const [home] = [...played].sort((a, b) => Number(this.leagues[a[0]][2] !== 'Primary') - Number(this.leagues[b[0]][2] !== 'Primary')
+      || b[1] - a[1] || (this.pages[a[0]] < this.pages[b[0]] ? -1 : 1))[0] ?? []
+    return home === undefined ? ['', ''] : [this.leagues[home][0], this.leagues[home][1]]
+  }
+
   /** The side a team was on in one of its games. */
   sideOf(game: number, team: string): 'blue' | 'red' {
     return this.team(game, 'blue') === team ? 'blue' : 'red'

@@ -6,7 +6,8 @@ series counts as Fearless when it is complete, has the same two teams throughout
 
 1. Prevalence: the share of team-games whose thinnest player has three or fewer proven champions left when the draft starts
    (three is one ban phase), by game number.
-2. Use: how many of those champions the other team bans, and how often it bans them all.
+2. Use: how many of those champions the other team bans or picks itself, and how often it bans them all or takes them
+   all away.
 3. Outcome: for those team-games in Games 2 to 5, a logistic regression of the other team's win on the Elo difference, the
    side, and whether the thin player ended up on a champion that is not proven. 95% interval by resampling series. The test,
    its sample and its controls were written down before it was first run.
@@ -194,6 +195,8 @@ class Thin:
     """The proven champions the player has left."""
     taken: tuple[str, ...] = ()
     """The ones of those the other team banned."""
+    spent: tuple[str, ...] = ()
+    """The ones of those the other team picked itself."""
     picked: str = ""
 
 
@@ -235,6 +238,7 @@ def thinnest(
                         player=side.players[role][0],
                         champions=tuple(sorted(left[role])),
                         taken=tuple(sorted(left[role] & set(g.sides[other].bans))),
+                        spent=tuple(sorted(left[role] & {c for _, c in g.sides[other].players.values()})),
                         picked=side.players[role][1],
                     )
                 )
@@ -295,6 +299,8 @@ def late_use(rows: Sequence[Thin]) -> dict[str, Any]:
         "provenLeft": round(sum(r.left for r in late) / n, 2) if n else None,
         "banned": round(sum(r.banned for r in late) / n, 2) if n else None,
         "allBanned": round(sum(r.banned >= r.left for r in late) / n, 3) if n else None,
+        "picked": round(sum(len(r.spent) for r in late) / n, 2) if n else None,
+        "allTaken": round(sum(r.banned + len(r.spent) >= r.left for r in late) / n, 3) if n else None,
     }
 
 
@@ -381,8 +387,9 @@ def sensitivity(series: Sequence[list[Game]], stage: Stage, elo: Mapping[str, Ma
 
 
 def opening(r: Thin) -> list[Any]:
-    """[match, game, team, role, player, champions left, the ones banned, what the player picked, whether the other team won]"""
-    return [r.match, r.number, r.team, r.role, r.player, list(r.champions), list(r.taken), r.picked, r.other_won]
+    """[match, game, team, role, player, champions left, the ones the other team banned, the ones it picked, what the player
+    picked, whether the other team won]"""
+    return [r.match, r.number, r.team, r.role, r.player, list(r.champions), list(r.taken), list(r.spent), r.picked, r.other_won]
 
 
 def main(argv: Sequence[str] = ()) -> None:

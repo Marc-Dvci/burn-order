@@ -69,7 +69,7 @@ test('Ctrl+K finds a team in the league library and starts a series against it',
   await expect(page.getByRole('listbox', { name: 'Commands' }).getByRole('option').first()).toContainText('Gen.G', { timeout: 15_000 })
   await noSeriousAxeViolations(page)
   await box.press('Enter')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cloud9 Kia 0–0 Gen.G')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cloud9 0–0 Gen.G')
   await expect(page.locator('.team-board.is-them h3')).toHaveText('Gen.G')
   await expect(page.locator('.team-board.is-them .players')).toContainText('Chovy')
   await page.keyboard.press('3')

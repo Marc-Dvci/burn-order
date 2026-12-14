@@ -60,6 +60,13 @@ export function banCall({ other, game, rows, dry, best, typicalLeft, short }: Ag
   return { headline: `Ban ${listed(best.champions)}.`, reason: [effect, runs].filter(Boolean).join(' '), champions: best.champions }
 }
 
+/** What the recommended bans leave to the other team: the champions it is likeliest to pick in this game all the same. */
+export function priceOf(bans: readonly string[], wanted: readonly { champion: string; thisGame: number }[], limit = 2): { champion: string; p: number }[] {
+  if (!bans.length) return []
+  const gone = new Set(bans)
+  return [...wanted].filter(w => !gone.has(w.champion) && w.thisGame >= 0.1).sort((a, b) => b.thisGame - a.thisGame).slice(0, limit).map(w => ({ champion: w.champion, p: w.thisGame }))
+}
+
 /** The weakest filed game: fewest bans to close, then fewest drafts left. */
 export function weakest(steps: readonly BurnStep[]): BurnStep | null {
   return steps.filter(s => s.plan && s.cell).reduce<BurnStep | null>((a, b) => (!a || depth(b.cell) < depth(a.cell)

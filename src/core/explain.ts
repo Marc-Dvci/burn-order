@@ -2,6 +2,9 @@ import { modelOf, type Choice, type DecisionState } from './forecast'
 import { ROLES, type Pack } from './pack'
 import { ROLE_LABEL } from './scout'
 
+/** A region as a coach says it: "World Championship" for "2026 Season World Championship". */
+const league = (region: string) => region.replace(/^\d{4}\s+/, '').replace(/^Season\s+/, '').replace(/\s+\d{4}$/, '')
+
 /** One short, sourced phrase per feature that lifts this champion above the other legal choices. */
 export function explain(pack: Pack, state: DecisionState, choice: Choice, all: readonly Choice[], limit = 3): string[] {
   const mean = new Map<string, number>()
@@ -55,7 +58,7 @@ function phrase(pack: Pack, state: DecisionState, champion: string, feature: str
     case 'phase':
       return state.index < 12 ? 'an opening-phase choice' : 'a closing-phase choice'
     case 'region':
-      return `more common in ${pack.memory.regionOf[state.team] ?? 'their league'}`
+      return `more common in ${league(pack.memory.regionOf[state.team] ?? 'their league')}`
     case 'team':
       return `${name(state.team)} habit`
     case 'own_pool':

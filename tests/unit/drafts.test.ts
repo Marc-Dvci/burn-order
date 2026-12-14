@@ -6,7 +6,7 @@ import { Drafts, isFearless, playerKey } from '../../src/core/drafts'
 import { forecast } from '../../src/core/forecast'
 import { augment, libraryFrom, twinOf, type LibraryTeam } from '../../src/core/library'
 import { ROLES, type Kind, type Pack } from '../../src/core/pack'
-import { act, decision, fromShowcase, record, open, type SeriesState } from '../../src/core/series'
+import { decision, fromShowcase, record, replay as played, open, type SeriesState } from '../../src/core/series'
 import { loadSeries, NO_BAN, schedule } from '../../src/core/wiki'
 
 const bytes = readFileSync('public/data/drafts.bin')
@@ -89,6 +89,7 @@ describe('a series read from the file', () => {
     expect(showcase.score[showcase.teams.indexOf('Cloud9')]).toBe(3)
     expect(showcase).toMatchObject({ bestOf: 5, round: 'Round 1', event: 'LCS 2026 Spring Playoffs', state: 'played' })
     expect(list.every(m => Math.max(...m.score) === Math.ceil(m.bestOf / 2))).toBe(true)
+    expect(new Set(drafts.teams.flatMap(t => playedSeries(drafts, t)).map(m => m.id)).size).toBe(6866)
     expect(playedSeries(drafts, 'nobody')).toEqual([])
     expect(loadPlayed(drafts, 'nothing')).toBeNull()
   })
@@ -118,7 +119,7 @@ describe('the forecast as of a day', () => {
             const ours = new Map(forecast(merged, decision(state)!).map(c => [c.champion, c.p]))
             for (const [c, p] of top) expect(ours.get(c)).toBeCloseTo(p, 8)
           }
-          state = act(state, champion)
+          state = played(state, champion)
         }
       }
       expect(at).toBe(series.decisions.length)

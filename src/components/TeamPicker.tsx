@@ -1,6 +1,15 @@
-import { useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import type { TeamOption } from '../core/library'
 import { rank } from './Palette'
+
+/** The leagues listed before a coach types anything, in this order. */
+const LEAGUES = [
+  'League of Legends Championship Series', 'LoL Champions Korea', 'LoL EMEA Championship', 'Tencent LoL Pro League',
+  'League of Legends Championship Pacific', 'Circuit Brazilian League of Legends',
+]
+export const isFeatured = (o: TeamOption) => o.custom || o.grid || (LEAGUES.includes(o.league) && o.games >= 30)
+/** The coach's own teams, then the featured leagues in their order, then the rest. */
+export const byLeague = (a: TeamOption, b: TeamOption) => Number(b.custom) - Number(a.custom) || Number(isFeatured(b)) - Number(isFeatured(a)) || LEAGUES.indexOf(a.league) - LEAGUES.indexOf(b.league)
 
 type Props = {
   label: string
@@ -9,27 +18,28 @@ type Props = {
   onChange: (id: string) => void
   exclude?: string
   loading?: boolean
-  /** The teams listed before anything is typed; GRID and typed teams by default. */
+  /** The teams listed before anything is typed, the chosen one first. */
   featured?: (o: TeamOption) => boolean
   placeholder?: string
 }
 
-/** A searchable team list: GRID teams, the coach's own teams, then every library team by league. */
-export function TeamPicker({ label, options, value, onChange, exclude, loading = false, featured = o => o.grid || o.custom, placeholder = 'Search 500+ teams by name or league' }: Props) {
+/** A searchable team list: the team chosen, the featured ones, then every library team by name or league. */
+export function TeamPicker({ label, options, value, onChange, exclude, loading = false, featured = isFeatured, placeholder = 'Search 500+ teams by name or league' }: Props) {
   const id = useId()
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const chosen = options.find(o => o.id === value)
   const list = useMemo(() => {
     const pool = options.filter(o => o.id !== exclude)
-    if (!query.trim()) return pool.filter(featured)
+    if (!query.trim()) return pool.filter(o => featured(o) || o.id === value).sort((a, b) => Number(b.id === value) - Number(a.id === value))
     return pool
       .map(o => ({ o, r: Math.min(rank(query, o.name) ?? 9, (rank(query, o.league) ?? 9) + 2) }))
       .filter(x => x.r < 9)
       .sort((a, b) => a.r - b.r || Number(b.o.grid) - Number(a.o.grid) || b.o.games - a.o.games)
       .slice(0, 30)
       .map(x => x.o)
-  }, [options, query, exclude, featured])
+  }, [options, query, exclude, featured, value])
+  useEffect(() => setActive(0), [value])
   const pick = (o: TeamOption | undefined) => {
     if (!o) return
     onChange(o.id)

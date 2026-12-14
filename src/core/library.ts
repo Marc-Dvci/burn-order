@@ -131,19 +131,14 @@ export function lineupAsOf(drafts: Drafts, team: string, asOf: string): Partial<
 export function libraryFrom(drafts: Drafts, asOf = drafts.asOf): Library {
   const end = drafts.before(asOf)
   const from = drafts.dayNumber(asOf) - POOL_DAYS
-  const { day, page } = drafts.columns
+  const { day } = drafts.columns
   const kept = drafts.teams.flatMap(name => {
     const games = drafts.gamesOf(name).filter(g => g < end && day[g] >= from)
     return games.length >= MIN_GAMES ? [{ name, games }] : []
   })
   const ids = teamIds(kept.map(t => t.name).sort(byCode))
   const teams = kept.map(({ name, games }): LibraryTeam => {
-    // the league of the tournament it played most, first-tier tournaments first
-    const pages = new Map<number, number>()
-    for (const g of games) pages.set(page[g], (pages.get(page[g]) ?? 0) + 1)
-    const [home] = [...pages].sort((a, b) => Number(drafts.leagues[a[0]][2] !== 'Primary') - Number(drafts.leagues[b[0]][2] !== 'Primary')
-      || b[1] - a[1] || byCode(drafts.pages[a[0]], drafts.pages[b[0]]))[0]
-    const [league, region] = drafts.leagues[home]
+    const [league, region] = drafts.homeOf(games)
     const lineup = lineupAsOf(drafts, name, asOf)
     const players: LibraryTeam['players'] = {}
     for (const role of ROLES) players[role] = playerAsOf(drafts, lineup[role]!, role, asOf)

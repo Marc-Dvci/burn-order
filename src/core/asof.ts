@@ -99,6 +99,30 @@ function habitOf(drafts: Drafts, games: readonly [number, 'blue' | 'red'][], pla
     [p, { n: tally[p].n, share: Object.fromEntries(plans.map(plan => [plan.id, (tally[p].ran[plan.id] ?? 0) / tally[p].n])) }]))
 }
 
+/** How often the drafts of some leagues ran each plan in the year before a day. */
+function leagueHabits(drafts: Drafts, day: string, regions: readonly string[], plans: readonly Plan[]) {
+  const { day: days, page } = drafts.columns
+  const wanted = drafts.pages.map(p => regions.includes(regionOf(p)))
+  const from = drafts.dayNumber(day) - POOL_DAYS
+  const games: [number, 'blue' | 'red'][] = []
+  for (let g = drafts.before(day) - 1; g >= 0 && days[g] >= from; g--) if (wanted[page[g]]) games.push([g, 'blue'], [g, 'red'])
+  return habitOf(drafts, games, plans)
+}
+
+/** One team's report and plan habits over the year before a day, with its league's habits to read them against. */
+export function reportFor(drafts: Drafts, day: string, name: string, plans: readonly Plan[] = PLANS, lineup?: LibraryTeam) {
+  const scout = scoutOf(drafts, name, day, lineup)
+  if (!scout) return null
+  const before = drafts.before(day)
+  const from = drafts.dayNumber(day) - POOL_DAYS
+  const games = drafts.gamesOf(name).filter(g => g < before && drafts.columns.day[g] >= from)
+  return {
+    scout,
+    habits: habitOf(drafts, games.map(g => [g, drafts.sideOf(g, name)]), plans),
+    league: () => leagueHabits(drafts, day, [regionOf(drafts.page(games[games.length - 1]))], plans),
+  }
+}
+
 /** Everything known on `day` for a series between these teams. */
 export function basisFor(drafts: Drafts, day: string, teams: readonly LibraryTeam[], plans: readonly Plan[] = PLANS): Basis {
   const known = teams.filter(t => !t.custom)
@@ -197,21 +221,13 @@ export function basisFor(drafts: Drafts, day: string, teams: readonly LibraryTea
   }
 
   const rating = ratings(drafts, before)
-  const yearAgo = today - POOL_DAYS
-  const habits: Basis['habits'] = {}
-  const leagueDrafts: [number, 'blue' | 'red'][] = []
-  const inYear = new Set(Object.values(region))
-  for (let g = before - 1; g >= 0 && days[g] >= yearAgo; g--) {
-    if (inYear.has(regionOf(drafts.pages[page[g]]))) leagueDrafts.push([g, 'blue'], [g, 'red'])
-  }
-  habits.league = habitOf(drafts, leagueDrafts, plans)
+  const habits: Basis['habits'] = { league: leagueHabits(drafts, day, Object.values(region), plans) }
   const scout: Basis['scout'] = {}
   for (const t of known) {
-    const name = wikiNameOf(t)!
-    const report = scoutOf(drafts, name, day, t)
-    if (!report) continue
-    scout[t.id] = report
-    habits[t.id] = habitOf(drafts, drafts.gamesOf(name).filter(g => g < before && days[g] >= yearAgo).map(g => [g, drafts.sideOf(g, name)]), plans)
+    const found = reportFor(drafts, day, wikiNameOf(t)!, plans, t)
+    if (!found) continue
+    scout[t.id] = found.scout
+    habits[t.id] = found.habits
   }
 
   return {
@@ -229,17 +245,22 @@ export function basisFor(drafts: Drafts, day: string, teams: readonly LibraryTea
   }
 }
 
-/** The pack with everything that depends on the day read from a basis. Pools, edits and rosters are `augment`'s. */
+/**
+ * The pack with everything that depends on the day read from a basis. Pools, edits and rosters are `augment`'s. The
+ * pack's own reports and habits stay only for a day after the pack was built.
+ */
 export function onBasis(pack: Pack, basis: Basis): Pack {
+  const known = pack.asOf <= basis.day
   return {
     ...pack,
     asOf: basis.day,
+    source: { ...pack.source, provider: 'Leaguepedia', games: basis.games },
     champions: basis.champions,
     priors: basis.priors,
     weights: basis.weights,
     memory: { ...pack.memory, ...basis.league, regionOf: { ...pack.memory.regionOf, ...basis.regionOf } },
     strength: basis.strength,
-    scout: { ...pack.scout, ...basis.scout },
-    plans: pack.plans && { ...pack.plans, habits: { ...pack.plans.habits, ...basis.habits } },
+    scout: { ...(known ? pack.scout : {}), ...basis.scout },
+    plans: pack.plans && { ...pack.plans, habits: { ...(known ? pack.plans.habits : {}), ...basis.habits } },
   }
 }

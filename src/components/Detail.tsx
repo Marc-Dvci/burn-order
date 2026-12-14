@@ -21,10 +21,13 @@ type PlayerProps = {
   usual?: number
   /** Put these champions in the ban what-if. */
   onTry?: (champions: string[]) => void
+  /** The other team's own record against players this thin. */
+  chances?: { drafts: number; closed: number } | null
+  onChances?: () => void
 }
 
 /** One player: what is left, what the series has burned, and whether one ban phase covers it. */
-export function PlayerDetail({ player, side, team, other, game, now, usual, onTry }: PlayerProps) {
+export function PlayerDetail({ player, side, team, other, game, now, usual, onTry, chances, onChances }: PlayerProps) {
   const here = player.games[game - 1]
   const left = here.left
   const gone = player.gone.filter(g => g.game < game)
@@ -41,6 +44,9 @@ export function PlayerDetail({ player, side, team, other, game, now, usual, onTr
       </p>
       {dry && player.established && (
         <p className="detail-worth">When a player this thin ends up off the proven champions, the other team wins {OFF_PROVEN.points} points more often in an even game <span className="muted">(95% interval {OFF_PROVEN.interval[0]} to {OFF_PROVEN.interval[1]}, {OFF_PROVEN.teamGames.toLocaleString('en-US')} team-games since July 2025)</span>.</p>
+      )}
+      {dry && player.established && chances && chances.drafts > 0 && (
+        <p className="detail-worth"><b>{other}</b> started {chances.drafts} {chances.drafts === 1 ? 'draft' : 'drafts'} with an opponent this thin since July 2025, and left the player a proven champion in {chances.drafts - chances.closed}. <button type="button" className="link inline" onClick={onChances}>See {chances.drafts === 1 ? 'it' : 'each one'}</button></p>
       )}
       {left.length > 0 && (
         <div className="detail-block">

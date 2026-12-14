@@ -11,29 +11,22 @@
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { it } from 'vitest'
-import { calibrate, features, fitLogistic, leagueMeta, leagueRate, teamHabit, type Calibration } from '../../src/core/calibration'
+import { leagueMeta, leagueRate, teamHabit } from '../../src/core/calibration'
 import { modelOf } from '../../src/core/forecast'
 import type { Pack } from '../../src/core/pack'
 import { act, decision, type SeriesState } from '../../src/core/series'
-import { rng, simulate } from '../../src/core/simulate'
+import { simulate } from '../../src/core/simulate'
+import { compare, interval, summary, type Row, type Rows } from './calibrating'
 
 type Held = {
   seriesId: string; date: string; bestOf: 3 | 5; teams: [string, string]
   games: { blue: string; first: string; winner: string; draft: [string, 'pick' | 'ban', string][] }[]
 }
-/** One team, champion and checkpoint: simulated share, league meta prior and whether it happened. */
-type Row = { sim: number; meta: number; team: number; hit: number; game: number; slot: number; fit: boolean; group: number; series: number }
-type Rows = { thisGame: Row[]; rest: Row[]; later: Row[] }
-
 const HELD = '.cache/eval/heldout.json'
 const FIT_BEFORE = '2026-07-01'
 const SLOTS = [0, 6, 12, 16]
 /** The same number of finishes the app simulates. */
 const ROLLOUTS = 400
-const BINS = [0, 0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 1.0001]
-/** The stacked forecast is what the app shows; the team habit prior is scored in the scouting-sheet baseline only. */
-const USE = { meta: [true, false, true, false], sheet: [true, false, true, true], simulation: [true, true, false, false], stacked: [true, true, true, false] }
-
 const packs = existsSync('.cache/eval')
   ? readdirSync('.cache/eval').filter(f => /^pack-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort()
     .map(f => JSON.parse(readFileSync(`.cache/eval/${f}`, 'utf8')) as Pack)
@@ -42,100 +35,6 @@ const packs = existsSync('.cache/eval')
 const packFor = (date: string) => packs.filter(p => p.asOf <= date).at(-1)!
 
 const round = (_k: string, v: unknown) => (typeof v === 'number' ? Math.round(v * 10000) / 10000 : v)
-
-function summary(rows: Row[], calibration: Calibration) {
-  const p = (r: Row) => calibrate(r, calibration)
-  const brier = rows.reduce((s, r) => s + (p(r) - r.hit) ** 2, 0) / rows.length
-  const logLoss = -rows.reduce((s, r) => s + Math.log(r.hit ? p(r) : 1 - p(r)), 0) / rows.length
-  const bins = BINS.slice(0, -1).map((lo, i) => {
-    const inBin = rows.filter(r => p(r) >= lo && p(r) < BINS[i + 1])
-    return {
-      from: lo, to: Math.min(1, BINS[i + 1]), n: inBin.length,
-      predicted: inBin.reduce((s, r) => s + p(r), 0) / Math.max(inBin.length, 1),
-      observed: inBin.reduce((s, r) => s + r.hit, 0) / Math.max(inBin.length, 1),
-    }
-  })
-  return { brier, logLoss, bins }
-}
-
-/** Fit the three calibrations on the fit series and score them on the later series. */
-function compare(rows: Row[], fitRows: Row[]) {
-  const xs = fitRows.map(r => ({ x: features(r), hit: r.hit }))
-  const fitted: Record<keyof typeof USE, Calibration> = {
-    meta: { coef: fitLogistic(xs, USE.meta) },
-    sheet: { coef: fitLogistic(xs, USE.sheet) },
-    simulation: { coef: fitLogistic(xs, USE.simulation) },
-    stacked: { coef: fitLogistic(xs, USE.stacked) },
-  }
-  return {
-    pairs: rows.length,
-    hits: rows.reduce((s, r) => s + r.hit, 0),
-    coef: fitted,
-    meta: summary(rows, fitted.meta),
-    sheet: summary(rows, fitted.sheet),
-    simulation: summary(rows, fitted.simulation),
-    stacked: summary(rows, fitted.stacked),
-    topFive: {
-      meta: captured(rows, fitted.meta), sheet: captured(rows, fitted.sheet),
-      simulation: captured(rows, fitted.simulation), stacked: captured(rows, fitted.stacked),
-    },
-    topFiveInterval: interval(perSeries(rows, fitted.stacked), perSeries(rows, fitted.meta)),
-  }
-}
-
-/** Per series: real picks found in the top five of each team and checkpoint, and real picks in all. */
-function perSeries(rows: Row[], calibration: Calibration) {
-  const groups = new Map<number, Row[]>()
-  for (const r of rows) (groups.get(r.group) ?? groups.set(r.group, []).get(r.group)!).push(r)
-  const out = new Map<number, { found: number; total: number }>()
-  for (const g of groups.values()) {
-    const top = [...g].sort((a, b) => calibrate(b, calibration) - calibrate(a, calibration)).slice(0, 5)
-    const t = out.get(g[0].series) ?? { found: 0, total: 0 }
-    t.found += top.reduce((n, r) => n + r.hit, 0)
-    t.total += g.reduce((n, r) => n + r.hit, 0)
-    out.set(g[0].series, t)
-  }
-  return out
-}
-
-const BOOT = 2000
-/**
- * 95% interval of a share and of its gap to a baseline, from resampling whole series with replacement:
- * decisions inside one series are not independent, so the series is the unit.
- */
-function interval(model: Map<number, { found: number; total: number }>, base: Map<number, { found: number; total: number }>) {
-  const keys = [...model.keys()]
-  const random = rng(2026)
-  const shares: number[] = []
-  const gaps: number[] = []
-  for (let b = 0; b < BOOT; b++) {
-    let fm = 0, fb = 0, t = 0
-    for (let i = 0; i < keys.length; i++) {
-      const k = keys[Math.floor(random() * keys.length)]
-      fm += model.get(k)!.found
-      fb += base.get(k)?.found ?? 0
-      t += model.get(k)!.total
-    }
-    shares.push(fm / Math.max(t, 1))
-    gaps.push((fm - fb) / Math.max(t, 1))
-  }
-  const q = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.floor(p * (xs.length - 1))]
-  return { series: keys.length, share: [q(shares, 0.025), q(shares, 0.975)], gap: [q(gaps, 0.025), q(gaps, 0.975)] }
-}
-
-/** Share of the real picks (hits) found in the five rows ranked highest within each team and checkpoint. */
-function captured(rows: Row[], calibration: Calibration) {
-  const groups = new Map<number, Row[]>()
-  for (const r of rows) (groups.get(r.group) ?? groups.set(r.group, []).get(r.group)!).push(r)
-  let hits = 0
-  let found = 0
-  for (const g of groups.values()) {
-    const top = [...g].sort((a, b) => calibrate(b, calibration) - calibrate(a, calibration)).slice(0, 5)
-    hits += g.reduce((n, r) => n + r.hit, 0)
-    found += top.reduce((n, r) => n + r.hit, 0)
-  }
-  return found / Math.max(hits, 1)
-}
 
 function collect(held: Held[], ranks: Rank[], found: Found): Rows {
   const thisGame: Row[] = []

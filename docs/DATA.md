@@ -15,8 +15,9 @@ Burn Order reads the official GRID match data published for the Sky's The Limit 
 | 2026 games | 452: LEC 240 and LCS 212 (the feeds hold LCK and LTA for 2025) |
 | Rostered player-games given a role | 17,350 of 17,365 (a few rosters list a substitute) |
 
-The draft model learns from every league in the feeds. The Scout report and New series cover the 20 teams
-with at least six 2026 games before the pack date, all of them LCS and LEC teams.
+The showcase's draft model learns from every league in the feeds. The pack holds season reports, with the first fifteen
+minutes, for the 20 teams with at least six 2026 games before its date, all of them LCS and LEC teams; every other
+report comes from the draft file below.
 
 `pipeline/grid.py` streams each `.jsonl.zst` feed once. For every game it keeps:
 
@@ -46,7 +47,7 @@ The plan board adds three sources to GRID's.
 | Source | What is read | What ships | Terms |
 |---|---|---|---|
 | Riot Games API, ranked solo queue | Games of Challenger and Grandmaster players in Korea, North America and Europe West, spread over March to October 2026, and the ranked games of the 2026 GRID pros' listed accounts: match details and minute-by-minute timelines (positions, kills, item purchases) | Per champion and role, a percentile for each plan trait (`src/data/traits.json`, with the game count in its `source`); per pro, the number of ranked games on each champion in the 60 days before the pack date, inside the pools of `public/data/pack.json` | Riot Developer Policies; aggregates only, no match records |
-| Leaguepedia (Cargo API) | Scoreboards of 2025 and 2026 games in 86 leagues: player, role, champion, result; tournaments (league, region, level) | Per player, the number of stage games on each champion in the 365 days before the pack date (the `plans.pools` block of `pack.json`); the league library `public/data/library.json`: every team with 10 or more stage games in the 365 days before 10 December 2026 (512 teams, 62 leagues), its latest lineup and each player's 20 most-played champions in the role with game counts | CC BY-SA 3.0: the `plans.pools` block and `library.json` are shared under the same licence, with attribution to Leaguepedia |
+| Leaguepedia (Cargo API) | Scoreboards of 2025 and 2026 games in 86 leagues: player, role, champion, result; tournaments (league, region, level) | Per player, the number of stage games on each champion in the 365 days before the pack date (the `plans.pools` block of `pack.json`); every complete game from January 2025 to 9 December 2026 in `public/data/drafts.bin`: day, tournament, teams, who drafted first, winner, the 20 bans and picks, and the ten players with their champions (26,823 games) | CC BY-SA 3.0: the `plans.pools` block and `drafts.bin` are shared under the same licence, with attribution to Leaguepedia |
 | Meraki Analytics lolstaticdata | Champion classes and subclasses (assassin, enchanter, vanguard...) and melee or ranged | The tags in `src/data/traits.json`; Data Dragon's classes and attack range for champions newer than the file | MIT |
 
 `pipeline/traits.py` turns each ranked game into one row per player: time out of lane from 3:00 to
@@ -61,17 +62,21 @@ builds in each role (`src/data/builds.json`). `pipeline/pools.py` builds each pl
 pack date; `pipeline/plan_eval.py` writes the checks in `docs/plan-evaluation.json`, and `pipeline/dry_pools.py` the
 study of players running out of proven champions in `docs/dry-pools.json`.
 
-`pipeline/library.py` builds the league library. A team's lineup is the five players of its most
-recent game (a role missing there falls back on the team's most frequent player in it); a player's
-pool counts their stage games in the role across every team they played for. The app merges a
-library team into the pack at runtime (`src/core/library.ts`), so the plan board, the burn order,
-the draft forecast (through its player-pool features) and the Brief work for it; the scouting
-report stays limited to the GRID teams, and the Scout view says so.
+## Every pro draft, in the browser
+
+`pipeline/drafts.py` writes `public/data/drafts.bin`, the one Leaguepedia file the app ships: a JSON header with the
+names, then one column per field, compressed with deflate. A team renamed during a season can carry two names in two
+Leaguepedia tables, so the tables are matched by side and by champions. From this file the app counts the league
+library (every team with 10 or more stage games in the year: 512 teams, 62 leagues; a team's line-up is the five players
+of its most recent game, a player's pool their stage games in the role across every team), each team's report and
+habits, the meta, team strength and the forecast's memory, as of any day
+([Methodology 10](METHODOLOGY.md#10-any-series-as-of-its-own-morning)). `pipeline/library.py` builds the same library
+from the scoreboards into `tests/fixtures/library.json`, which a test compares with the browser's.
 
 ## Live from Leaguepedia
 
-The app also reads Leaguepedia itself, from the browser, through the same public Cargo API
-([Methodology 10](METHODOLOGY.md#10-live-from-leaguepedia)): a team's match schedule; for a played or live series,
+For matches played since the file was built, live ones and coming ones, the app reads Leaguepedia itself, from the browser,
+through the same public Cargo API: a team's match schedule; for a played or live series,
 its scoreboards joined to its pick-and-ban table; and the ten players' stage games in the 365 days before the series,
 counted per player, role and champion. Nothing passes through a server of ours, and the coach's browser keeps the
 loaded series (the twelve most recent) with the prep. `tests/fixtures/wiki/responses.json` holds Leaguepedia's
@@ -94,9 +99,11 @@ The licence forbids redistributing the data. The repository and the live app hol
   series 2953533), which the licence allows as a small excerpt needed to demonstrate the project;
 - `tests/fixtures/parity.json`: forecasts for the 100 actions of that same showcase series;
 - `src/data/traits.json` and `src/data/plans.json`: champion trait percentiles and the plan library;
-- `public/data/library.json`: the league library of rosters and pools from Leaguepedia (`python -m pipeline.library`);
+- `public/data/drafts.bin`: every complete pro game on Leaguepedia since January 2025, drafts and line-ups (CC BY-SA 3.0, `python -m pipeline.drafts`);
+- `src/data/forecast.json`: the weights of the forecast as of any day (`python -m pipeline.asof`);
 - `public/data/showcase-outlooks.json`: the simulated outlooks of that showcase series before each of its games (`npm run data:outlooks`);
 - `tests/fixtures/plans-parity.json`: 300 plan problems with the Python engine's answers;
+- `tests/fixtures/asof-parity.json`, `library.json` and `openings.json`: Python's answers the browser must match on the draft file (CC BY-SA 3.0);
 - `tests/fixtures/wiki/responses.json`: Leaguepedia's recorded answers about the showcase series (CC BY-SA 3.0);
 - `docs/*.json`: evaluation summaries.
 

@@ -150,7 +150,7 @@ export function BriefView({ pack, series, us, outlook, plans, steps, notes, bans
           </section>
         )}
       </div>
-      <footer>{PRODUCT} · GRID official match data, {pack.source.games.toLocaleString('en-US')} games before {longDate(pack.asOf)}</footer>
+      <footer>{PRODUCT} · {pack.source.provider === 'GRID' ? 'GRID official match data' : 'Leaguepedia drafts (CC BY-SA 3.0)'}, {pack.source.games.toLocaleString('en-US')} games before {longDate(pack.asOf)}</footer>
     </article>
   )
 }

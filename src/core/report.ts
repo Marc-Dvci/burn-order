@@ -99,7 +99,7 @@ export function scoutOf(drafts: Drafts, team: string, day: string, lineup?: Pick
     return role ? `${lineup.id}:${role}` : `past:${key}`
   }
   return {
-    name: team, region: '', record, numbers, firstPickOpportunities: opened, banOpportunities: standard,
+    name: team.split(' (')[0], region: drafts.homeOf(games)[0], record, numbers, firstPickOpportunities: opened, banOpportunities: standard,
     bans: top(bans, 24),
     picks: Object.fromEntries(Object.entries(top(picks, 40)).map(([c, { roles, ...t }]) => [c, { ...t, role: mostly(roles) }])),
     players: Object.fromEntries([...players].map(([key, p]) => [idOf(key), {
@@ -111,13 +111,13 @@ export function scoutOf(drafts: Drafts, team: string, day: string, lineup?: Pick
   }
 }
 
-/** A player's five most played champions in the year before a game, once they have played ten games. */
+/** A player's five most played champions in the year before a series' first day, once they have played ten games. */
 function favourites(drafts: Drafts, key: string, before: number): Set<string> {
   const { day } = drafts.columns
   const tally = new Map<number, number>()
   let total = 0
   for (const g of drafts.gamesOfPlayer(key)) {
-    if (g >= before) break
+    if (day[g] >= day[before]) break
     if (day[g] < day[before] - POOL_DAYS) continue
     for (const side of ['blue', 'red'] as const) ROLES.forEach((role, r) => {
       if (drafts.playerKeyAt(g, side, role) !== key) return

@@ -70,13 +70,17 @@
   "teamGames": 1373,
   "provenLeft": 2.47,
   "banned": 0.44,
-  "allBanned": 0.06
+  "allBanned": 0.06,
+  "picked": 0.26,
+  "allTaken": 0.087
  },
  "games3to5MajorLeagues": {
   "teamGames": 126,
   "provenLeft": 2.56,
   "banned": 0.51,
-  "allBanned": 0.048
+  "allBanned": 0.048,
+  "picked": 0.33,
+  "allTaken": 0.087
  },
  "offProvenPicks": {
   "teamGames": 1623,

@@ -21,7 +21,7 @@ export function MatchHeader({ pack, series, us, onOpenGame }: Props) {
         <p className="match-meta">
           {replaying && show
             ? [show.event.replace(' - ', ', '), show.stage, longDate(show.date), show.patch && `Patch ${show.patch}`, `Best of ${series.bestOf}`, series.record && 'from Leaguepedia'].filter(Boolean).join(' · ')
-            : loaded ? `Your series · Best of ${series.bestOf} · line-ups and pools from Leaguepedia as of ${longDate(loaded)}` : `Your series · Best of ${series.bestOf} · forecast data to ${longDate(pack.asOf)}`}
+            : `Your series · Best of ${series.bestOf} · line-ups and pools as of ${longDate(loaded ?? pack.asOf)}`}
         </p>
       </div>
       <nav className="games" aria-label="Games">

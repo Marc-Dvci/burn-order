@@ -10,7 +10,9 @@ Burn Order answers six questions a coaching staff asks before and during a Fearl
 6. How does their draft change in Games 3 to 5, when the champions played earlier are gone for both teams?
 7. Where does this series stand right now, for any two teams in any league?
 
-Every number comes from code over GRID's official match feeds, Leaguepedia's scoreboards and ranked games. There is no language model in the product.
+The showcase series reads a data pack built from GRID's official feeds as of the morning it was played. Every other
+series reads one file with every pro draft on Leaguepedia since January 2025, counted again as of its own morning
+(section 10). Every number comes from code over those two sources and ranked games. There is no language model in the product.
 
 ## 1. From feeds to games
 
@@ -61,6 +63,36 @@ minimises log loss is 1.0, and the mean top-1 probability (15.4%) sits close to 
 The showcase series (Cloud9 Kia vs FlyQuest, 23 May 2026) is never in the forecast's training. With the pack the
 app ships, the real action was in the top five for 55 of its 100 draft actions
 (`tests/fixtures/parity.json`).
+
+### Any team, any league, any day
+
+GRID's feeds cover four leagues. For every other matchup `pipeline/asof.py` reads the same features, with the same
+half-lives and shrinkage, from every draft on Leaguepedia, and rebuilds the memory for the day a series starts: only
+games played before that day count, so a series from any league is forecast from what was known that morning.
+The weights are fitted on a seeded sample of 2,600 Fearless series from July 2025 to June 2026, and every decision of
+all 1,705 Fearless series from July to 9 December 2026 scores them ([forecast-check.json](forecast-check.json); 95%
+intervals resample whole series 1,000 times).
+
+| Held-out decisions, July to December 2026 | Decisions | Model top 5 | League meta top 5 | Scouting sheet top 5 | Gap over meta, points | Log loss (model / meta) |
+|---|---:|---:|---:|---:|---:|---:|
+| Picks, major leagues | 7,600 | 48.3% (46.9 to 49.6) | 22.6% | 24.4% | +24.3 to +27.0 | 3.13 / 4.01 |
+| Bans, major leagues | 7,598 | 52.9% (51.6 to 54.1) | 38.1% | 36.0% | +13.3 to +16.2 | 3.09 / 3.68 |
+| Picks, Games 3 to 5, major leagues | 2,220 | 48.3% (46.4 to 50.3) | 22.5% | 25.2% | +23.4 to +28.0 | 3.12 / 3.99 |
+| Bans, Games 3 to 5, major leagues | 2,219 | 59.2% (56.8 to 61.4) | 39.8% | 39.2% | +16.7 to +21.9 | 3.00 / 3.62 |
+| Picks, every league (68) | 39,470 | 44.3% (43.7 to 44.9) | 21.9% | 24.0% | +21.8 to +23.0 | 3.34 / 4.12 |
+| Bans, every league (68) | 39,289 | 51.4% (50.8 to 52.0) | 31.3% | 31.3% | +19.4 to +20.9 | 3.19 / 3.92 |
+
+League meta is each champion's recency-weighted rate over every league; the scouting sheet adds the region's and the
+team's own habits to it. The major leagues are LCK, LPL, LEC, LCS, LTA and the international events.
+
+`src/core/asof.ts` builds the same memory in the browser from the file the app ships, in well under a second. The fixture
+`tests/fixtures/asof-parity.json` holds Python's ten likeliest champions and their chances at every decision of four series
+(Worlds, LCK, LCS and LFL), and `tests/unit/drafts.test.ts` requires the browser to give the same chances to eight decimals.
+
+**Strength.** Each team's chance in a game comes from results alone: an Elo rating per team on top of a rating per home
+league, which moves only when teams of two leagues meet, and a logistic model of the blue side's wins on the rating gap.
+Fitted on games before July 2026, it calls the winner of 61.9% of the 4,693 games after it (log loss 0.645 against 0.693 for a
+coin), and 61.7% of the 1,270 between teams of two home leagues.
 
 ## 3. The series simulation
 
@@ -169,9 +201,15 @@ The same file scores every single draft action of all 55 series with the browser
 
 Intervals resample the 55 series (38 for Games 3 to 5) 2,000 times.
 
+@@CALIBRATION@@
 ## 4. The scouting report
 
-The Scout view reads season aggregates from the pack:
+Scout opens on three answers, each with its counts: the ban and the pick a team repeats most, the plan or the champions that
+gain most between Games 1 and 2 and Games 3 to 5, and the player who runs dry most often (`src/core/digest.ts`). A plan makes the
+headline only when its share moves by ten points or more, in three drafts or more, by at least one standard error for the number of
+drafts; otherwise the champions that come out late do. For the showcase teams the counts are GRID's 2026 games; for
+any other team `src/core/report.ts` makes the same tallies from every league's drafts over the year before the series.
+Underneath:
 
 - **What repeats**: each ban and pick as "n of N games", with first bans, first picks and record.
 - **Games 3 to 5**: the share of picks taken from the player's five most-played champions, by game
@@ -179,7 +217,10 @@ The Scout view reads season aggregates from the pack:
   and Games 3 to 5. Series that last longer are not a random sample, so the reference fact compares
   the same players in the same series: in the 26 series that went to Game 5 before 23 May 2026, the
   share falls from 54% in Game 1 to 27% in Game 5.
-- **First fifteen minutes**: per side, jungle start side and camp, first scuttle, first epic monster,
+- **The plans they run**: the share of the team's drafts that can execute each plan of section 7, in Games 1 and 2 and in Games
+  3 to 5, against its league.
+- **Openings**: every draft since July 2025 that started with a player one ban phase from empty (section 5).
+- **First fifteen minutes** (LCS and LEC teams, from GRID's positions): per side, jungle start side and camp, first scuttle, first epic monster,
   first blood, gold at 15:00 and the jungler's position at 3:15 or the team's kills before 10:00 on a
   12 by 12 map grid. Each figure comes with its count.
 
@@ -213,10 +254,11 @@ four of the five players who play it are established, so a substitution can add 
 | LCK, LPL, LEC, LCS, LTA and international events | 0% (0 of 2,047) | 1% (14 of 2,047) | 4% (50 of 1,193) | 12% (41 of 351) | 24% (35 of 147) |
 
 In Games 3 to 5 such a player has 2.47 proven champions left on average; the other team bans
-0.44 of them, and bans them all 6% of the time. In the major leagues it bans them all 5% of
-the time (126 team-games): pools there are deeper, and the opening is just as rarely taken. The share
-of thin players moves with the definition, as it must; the share whose last champions all get banned stays
-between 3% and 8% under each of seven definitions (one, two or three stage games to be proven; 10, 15 or 25
+0.44 of them and picks 0.26 itself, which burns them for both. It takes them all away, by ban or by pick, 9% of the time
+(6% by bans alone), and the other 91% at least one stays open. In the major leagues the share is the same 9%
+(126 team-games): pools there are deeper, and the opening is just as rarely taken. The share
+of thin players moves with the definition, as it must; the share whose last champions are all taken away stays
+between 6% and 11% under each of seven definitions (one, two or three stage games to be proven; 10, 15 or 25
 games and four, five or six proven champions to be established), all in `docs/dry-pools-sensitivity.json`
 (`python -m pipeline.dry_pools --sensitivity`).
 
@@ -226,6 +268,17 @@ difference (from every Leaguepedia result since January 2025), the side and that
 interval +0.02 to +0.41, resampling series): +5.3 points of win rate in an even game (+0.5 to +10.2).
 The test, its sample and its controls were written down before it was first run, on real series, with team
 strength and side accounted for.
+
+### Every opening, listed
+
+`src/core/openings.ts` finds these drafts in the browser, from the file the app ships, by the study's rule. A test requires the
+same 1,623 as the Python study on every field: the series and game, the player, the champions left, the ones the other team banned and the ones it picked,
+what the player ended up on and who won (`tests/fixtures/openings.json`). Scout lists a team's own and those across from it,
+and each row opens its game on the board.
+
+Cloud9's record, as of 9 December 2026: 44 Fearless series since July 2025, and 17 drafts in 8 of them against an opponent
+this thin. Cloud9 took the last one away in 2 of the 17, both times by picking it (Leona from 100 Thieves' Eyla, Alistar from
+FlyQuest's Cryogen), and left one open in 15. Its own players were this thin at the start of 3 drafts.
 
 ### The bans to make
 
@@ -243,7 +296,8 @@ has, the needs they fill, and whether a later filed plan hangs on the champion.
 
 The browser recomputes the forecast from the pack with the same features. `pipeline/parity.py`
 writes Python's probabilities for all 100 showcase decisions, and `tests/unit/parity.test.ts`
-requires the browser to give the same ranking and probabilities to nine decimal places.
+requires the browser to give the same ranking and probabilities to nine decimal places. The forecast for
+every other series has its own pair, `pipeline/asof.py` and `src/core/asof.ts` (section 2).
 
 ## 7. Game plans: what Fearless really burns
 
@@ -418,17 +472,28 @@ those where one side's picks alone were enough to do it.
 ## 9. The league library and the coach's own data
 
 The plan board needs only pools, traits and plans, so it works for any team with a pool. The league
-library (`pipeline/library.py`, [Data](DATA.md#plans-pools-and-solo-queue)) holds 512 teams from 62
-leagues; a coach can also type a team in (five players and their champions) or edit any team's pools:
+library holds the 512 teams from 62 leagues with ten or more stage games in the year, each with the line-up of its latest
+game. The browser counts it from the draft file (`libraryFrom` in `src/core/library.ts`), and a test requires the same teams,
+line-ups and pools as `pipeline/library.py` builds from the scoreboards; a coach can also type a team in (five players and their champions) or edit any team's pools:
 drop a champion a player will not play, add one being practised. The plans are editable too: hide a
 measured plan, or write one from champion classes and measured traits; the editor shows how many
 champions in the team's pools meet each need as it is written. Every edit flows into the board, the
 burn order, the forecast's pool features and the Brief.
 
-## 10. Live from Leaguepedia
+## 10. Any series, as of its own morning
+
+`pipeline/drafts.py` packs every complete game on Leaguepedia from January 2025 to 9 December 2026 into
+`public/data/drafts.bin`: 26,823 games, 22,586 of them with the order of the draft, at 57 bytes a game before compression and
+1 MB after. `src/core/drafts.ts` reads it whole. When a series opens, everything the app says about it is counted again
+from the games before its first day: both teams' pools, line-ups, habits and reports, the league and regional meta, the pairs of
+champions, team strength and the forecast (`src/core/asof.ts`). No count includes a game played on that day or after it. 6,866
+series with their drafts on record open this way, offline. A test loads the showcase series from the file and
+from Leaguepedia's recorded answers and requires the same record, line-ups and pools.
+
+### Matches played since
 
 `src/core/wiki.ts` reads Leaguepedia's public Cargo API from the browser, with no server of ours in between. A
-team's Bo3 and Bo5 matches come from the match schedule: played, live (a score but no winner) and coming. A
+team's matches since the file was built come from the match schedule: played, live (a score but no winner) and coming. A
 played or live series loads in two requests. The first joins the match's scoreboards to the pick-and-ban table:
 every player-game with its champion and role, each game's blue side (the scoreboard's Team1), the team that drafted
 first (the pick-and-ban table's Team1, which differs under 2026's First Selection), the winner, the patch and the

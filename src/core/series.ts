@@ -70,6 +70,17 @@ export function act(series: SeriesState, champion: string): SeriesState {
   return { ...series, games: [...series.games.slice(0, -1), next] }
 }
 
+/**
+ * The next action of a recorded draft, as it was made: a real team can let a ban run out twice, or waste one on a
+ * champion the series has burned.
+ */
+export function replay(series: SeriesState, champion: string): SeriesState {
+  const game = current(series)
+  const turn = nextTurn(series)
+  if (!turn) throw new Error('The draft is complete.')
+  return { ...series, games: [...series.games.slice(0, -1), { ...game, actions: [...game.actions, { ...turn, champion }] }] }
+}
+
 export function undo(series: SeriesState): SeriesState {
   const game = current(series)
   if (game.winner) return { ...series, games: [...series.games.slice(0, -1), { ...game, winner: null }] }

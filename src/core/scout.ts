@@ -77,5 +77,8 @@ export const ROLE_LABEL: Record<Role, string> = { top: 'Top', jungle: 'Jungle', 
 
 export const percent = (value: number, digits = 0) => `${(value * 100).toFixed(digits)}%`
 
+/** 2026-05-23 as "23 May 2026", with the month cut to three letters. */
+export const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace('Sept', 'Sep')
+
 /** 2026-05-23 as "23 May 2026". */
 export const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })

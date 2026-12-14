@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import { ourBansLeft } from '../core/advice'
+import { ourBansLeft, wants } from '../core/advice'
 import { boardFor, habitShare, inputsFor, story } from '../core/board'
 import { deepestFirst, depth, type BurnStep, type Order } from '../core/burn'
-import { banCall, planCall, runsDryFirst } from '../core/call'
+import { banCall, planCall, priceOf, runsDryFirst } from '../core/call'
 import type { Parsed } from '../core/constraints'
 import { banEffects } from '../core/openers'
 import type { BanAnswer } from '../core/outlook'
@@ -53,6 +53,9 @@ type Props = {
   onOurBans: (champions: string[] | null) => void
   proven: number
   onProven: (stage: number) => void
+  /** What our team did with players this thin since Fearless began, once the drafts are read. */
+  chances: { drafts: number; closed: number } | null
+  onChances: () => void
   onOpenGame: (game: number) => void
   onEditPools: (team: string) => void
   onEditPlans: () => void
@@ -87,6 +90,7 @@ export function PlansView(props: Props) {
   const short = (id: string) => plans.find(p => p.id === id)?.short ?? id
   const best = recommended.length ? banEffects(pack, series, them, recommended, plans) : null
   const ban = game.winner || !left ? null : banCall({ other: name(them), game: now, rows: theirs.players, dry, best, typicalLeft: outlook?.typicalLeft?.[them], short })
+  const price = useMemo(() => (outlook && recommended.length ? priceOf(recommended, wants(pack, series, outlook, us)) : []), [pack, series, outlook, us, recommended])
   const risk = runsDryFirst(ours.players, outlook?.typicalLeft?.[us], now - 1)
   const play = planCall(burn.steps, name(them), greedy, risk && { name: risk.row.name, game: risk.game, left: risk.left })
   const side = selection.side === 'us' ? ours : theirs
@@ -111,7 +115,7 @@ export function PlansView(props: Props) {
   return (
     <div className="plans">
       <MatchHeader pack={pack} series={series} us={us} onOpenGame={props.onOpenGame} />
-      <Call other={name(them)} game={now} ban={ban} play={play} working={burn.working} />
+      <Call other={name(them)} game={now} ban={ban} play={play} working={burn.working} price={price} />
       <BurnStrip other={name(them)} played={burn.played} steps={burn.steps} plans={plans} order={order}
         onOrder={onOrder} onClear={burn.onClear} onSuggest={burn.onSuggest} suggesting={burn.suggesting} repeats={burn.repeats} onRepeats={burn.onRepeats}
         reach={outlook?.reach} theirBurnsCounted={Object.keys(burn.theirBurns).length > 0}
@@ -137,7 +141,8 @@ export function PlansView(props: Props) {
           <aside className="detail" aria-live="polite" aria-labelledby="detail-title">
             {selection.kind === 'player'
               ? <PlayerDetail player={side.players[selection.row]} side={selection.side} team={name(team)} other={other} game={selection.game} now={now}
-                usual={outlook?.typicalLeft?.[team]?.[selection.game]?.[side.players[selection.row].role]} onTry={onOurBans} />
+                usual={outlook?.typicalLeft?.[team]?.[selection.game]?.[side.players[selection.row].role]} onTry={onOurBans}
+                chances={selection.side === 'them' ? props.chances : null} onChances={props.onChances} />
               : <PlanDetail plan={plans[selection.row]} cell={side.cells[selection.row][selection.game - 1]} side={selection.side} team={name(team)} other={other} now={now}
                 inputs={inputsFor(pack, series, team, selection.game - 1, selection.side === 'us' ? limits.constraints : [])}
                 usual={outlook?.typical?.[team]?.[selection.game]?.[plans[selection.row].id]} order={order} finished={!!game.winner} onOrder={onOrder} />}

@@ -1,4 +1,5 @@
-import calibration from '../data/calibration.json'
+import asOfCalibration from '../data/calibration-asof.json'
+import gridCalibration from '../data/calibration.json'
 import { calibrate, leagueMeta } from './calibration'
 import { openRoles } from './forecast'
 import { ROLES, type Kind, type Pack, type Role } from './pack'
@@ -109,12 +110,16 @@ export function picksLeft(series: SeriesState, team: string) {
 /** Most games the series can still play after the current one. */
 export const laterGamesMax = (series: SeriesState) => Math.max(0, series.bestOf - series.games.length)
 
+/** The calibration fitted on the same kind of forecast the pack gives: GRID's leagues, or every league as of a day. */
+export const calibrationOf = (pack: Pack) => (pack.source.provider === 'GRID' ? gridCalibration : asOfCalibration)
+
 /** Every champion the opponent may still pick, with the evidence and what each option costs us. */
 export function wants(pack: Pack, series: SeriesState, outlook: Outlook, us: string): Want[] {
   const them = otherTeam(series, us)
   const gone = unavailable(series)
   const legal = pack.champions.filter(c => !gone.has(c))
   const meta = leagueMeta(pack, legal)
+  const calibration = calibrationOf(pack)
   const theirNow = picksLeft(series, them)
   const laterPicks = 5 * laterGamesMax(series)
   const theirRoles = rolesLeft(pack, series, them)

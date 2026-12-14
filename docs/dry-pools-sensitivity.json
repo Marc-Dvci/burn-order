@@ -17,7 +17,9 @@
     "teamGames": 1373,
     "provenLeft": 2.47,
     "banned": 0.44,
-    "allBanned": 0.06
+    "allBanned": 0.06,
+    "picked": 0.26,
+    "allTaken": 0.087
    },
    "offProvenPicks": {
     "teamGames": 1623,
@@ -50,7 +52,9 @@
     "teamGames": 223,
     "provenLeft": 2.65,
     "banned": 0.52,
-    "allBanned": 0.031
+    "allBanned": 0.031,
+    "picked": 0.22,
+    "allTaken": 0.058
    },
    "offProvenPicks": {
     "teamGames": 241,
@@ -83,7 +87,9 @@
     "teamGames": 1741,
     "provenLeft": 2.41,
     "banned": 0.38,
-    "allBanned": 0.056
+    "allBanned": 0.056,
+    "picked": 0.28,
+    "allTaken": 0.096
    },
    "offProvenPicks": {
     "teamGames": 2085,
@@ -116,7 +122,9 @@
     "teamGames": 1393,
     "provenLeft": 2.47,
     "banned": 0.44,
-    "allBanned": 0.06
+    "allBanned": 0.06,
+    "picked": 0.26,
+    "allTaken": 0.09
    },
    "offProvenPicks": {
     "teamGames": 1662,
@@ -149,7 +157,9 @@
     "teamGames": 819,
     "provenLeft": 2.59,
     "banned": 0.43,
-    "allBanned": 0.042
+    "allBanned": 0.042,
+    "picked": 0.29,
+    "allTaken": 0.066
    },
    "offProvenPicks": {
     "teamGames": 878,
@@ -182,7 +192,9 @@
     "teamGames": 1700,
     "provenLeft": 2.31,
     "banned": 0.41,
-    "allBanned": 0.077
+    "allBanned": 0.077,
+    "picked": 0.24,
+    "allTaken": 0.111
    },
    "offProvenPicks": {
     "teamGames": 2381,
@@ -215,7 +227,9 @@
     "teamGames": 929,
     "provenLeft": 2.6,
     "banned": 0.45,
-    "allBanned": 0.043
+    "allBanned": 0.043,
+    "picked": 0.27,
+    "allTaken": 0.07
    },
    "offProvenPicks": {
     "teamGames": 935,

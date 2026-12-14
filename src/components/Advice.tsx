@@ -1,5 +1,4 @@
-import calibration from '../data/calibration.json'
-import { optionFor, wanted, type Option, type Want } from '../core/advice'
+import { calibrationOf, optionFor, wanted, type Option, type Want } from '../core/advice'
 import type { Pack } from '../core/pack'
 import { percent, ROLE_LABEL } from '../core/scout'
 import { otherTeam, type SeriesState } from '../core/series'
@@ -13,6 +12,8 @@ const games = (n: number) => `${n} ${n === 1 ? 'game' : 'games'}`
 /** What the opponent wants, with one recommended option per champion: ban it, or take it first. */
 export function Advice({ pack, series, us, outlook, pending }: Props) {
   const them = otherTeam(series, us)
+  const fitted = calibrationOf(pack).fittedOn
+  const span = pack.scout[them]?.days ? 'in the past year' : 'this season'
   const name = (team: string) => pack.memory.teams[team]?.name ?? team
   const result = outlook ? wanted(pack, series, outlook, us) : null
   const next = result?.next
@@ -32,11 +33,11 @@ export function Advice({ pack, series, us, outlook, pending }: Props) {
         </p>
       </header>
       {result
-        ? <ol className="wants">{result.rows.map((w, i) => <WantRow key={w.champion} want={w} option={options[i]} shared={!!same} />)}</ol>
+        ? <ol className="wants">{result.rows.map((w, i) => <WantRow key={w.champion} want={w} option={options[i]} shared={!!same} span={span} />)}</ol>
         : <p className="empty">Simulating the rest of the series…</p>}
       {outlook && (
         <p className="footnote">
-          From {outlook.rollouts} simulated finishes of the series, calibrated on {calibration.fittedOn.series} series of May and June 2026.
+          From {outlook.rollouts} simulated finishes of the series, calibrated on {fitted.series} series of {monthYear(fitted.from)} to {monthYear(fitted.before, -1)}.
           {' '}From team strength and side alone, {name(us)} win the series {percent(outlook.seriesWins[us] ?? 0)} of the time
           {series.bestOf === 5 && number < 5 ? ` and Game 5 is played ${percent(outlook.reach[5] ?? 0)} of the time` : ''}: no ban or pick moves these.
         </p>
@@ -45,7 +46,10 @@ export function Advice({ pack, series, us, outlook, pending }: Props) {
   )
 }
 
-function WantRow({ want, option, shared }: { want: Want; option: Option; shared: boolean }) {
+/** "May 2026" for a day of it, or for the day before the first of the next month. */
+const monthYear = (iso: string, shift = 0) => new Date(Date.parse(`${iso}T12:00:00Z`) + shift * 86_400_000).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+function WantRow({ want, option, shared, span }: { want: Want; option: Option; shared: boolean; span: string }) {
   const { theirs, ours } = want
   const ourProof = ours ? `${ours.player}, ${ours.wins === null ? games(ours.games) : `${ours.wins}–${ours.games - ours.wins}`}` : ''
   return (
@@ -53,7 +57,7 @@ function WantRow({ want, option, shared }: { want: Want; option: Option; shared:
       <Portrait champion={want.champion} size={36} decorative />
       <span className="want-main">
         <span className="want-name">{want.champion}</span>
-        <span className="want-proof">{theirs ? `${theirs.player}, ${theirs.wins === null ? games(theirs.games) : `${theirs.wins}–${theirs.games - theirs.wins} this season`}` : 'not in their pools this season'}</span>
+        <span className="want-proof">{theirs ? `${theirs.player}, ${theirs.wins === null ? games(theirs.games) : `${theirs.wins}–${theirs.games - theirs.wins} ${span}`}` : `not in their pools ${span}`}</span>
         {(!shared || ourProof) && (
           <span className="want-option" title={option.kind === 'take' || option.kind === 'ban or take' ? `You would play it later in ${percent(want.ourLater)} of finishes` : undefined}>
             {!shared && <b>{option.label}</b>}{!shared && (option.kind === 'expect' || ourProof) ? ' · ' : ''}{option.kind === 'expect' ? 'no ban left for you this game' : ourProof && `yours: ${ourProof}`}

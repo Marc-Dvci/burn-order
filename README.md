@@ -17,17 +17,19 @@ I peaked Grandmaster in solo queue and Challenger in flex. In Fearless a team ra
 | | |
 |---|---|
 | Live demo | [marc-dvci.github.io/burn-order](https://marc-dvci.github.io/burn-order/): opens before Game 4 of Cloud9 Kia vs FlyQuest, LCS playoffs, 23 May 2026 |
-| Any series | Press <kbd>L</kbd>: any team's Bo3 and Bo5 on Leaguepedia, played, live or coming, loads in two requests with every player's pool as it stood that day |
-| Category | Cloud9 x JetBrains Sky's The Limit 2026, Category 2: Macro Scouting & Draft Management |
-| The finding | 50% of teams that reach Game 5 have an established player on three proven champions or fewer, and one in four in the major leagues. Opponents ban them all 6% of the time |
+| The finding | 50% of teams that reach Game 5 have an established player on three proven champions or fewer, and one in four in the major leagues. Three is one ban phase, and still the other team leaves that player one to pick 91% of the time |
+| For Cloud9 | Since July 2025 Cloud9 has started 17 drafts against a player this thin and left that player a proven champion in 15. Scout lists the 17, and each opens on the board |
+| Any team, any day | Press <kbd>L</kbd>: 512 teams and 6,866 series since January 2025, each open in under a second with the pools, the habits and the forecast as they stood that morning. Live and coming matches are read from Leaguepedia |
+| The forecast | It puts the real next pick in its top five 48% of the time in the major leagues and 44% across all of them, against 23% and 22% for popularity: 78,759 decisions of 1,705 series it never saw, in 68 leagues |
 | The check | The board predicts what teams play: over 28,453 team-games in every league, a plan it scores more than five bans deep is run 2.9 times as often as one it scores closed |
-| Data | GRID official match data (746 series, 1,736 games); 69,619 ranked games with timelines from the Riot Games API; Leaguepedia scoreboards, with 512 teams from 62 leagues built in and any series read live |
+| Category | Cloud9 x JetBrains Sky's The Limit 2026, Category 2: Macro Scouting & Draft Management |
+| Data | Every pro draft since January 2025 on Leaguepedia, 26,823 games in a 1 MB file the browser reads whole; GRID official match data (746 series, 1,736 games); 69,619 ranked games with timelines from the Riot Games API |
 | Built with | PyCharm, Junie, Air, Qodana, Python, NumPy, SciPy, React, TypeScript, Vite, Web Workers |
 
 [See it work](#see-it-work) · [The problem](#the-problem) · [What it does](#what-it-does) · [How it works](#how-it-works) · [JetBrains tools](#jetbrains-tools) · [Evidence](#evidence) · [Run it](#run-it)
 
 > [!TIP]
-> **In one minute:** open the [live demo](https://marc-dvci.github.io/burn-order/) and press **One-minute tour**. It walks through the real app and leaves you in it. Then step back to Game 1 with the tabs at the top right and watch the boards burn, or press <kbd>L</kbd> and load any series: T1 against Bilibili Gaming at the 2026 Worlds, your own team's last match.
+> **In one minute:** open the [live demo](https://marc-dvci.github.io/burn-order/) and press **One-minute tour**. It walks through the real app and leaves you in it. Then step back to Game 1 with the tabs at the top right and watch the boards burn, open **Scout** to see the 17 openings Cloud9 had, or press <kbd>L</kbd> and load any series: T1 against Bilibili Gaming at the 2026 Worlds, your own team's last match.
 
 ## See it work
 
@@ -39,15 +41,17 @@ In the real Game 4, Cloud9 banned five other champions, Cryogen played Neeko and
 
 ![Taking Alistar out of the trial bans: FlyQuest's plans reopen one by one; putting it back closes all eight](docs/what-if.gif)
 
-Any other series is one key away. Press <kbd>L</kbd>, pick a team and a series: Burn Order reads it from Leaguepedia in two requests, with every draft and every player's pool as it stood that day. Loaded this way, the showcase series matches GRID's official record action for action.
+Any other series is one key away. Press <kbd>L</kbd>, pick a team and a series: the drafts, the pools, the opponent's habits, the team strengths and the forecast are all counted again from what had been played by that morning. Loaded this way, the showcase series matches GRID's official record action for action.
 
-![Pressing L, searching T1 and loading the 2026 Worlds semifinal against Bilibili Gaming from Leaguepedia; the call and both boards appear, then the tabs step through Games 1 to 4](docs/load-series.gif)
+![Pressing L, searching T1 and loading the 2026 Worlds semifinal against Bilibili Gaming; the call and both boards appear, then the tabs step through Games 1 to 4](docs/load-series.gif)
 
 ## The problem
 
 In Fearless Draft, a champion played once is gone for both teams until the series ends. Staffs keep the list of burned champions in a spreadsheet. The damage lands on one player at a time, and a list does not show it.
 
-I read 5,770 Fearless series since July 2025, in every league, and followed the thinnest established player of each team (15 or more stage games in the role and five proven champions before the series; 4,736 series have a team with four such players). 15% of those teams start Game 3 with that player on three proven champions or fewer, 30% start Game 4 that way and 50% Game 5 (proven: two or more stage games in the past year). Three is one ban phase. In the major leagues, where pools are deepest, it is 12% in Game 4 and 24% in Game 5. The other team bans 0.44 of those champions on average, and all of them 6% of the time, 5% in the major leagues. When that player ends up on a champion outside the proven ones, the other team wins 5.3 points more often in an even game (95% interval 0.5 to 10.2, team strength and side accounted for).
+I read 5,770 Fearless series since July 2025, in every league, and followed the thinnest established player of each team (15 or more stage games in the role and five proven champions before the series; 4,736 series have a team with four such players). 15% of those teams start Game 3 with that player on three proven champions or fewer, 30% start Game 4 that way and 50% Game 5 (proven: two or more stage games in the past year). Three is one ban phase. In the major leagues, where pools are deepest, it is 12% in Game 4 and 24% in Game 5. That player has 2.5 proven champions left on average. The other team bans 0.44 of them and picks 0.26 itself, and takes them all away 9% of the time, in the major leagues too: the other 91%, at least one stays open. When that player ends up on a champion outside the proven ones, the other team wins 5.3 points more often in an even game (95% interval 0.5 to 10.2, team strength and side accounted for).
+
+Cloud9's own record says the same. Since July 2025 it started 17 drafts, in 8 series, with an opponent this thin across from it; it left that player a proven champion in 15, and in 6 it touched none of them. In the 2026 Americas Cup, RED Canids' jungler went into Games 3 and 4 with one proven champion left, Vi. Nobody banned it in either.
 
 The same thing happens to you, and much of it is your own doing: a team's own earlier picks do 53% of the damage to its game plans (277 GRID series). So a staff has two questions between games: who can we finish, and what are we about to run out of? Burn Order answers both.
 
@@ -57,9 +61,9 @@ The same thing happens to you, and much of it is your own doing: a team's own ea
 
 Two sentences at the top of the first screen, before any number: what to ban, and which plan to play. "Ban Karma, Alistar and Neeko. They are the last three proven champions Cryogen has." "Play the engage plan. Keep the front to back plan for Game 5."
 
-### Any series, live from Leaguepedia
+### Any series, as of that morning
 
-Press <kbd>L</kbd> and pick a team: its Bo3 and Bo5 matches on Leaguepedia, played, live and coming. A played series loads its 20 actions per game, the sides, who drafted first and the winners, and each player's pool as it stood when the series began. A live one opens on the game about to be drafted with the games so far burned, so between games the call is ready before anyone types a pick. A coming match opens with both teams' latest line-ups and today's pools. Everything is read from the browser; nothing goes through a server.
+Press <kbd>L</kbd> and pick a team. The 6,866 Bo3 and Bo5 series whose drafts are on record since January 2025 are in the app: each opens at once, offline, with its 20 actions per game, the sides and the winners, and everything around it counted as of the day it began: each player's pool, what the opponent repeats, the meta, both teams' strength and the forecast. Matches played since the file was built, live ones and coming ones are read from Leaguepedia. A live one opens on the game about to be drafted with the games so far burned, so between games the call is ready before anyone types a pick.
 
 ### The boards
 
@@ -77,13 +81,19 @@ Click champions in and out and read what is left of every plan of theirs.
 
 The 20 actions in tournament order. On your turn, your best bans or picks with the reason for each; on theirs, what they are likely to do. Your plan is followed live: "FlyQuest has 2 bans left: bans alone cannot close it." Practice mode lets the opponent draft itself.
 
-### Scout and Brief
+### Scout
 
-Scout shows what a team repeats, the plans it runs, how its picks shift in Games 3 to 5 and its first fifteen minutes on each side. The Brief puts the call, the order and the pools on one A4 page.
+Three answers for any of 512 teams: what they ban and pick again and again, what changes in Games 3 to 5, and who runs dry. The counts are underneath: repeated bans and picks, the champions that come out late, the plans they run against their league, and who plays what. For LCS and LEC teams, GRID's positions add the first fifteen minutes on each side.
+
+**Openings** lists every draft since July 2025 that started with a player one ban phase from empty, the champions that player had left, which ones were banned and what came of it: a team's own players, and the players across from it. A row opens that game on the board.
+
+### The Brief
+
+The call, the order, the pools and the report on one A4 page.
 
 ### What your staff knows
 
-Type limits the way you say them ("Thanatos: melee only", "save Azir for Game 5"), count a pick a player is practising, write your own plans, start a series between any of 512 teams or a team you type in. <kbd>Ctrl</kbd> <kbd>K</kbd> reaches everything. A link carries the whole prep to the rest of the staff, with no account to create, and the app works offline after the first visit.
+Type limits the way you say them ("Thanatos: melee only", "save Azir for Game 5"), count a pick a player is practising, write your own plans, start a series between any two teams with today's line-ups or a team you type in. <kbd>Ctrl</kbd> <kbd>K</kbd> reaches everything. A link carries the whole prep to the rest of the staff, with no account to create, and the app works offline after the first visit.
 
 ## For judges
 
@@ -122,7 +132,7 @@ PyCharm carries the project's run configurations and inspection profile, Junie w
 | Claim | Result | Reproduce |
 |---|---|---|
 | Fearless runs one player dry | An established player on three proven champions or fewer when the draft starts: 15% of teams in Game 3, 30% in Game 4, 50% in Game 5 (292 of 587), and 24% in the major leagues (35 of 147); teams with four established players, in 4,736 of 5,770 series since July 2025 | `python -m pipeline.dry_pools` ([Methodology 5](docs/METHODOLOGY.md#5-whose-pool-runs-dry), [results](docs/dry-pools.json)) |
-| Teams leave it on the table | In Games 3 to 5 the other team bans 0.44 of that player's 2.47 remaining proven champions, and all of them 6% of the time; between 3% and 8% under each of seven definitions of proven and established | same; `python -m pipeline.dry_pools --sensitivity` ([results](docs/dry-pools-sensitivity.json)) |
+| Teams leave it on the table | In Games 3 to 5 the other team bans 0.44 of that player's 2.47 remaining proven champions and picks 0.26 itself. It takes them all away 9% of the time (6% by bans alone), and between 6% and 11% under each of seven definitions of proven and established | same; `python -m pipeline.dry_pools --sensitivity` ([results](docs/dry-pools-sensitivity.json)) |
 | It goes with winning | When that player ends up off the proven champions, the other team wins 5.3 points more often in an even game (95% interval 0.5 to 10.2; 1,623 team-games; Elo and side controlled) | same |
 | The board predicts what teams play | Over 28,453 team-games of 5,549 Fearless series in every league, teams ran a plan the board scored more than five bans deep in 36% of games and one it scored closed in 12% (2.9 times, 95% interval 2.8 to 3.1); the share rises with every ban of depth, and in each of the eight plans the closed ones are played least | `python -m pipeline.board_check` ([Methodology 7](docs/METHODOLOGY.md#does-the-board-read-real-drafts), [results](docs/board-check.json)) |
 | Fearless closes plans, game by game | Plans of a team that need three or more bans to close: 7.2 of 8 in Game 1, 5.4 in Game 3, 2.6 in Game 5 (345 GRID series) | `python -m pipeline.plan_eval` ([Methodology 7](docs/METHODOLOGY.md#7-game-plans-what-fearless-really-burns)) |

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { Drafts } from '../core/drafts'
 import type { LibraryTeam, TeamOption } from '../core/library'
 import type { SeriesState } from '../core/series'
 import type { Loaded, WikiMatch } from '../core/wiki'
@@ -12,6 +13,8 @@ type Props = {
   open: boolean
   onClose: () => void
   options: TeamOption[]
+  drafts: Drafts | null
+  failed: boolean
   loading: boolean
   us: string
   them: string
@@ -27,8 +30,8 @@ type Props = {
   onPrepared: (teams: [LibraryTeam, LibraryTeam], match: WikiMatch, us: string) => void
 }
 
-/** Set up a series between any two teams (GRID, the league library or the coach's own), or load a real one from Leaguepedia. */
-export function SetupDialog({ open, onClose, options, loading, us, them, onStart, onShowcase, onNewTeam, mode, onMode, wikiName, today, onLoaded, onPrepared }: Props) {
+/** Set up a series between any two teams (the league library's or the coach's own), or load a real one. */
+export function SetupDialog({ open, onClose, options, drafts, failed, loading, us, them, onStart, onShowcase, onNewTeam, mode, onMode, wikiName, today, onLoaded, onPrepared }: Props) {
   const [ours, setOurs] = useState(us)
   const [theirs, setTheirs] = useState(them)
   const [bestOf, setBestOf] = useState<3 | 5>(5)
@@ -40,8 +43,8 @@ export function SetupDialog({ open, onClose, options, loading, us, them, onStart
   return (
     <Dialog open={open} onClose={onClose} title="New series" wide
       lede={mode === 'load'
-        ? 'Any team on Leaguepedia, read live: a played series loads every draft with each player’s pool as it stood that day; a coming one opens with today’s line-ups.'
-        : 'Any two teams: the LCS and LEC teams in the GRID data, 500+ teams from the league library, or a team you type in.'}
+        ? 'Any team’s series: a played one opens with every draft, and every pool, habit and forecast as of that morning; a live one on the next game; a coming one with today’s line-ups.'
+        : 'Any two of 512 teams with today’s line-ups and pools, or a team you type in.'}
       footer={<>
         <button type="button" className="link" onClick={onShowcase}>Open the recorded showcase: Cloud9 Kia vs FlyQuest</button>
         <span className="grow" />
@@ -49,10 +52,10 @@ export function SetupDialog({ open, onClose, options, loading, us, them, onStart
         {mode === 'plan' && <button type="submit" form="setup-form" className="primary" disabled={!ready}>Start Game 1</button>}
       </>}>
       <div className="setup-modes" role="group" aria-label="How to start">
-        <button type="button" aria-pressed={mode === 'load'} className={mode === 'load' ? 'is-on' : ''} onClick={() => onMode('load')}>Load from Leaguepedia</button>
+        <button type="button" aria-pressed={mode === 'load'} className={mode === 'load' ? 'is-on' : ''} onClick={() => onMode('load')}>Load a series</button>
         <button type="button" aria-pressed={mode === 'plan'} className={mode === 'plan' ? 'is-on' : ''} onClick={() => onMode('plan')}>Plan any matchup</button>
       </div>
-      {mode === 'load' && <LoadSeries open={open} options={options} initial={wikiName} today={today} onLoaded={onLoaded} onPrepared={onPrepared} />}
+      {mode === 'load' && <LoadSeries open={open} options={options} drafts={drafts} failed={failed} initial={wikiName} today={today} onLoaded={onLoaded} onPrepared={onPrepared} />}
       {mode === 'plan' && <form id="setup-form" className="setup" onSubmit={e => {
         e.preventDefault()
         if (!ready) return

@@ -12,12 +12,15 @@ import { Shortcuts } from './components/Shortcuts'
 import { Toasts, useToasts } from './components/Toasts'
 import { Tour, Welcome } from './components/Tour'
 import { ourBansLeft } from './core/advice'
+import { loadPlayed } from './core/archive'
 import { basisFor, wikiNameOf } from './core/asof'
 import { boardFor, inputsFor } from './core/board'
 import { burnOrder, firstOpenGame, likelyBurns, suggest, suggestAny, withOurBans, type Order } from './core/burn'
 import { parse } from './core/constraints'
 import { forecast } from './core/forecast'
 import { allChampions, augment, blankTeam, teamOptions, twinOf, type LibraryTeam, type PoolEdit } from './core/library'
+import { tallyOf } from './core/digest'
+import { openingsOf, type Opening } from './core/openings'
 import type { Extra } from './core/outlook.worker'
 import type { Shipped } from './core/outlook'
 import { ROLES, type Pack, type Role } from './core/pack'
@@ -25,7 +28,7 @@ import { PLANS, type Plan } from './core/plans'
 import { asShared, decodeShared, emptyPrep, encodeShared, fileName, keepLoaded, loadStore, matchKey, remember, saveStore, type Prep, type Shared, type Store } from './core/prep'
 import { longDate } from './core/scout'
 import { searchChampions } from './core/search'
-import { act, current, decision, fromShowcase, isOver, isShowcase, nextTurn, open, otherTeam, record, showcaseGame, unavailable, type SeriesState } from './core/series'
+import { act, current, decision, fromShowcase, isOver, isShowcase, nextTurn, open, otherTeam, record, replay, showcaseGame, unavailable, type SeriesState } from './core/series'
 import { displayName, type Loaded, type WikiMatch } from './core/wiki'
 import { BAN_PHASE, dryPlayer, playersOver } from './core/players'
 import { useBans, useDrafts, useOutlook, usePack } from './data'
@@ -106,7 +109,7 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
   const beyond = series.teams.some(t => !base.memory.teams[t])
   const [wantDrafts, setWantDrafts] = useState(beyond)
   const { drafts, library, failed: draftsFailed, retry: retryDrafts } = useDrafts(wantDrafts || beyond)
-  useEffect(() => { const t = window.setTimeout(() => setWantDrafts(true), 2500); return () => window.clearTimeout(t) }, [])
+  useEffect(() => { const t = window.setTimeout(() => setWantDrafts(true), 700); return () => window.clearTimeout(t) }, [])
 
   const extraTeams = useMemo(() => {
     const ids = new Set(series.teams)
@@ -155,12 +158,13 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
   const push = useCallback((next: SeriesState) => setHistory(h => ({ past: [...h.past, h.now], now: next, future: [] })), [])
   const commit = useCallback((champion: string) => {
     try {
-      push(act(history.now, champion))
+      const real = isShowcase(pack, history.now) ? showcaseGame(pack, history.now.games.length)?.draft[current(history.now).actions.length] : undefined
+      push(real?.[2] === champion ? replay(history.now, champion) : act(history.now, champion))
       setNotice(null)
     } catch (reason) {
       setNotice((reason as Error).message)
     }
-  }, [history.now, push])
+  }, [history.now, pack, push])
   const undo = useCallback(() => setHistory(h => (h.past.length ? { past: h.past.slice(0, -1), now: h.past[h.past.length - 1], future: [h.now, ...h.future] } : h)), [])
   const redo = useCallback(() => setHistory(h => (h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h)), [])
 
@@ -187,26 +191,32 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
   }, [base, show, startSeries])
 
   // a series from Leaguepedia: a finished one opens before its last game, a live one on the game about to be drafted
-  const loadRecord = useCallback((loaded: Loaded, usName: string) => {
+  const loadRecord = useCallback((loaded: Loaded, usName: string, game?: number) => {
     const rec = loaded.record
     const mine = loaded.teams.find(t => t.name === displayName(usName))?.id ?? rec.teams[0]
     const theirs = rec.teams.find(t => t !== mine) ?? rec.teams[1]
     setStore(s => keepLoaded(s, loaded.teams, rec))
-    const replay = { ...base, showcase: rec }
+    const played = { ...base, showcase: rec }
     const n = rec.games.length
     let next: SeriesState
     if (!n) {
       next = { bestOf: rec.bestOf, teams: [rec.teams[0], rec.teams[1]], games: [{ blue: theirs, first: mine, actions: [], winner: null }], replay: true }
     } else {
-      const decided = record(fromShowcase(replay, n, 20), rec.games[n - 1].winner)
+      const decided = record(fromShowcase(played, n, 20), rec.games[n - 1].winner)
       const loser = otherTeam(decided, rec.games[n - 1].winner)
-      next = isOver(decided) ? fromShowcase(replay, n, 0) : open(decided, otherTeam(decided, loser), loser)
+      next = game && game <= n ? fromShowcase(played, game, 0) : isOver(decided) ? fromShowcase(played, n, 0) : open(decided, otherTeam(decided, loser), loser)
     }
     startSeries({ ...next, record: rec.seriesId }, mine, true)
     setView('plan')
     const score = `${rec.names[rec.teams[0]]} vs ${rec.names[rec.teams[1]]}`
-    pushToast(`Loaded ${score} from Leaguepedia: ${n} game${n === 1 ? '' : 's'}, pools from the players' ${loaded.stageGames.toLocaleString('en-US')} stage games before ${longDate(rec.date)}.`)
+    pushToast(`Loaded ${score} as of that morning: ${n} game${n === 1 ? '' : 's'}, pools from the players' ${loaded.stageGames.toLocaleString('en-US')} stage games before ${longDate(rec.date)}.`)
   }, [base, startSeries, pushToast])
+  // an opening of the record: its game on the board, seen from the team that had the chance
+  const openOpening = useCallback((o: Opening) => {
+    const loaded = drafts && loadPlayed(drafts, o.match)
+    if (loaded) loadRecord(loaded, o.other, o.game)
+    else pushToast('This series has no draft order on record, so it cannot be replayed.')
+  }, [drafts, loadRecord, pushToast])
   const prepareMatch = useCallback((teams: [LibraryTeam, LibraryTeam], match: WikiMatch, usName: string) => {
     const mine = teams.find(t => t.name === displayName(usName)) ?? teams[0]
     const other = teams.find(t => t !== mine) ?? teams[1]
@@ -406,10 +416,15 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
   const endTour = useCallback(() => setTouring(false), [])
 
   // the palette
+  const chances = useMemo(() => {
+    const mine = drafts && (extraTeams.find(t => t.id === us) ? wikiNameOf(extraTeams.find(t => t.id === us)!) : base.scout[us] ? twinOf(base.scout[us].name, drafts.teams) : null)
+    return drafts && mine ? tallyOf(openingsOf(drafts, mine).faced) : null
+  }, [drafts, extraTeams, us, base])
+
   const commands = useMemo<Command[]>(() => [
     ...VIEWS.map(v => ({ id: `view-${v.id}`, group: 'Views', label: `${v.label}${v.id === 'plan' ? ' board and burn order' : v.id === 'brief' ? ': one printable page' : ''}`, keys: v.key, run: () => setView(v.id) })),
     { id: 'new', group: 'Series', label: 'New series', keys: 'N', keywords: 'matchup opponent team', run: () => { setWantDrafts(true); setSetupMode('plan'); setDialog('setup') } },
-    { id: 'load', group: 'Series', label: 'Load a series from Leaguepedia', keys: 'L', keywords: 'wiki import replay live played coming today rosters line-ups', run: () => { setWantDrafts(true); setSetupMode('load'); setDialog('setup') } },
+    { id: 'load', group: 'Series', label: 'Load a series: played, live or coming', keys: 'L', keywords: 'leaguepedia wiki import replay today rosters line-ups', run: () => { setWantDrafts(true); setSetupMode('load'); setDialog('setup') } },
     { id: 'showcase', group: 'Series', label: 'Open the showcase: Cloud9 Kia vs FlyQuest, LCS 2026', run: showcase },
     { id: 'swap', group: 'Series', label: `View the series as ${name(them)}`, run: () => { setUs(them); setScoutTeam(us) } },
     { id: 'practice', group: 'Series', label: store.practice ? 'Practice off: draft both teams yourself' : `Practice on: ${name(them)} drafts itself`, keywords: 'scrim mock opponent auto', run: () => setStore(s => ({ ...s, practice: !s.practice })) },
@@ -477,11 +492,7 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
   }, [waiting, pack, series, us, parsed, plans, firstGame])
   const editorCandidates = useMemo(() => (waiting ? {} : inputsFor(pack, series, us, series.games.length - 1, parsed.constraints).candidates), [waiting, pack, series, us, parsed])
   const openSetup = () => { setWantDrafts(true); setDialog('setup') }
-  const wikiName = useMemo(() => {
-    const mine = name(us)
-    const lp = options.filter(o => !o.grid && !o.custom)
-    return (lp.find(o => o.name === mine) ?? lp.find(o => mine.startsWith(`${o.name} `)))?.name ?? ''
-  }, [name, us, options])
+  const wikiName = useMemo(() => options.find(o => o.id === asToday(us) && !o.grid && !o.custom)?.name ?? '', [asToday, us, options])
   const openGame = (n: number) => { if (isShowcase(pack, series)) push({ ...fromShowcase(pack, n, 0), ...(series.record ? { record: series.record } : {}) }) }
 
   return (
@@ -516,7 +527,7 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
             <PlansView key={key} pack={pack} series={series} us={us} outlook={outlook} plans={plans} limits={parsed}
               constraints={prep.constraints} onConstraints={text => setPrep(p => ({ ...p, constraints: text }))}
               notes={prep.notes} onNotes={text => setPrep(p => ({ ...p, notes: text }))}
-              order={prep.order} onOrder={setOrder} bans={bans} dry={dry} recommended={recommended} ourBans={ourBans} onOurBans={setTrial} proven={store.proven} onProven={stage => setStore(st => ({ ...st, proven: stage }))}
+              order={prep.order} onOrder={setOrder} bans={bans} dry={dry} recommended={recommended} ourBans={ourBans} onOurBans={setTrial} chances={chances} onChances={() => { setScoutTeam(us); setView('scout'); window.setTimeout(() => document.getElementById('openings-title')?.scrollIntoView({ block: 'start' }), 60) }} proven={store.proven} onProven={stage => setStore(st => ({ ...st, proven: stage }))}
               burn={{ steps, played, theirBurns, suggesting, working, onSuggest: () => void runSuggest(), onClear: () => setPrep(p => ({ ...p, order: {} as Order, auto: false })),
                 repeats: prep.repeats, onRepeats: on => setPrep(p => ({ ...p, repeats: on })) }}
               onOpenGame={openGame} onEditPools={editPools} onEditPlans={() => setDialog('plans')} />
@@ -530,19 +541,19 @@ function Workspace({ base, shipped }: { base: Pack; shipped: Shipped }) {
               onUndo={undo} onRedo={redo} onScout={() => setView('scout')} canUndo={history.past.length > 0} canRedo={history.future.length > 0}
               constraints={parsed.constraints} order={prep.order} plans={plans} onPlans={() => setView('plan')} />
           )}
-          {view === 'scout' && <ScoutView pack={pack} team={scoutTeam} us={us} plans={plans} onTeam={setScoutTeam} />}
+          {view === 'scout' && <ScoutView pack={pack} team={scoutTeam} us={us} them={them} plans={plans} drafts={drafts} library={library} teams={extraTeams} onTeam={setScoutTeam} onOpening={openOpening} />}
           {view === 'brief' && <BriefView pack={pack} series={series} us={us} outlook={outlook} plans={plans} steps={steps} notes={prep.notes} bans={recommended} dry={dry} limits={parsed.constraints} proven={store.proven} />}
         </>}
       </main>
       <footer className="legal">
-        <p>{PRODUCT} reads GRID official match data ({base.source.games.toLocaleString('en-US')} games before {longDate(base.asOf)}) under the Sky's The Limit hackathon licence and ships only aggregates. Player pools draw on Leaguepedia scoreboards (CC BY-SA 3.0){library ? `, ${library.teams.length} teams in ${library.leagues.length} leagues to ${longDate(library.asOf)}` : ''}, and ranked solo queue from the Riot Games API; champion classes from Meraki Analytics (MIT); champion images from Riot Games Data Dragon. Your prep stays in this browser.</p>
+        <p>{PRODUCT} reads every pro draft since January 2025 from Leaguepedia (CC BY-SA 3.0){drafts ? `: ${drafts.size.toLocaleString('en-US')} games to ${longDate(drafts.asOf)}` : ''}, GRID official match data ({base.source.games.toLocaleString('en-US')} games before {longDate(base.asOf)}) under the Sky's The Limit hackathon licence, as aggregates only, and ranked solo queue from the Riot Games API; champion classes from Meraki Analytics (MIT); champion images from Riot Games Data Dragon. Your prep stays in this browser.</p>
         <p>{PRODUCT} isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
       </footer>
 
       <input ref={fileInput} type="file" accept="application/json,.json" hidden aria-hidden tabIndex={-1}
         onChange={e => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = '' }} />
       <Palette open={dialog === 'palette'} onClose={() => setDialog(null)} commands={commands} search={searchCommands} />
-      <SetupDialog open={dialog === 'setup'} onClose={() => setDialog(null)} options={options} loading={!library && !draftsFailed}
+      <SetupDialog open={dialog === 'setup'} onClose={() => setDialog(null)} options={options} drafts={drafts} failed={draftsFailed} loading={!library && !draftsFailed}
         us={asToday(us)} them={asToday(them)} onStart={startSeries} onShowcase={showcase} onNewTeam={newTeam}
         mode={setupMode} onMode={setSetupMode} wikiName={wikiName} today={new Date().toISOString().slice(0, 10)} onLoaded={loadRecord} onPrepared={prepareMatch} />
       <PoolEditor open={dialog === 'pools'} onClose={() => { setDialog(null); setDraftTeam(null) }}

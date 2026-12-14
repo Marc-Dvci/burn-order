@@ -1,22 +1,64 @@
-import { useState } from 'react'
-import type { Pack, SideMacro } from '../core/pack'
+import { useMemo, useState, type ReactNode } from 'react'
+import { reportFor, wikiNameOf } from '../core/asof'
+import { answers } from '../core/digest'
+import type { Drafts } from '../core/drafts'
+import { twinOf, type Library, type LibraryTeam } from '../core/library'
+import { openingsOf, type Opening } from '../core/openings'
+import { ROLES, type Pack, type PlanHabit, type SideMacro } from '../core/pack'
+import type { Plan } from '../core/plans'
 import { comfortCurve, fearlessShift, longDate, percent, repeatedBans, repeatedPicks, ROLE_LABEL } from '../core/scout'
+import { Dialog } from './Dialog'
+import { Openings } from './Openings'
 import { Portrait } from './Portrait'
 import { RiftMap } from './RiftMap'
-import type { Plan } from '../core/plans'
+import { byLeague, TeamPicker } from './TeamPicker'
 
-type Props = { pack: Pack; team: string; us: string; plans: Plan[]; onTeam: (team: string) => void }
+type Props = {
+  pack: Pack
+  team: string
+  us: string
+  them: string
+  plans: Plan[]
+  drafts: Drafts | null
+  library: Library | null
+  /** The teams of the series, with the line-ups the app uses for them. */
+  teams: readonly LibraryTeam[]
+  onTeam: (team: string) => void
+  onOpening: (opening: Opening) => void
+}
 
 const count = (n: number, of: number) => `${n} of ${of}`
 
-/** The opponent report: what repeats, how it changes in Games 3 to 5, and the first fifteen minutes. */
-export function ScoutView({ pack, team, us, plans, onTeam }: Props) {
-  const scout = pack.scout[team]
+/** A team's report: three answers first, then what repeats, what changes in Games 3 to 5, who ran dry and the first fifteen minutes. */
+export function ScoutView({ pack, team, us, them, plans, drafts, library, teams, onTeam, onOpening }: Props) {
   const [side, setSide] = useState<'blue' | 'red'>('blue')
   const [layer, setLayer] = useState<'kills' | 'jungle'>('jungle')
-  const teams = Object.entries(pack.scout).sort((a, b) => a[1].region.localeCompare(b[1].region) || a[1].name.localeCompare(b[1].name))
-  if (!scout) return <PoolsOnly pack={pack} team={team} />
+  const [picking, setPicking] = useState(false)
+  const held = pack.scout[team]
+  const entry = teams.find(t => t.id === team) ?? library?.teams.find(t => t.id === team)
+  // the team's full name on Leaguepedia: what its drafts are filed under
+  const full = useMemo(() => (entry ? wikiNameOf(entry) : held && drafts ? twinOf(held.name, drafts.teams) : null), [entry, held, drafts])
+  const counted = useMemo(() => (!held && drafts && full ? reportFor(drafts, pack.asOf, full, plans, entry) : null), [held, drafts, full, pack.asOf, plans, entry])
+  const found = useMemo(() => (drafts && full ? openingsOf(drafts, full) : null), [drafts, full])
+  const leagueHabits = useMemo(() => counted?.league() ?? pack.plans?.habits.league, [counted, pack])
+  const scout = held ?? counted?.scout
+  const name = (id: string) => pack.memory.teams[id]?.name ?? library?.teams.find(t => t.id === id)?.name ?? id
+  const options = useMemo(() => (library?.teams ?? []).map(t => ({ id: t.id, name: t.name, league: t.league, grid: false, custom: false, games: t.games })).sort(byLeague), [library])
   const self = team === us
+  const chooser = (
+    <div className="scout-teams">
+      <div className="roles" role="group" aria-label="Team">
+        {[them, us].map(id => <button key={id} type="button" aria-pressed={team === id} className={team === id ? 'is-on' : ''} onClick={() => onTeam(id)}>{name(id)}{id === us ? ' (you)' : ''}</button>)}
+        {team !== us && team !== them && <button type="button" aria-pressed className="is-on">{name(team)}</button>}
+        <button type="button" onClick={() => setPicking(true)} disabled={!library}>{library ? 'Another team…' : 'Reading the drafts…'}</button>
+      </div>
+      <Dialog open={picking} onClose={() => setPicking(false)} title="Scout a team" lede={`Any of ${options.length} teams, from its games in the year before ${longDate(pack.asOf)}.`}>
+        <TeamPicker label="Team" options={options} value={team} onChange={id => { onTeam(id); setPicking(false) }} />
+      </Dialog>
+    </div>
+  )
+  if (!scout) return <PoolsOnly pack={pack} team={team} chooser={chooser} reading={!drafts} />
+  const habits = pack.plans?.habits[team] ?? counted?.habits
   const bans = repeatedBans(scout)
   const picks = repeatedPicks(scout)
   const shift = fearlessShift(scout)
@@ -24,12 +66,14 @@ export function ScoutView({ pack, team, us, plans, onTeam }: Props) {
   const league = comfortCurve(pack.league.comfortByGame)
   const five = comfortCurve(pack.league.comfortByGameFive)
   const macro = scout.macro?.[side]
-  const regions = [...new Set(teams.map(([, s]) => s.region))]
+  const period = scout.days ? `the year before ${longDate(pack.asOf)}` : `2026 games before ${longDate(pack.asOf)}`
+  const lineup = ROLES.map(r => entry?.players[r]?.name ?? pack.plans?.pools[team]?.[r]?.name ?? '').filter(Boolean)
+  const digest = answers({ report: scout, habits, plans, own: found?.own ?? [], lineup, self })
   return (
     <div className="scout">
       <header className="scout-head">
         <div>
-          <p className="eyebrow">{self ? 'Self-scout: what opponents see' : 'Opponent report'} · {scout.region} 2026 · games before {longDate(pack.asOf)}</p>
+          <p className="eyebrow">{self ? 'Self-scout: what opponents see' : 'Opponent report'} · {scout.region} · {period}</p>
           <h1>{scout.name}</h1>
           <p className="scout-record">
             <b>{scout.record.wins}–{scout.record.games - scout.record.wins}</b> in {scout.record.games} games
@@ -37,17 +81,18 @@ export function ScoutView({ pack, team, us, plans, onTeam }: Props) {
             <span>Red {scout.record.red[1]}–{scout.record.red[0] - scout.record.red[1]}</span>
           </p>
         </div>
-        <label className="team-select">
-          <span>Team</span>
-          <select value={team} onChange={e => onTeam(e.target.value)}>
-            {regions.map(region => (
-              <optgroup key={region} label={region}>
-                {teams.filter(([, s]) => s.region === region).map(([id, s]) => <option key={id} value={id}>{s.name}{id === us ? ' (you)' : ''}</option>)}
-              </optgroup>
-            ))}
-          </select>
-        </label>
+        {chooser}
       </header>
+
+      <section className={`scout-answers ${self ? 'is-us' : ''}`} aria-label="The report in three answers">
+        {digest.filter(a => a.id !== 'dry' || found).map((a, i) => (
+          <div key={a.id}>
+            <p className="eyebrow">{['What repeats', 'Games 3 to 5', 'Who runs dry'][i]}</p>
+            <h2>{a.headline}</h2>
+            <p>{a.detail}</p>
+          </div>
+        ))}
+      </section>
 
       <section className="scout-block" aria-labelledby="repeat-title">
         <h2 id="repeat-title">What repeats</h2>
@@ -96,7 +141,7 @@ export function ScoutView({ pack, team, us, plans, onTeam }: Props) {
             <div>
               <h3>Game 1 favourites</h3>
               <ShiftList rows={shift.early} first />
-              <p className="hint">{shift.g1Games} Game 1s and {shift.g3Games} games 3 to 5 this season.</p>
+              <p className="hint">{shift.g1Games} Game 1s and {shift.g3Games} Games 3 to 5 on record.</p>
             </div>
             <div>
               <h3>What they turn to later</h3>
@@ -106,7 +151,9 @@ export function ScoutView({ pack, team, us, plans, onTeam }: Props) {
         </div>
       </section>
 
-      <PlanHabits pack={pack} team={team} plans={plans} />
+      <PlanHabits own={habits} league={leagueHabits} plans={plans} />
+
+      {found && drafts && <Openings key={team} name={scout.name} self={self} own={found.own} faced={found.faced} series={found.series} until={drafts.dayOf(drafts.size - 1)} onOpen={onOpening} />}
 
       {macro && <section className="scout-block" aria-labelledby="map-title">
         <div className="scout-block-head">
@@ -130,11 +177,11 @@ export function ScoutView({ pack, team, us, plans, onTeam }: Props) {
       </section>}
 
       <section className="scout-block" aria-labelledby="pool-title">
-        <h2 id="pool-title">Player pools this season</h2>
+        <h2 id="pool-title">Who plays what</h2>
         <ul className="pools">
           {Object.entries(scout.players).sort((a, b) => order(a[1].role) - order(b[1].role)).filter(([, p]) => p.games >= 3).map(([id, p]) => (
             <li key={id}>
-              <span className="ledger-who"><span className="ledger-role">{ROLE_LABEL[p.role]}</span>{pack.memory.players[id]?.name ?? id}<small>{p.games} games</small></span>
+              <span className="ledger-who"><span className="ledger-role">{ROLE_LABEL[p.role]}</span>{p.name ?? pack.memory.players[id]?.name ?? id}<small>{p.games} games</small></span>
               <span className="ledger-pool">
                 {p.pool.slice(0, 9).map(([c, n, w]) => <Portrait key={c} champion={c} size={34} tag={`${w}–${n - w}`} label={`${c}, ${w}–${n - w}`} />)}
               </span>
@@ -146,16 +193,16 @@ export function ScoutView({ pack, team, us, plans, onTeam }: Props) {
   )
 }
 
+type Habits = Partial<Record<'early' | 'late', PlanHabit>>
+
 /** How often the team's drafts could execute each plan, early and late in a series, against the league. */
-function PlanHabits({ pack, team, plans }: { pack: Pack; team: string; plans: Plan[] }) {
-  const own = pack.plans?.habits[team]
-  const league = pack.plans?.habits.league
+function PlanHabits({ own, league, plans }: { own?: Habits; league?: Habits; plans: Plan[] }) {
   if (!own) return null
   const phases = [['early', 'Games 1 and 2'], ['late', 'Games 3 to 5']] as const
   return (
     <section className="scout-block" aria-labelledby="habits-title">
       <h2 id="habits-title">The plans they run</h2>
-      <p className="hint">Share of their 2026 drafts that executed each plan; the line marks the league.</p>
+      <p className="hint">Share of their drafts that executed each plan; the line marks the league.</p>
       <div className="scout-columns">
         {phases.map(([phase, label]) => (
           <div key={phase}>
@@ -233,23 +280,24 @@ function MacroFacts({ macro }: { macro: SideMacro }) {
 
 const signed = (n: number) => `${n > 0 ? '+' : ''}${(n / 1000).toFixed(1)}k`
 
-/** A team outside the GRID data: no scouting report, but the pools the plan board and the draft use. */
-function PoolsOnly({ pack, team }: { pack: Pack; team: string }) {
+/** A team with no game on record in the year: the pools the boards and the draft use. */
+function PoolsOnly({ pack, team, chooser, reading }: { pack: Pack; team: string; chooser: ReactNode; reading: boolean }) {
   const name = pack.memory.teams[team]?.name ?? team
   const pools = pack.plans?.pools[team] ?? {}
   return (
     <div className="scout">
       <header className="scout-head">
         <div>
-          <p className="eyebrow">Player pools · Leaguepedia stage games and your edits</p>
+          <p className="eyebrow">Player pools · as typed in</p>
           <h1>{name}</h1>
-          <p className="muted">Scouting reports (repeated bans, Games 3 to 5, the first fifteen minutes) need GRID official match data, which covers the LCS and LEC teams. For {name}, the plan board, the burn order, the draft forecast and the Brief run on these pools.</p>
+          <p className="muted">{reading ? 'Reading every pro draft…' : `The plan board, the burn order, the draft forecast and the Brief for ${name} run on these pools.`}</p>
         </div>
+        {chooser}
       </header>
       <section className="scout-section">
         <h2>Player pools</h2>
         <ul className="ledger-list">
-          {(['top', 'jungle', 'mid', 'bot', 'support'] as const).map(role => {
+          {ROLES.map(role => {
             const entry = pools[role]
             if (!entry) return null
             return (
