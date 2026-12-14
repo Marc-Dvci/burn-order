@@ -221,7 +221,7 @@ b.plain { font-family: var(--sans); color: var(--text); }
 .scout-answers h2 { font-size: 24px; line-height: 1.2; letter-spacing: -0.015em; margin: 8px 0 6px; color: #ffd9a8; text-wrap: balance; }
 .scout-answers.is-us h2 { color: #c5e8ff; }
 .scout-answers p:not(.eyebrow) { color: var(--text-2); font-size: 14.5px; max-width: 46ch; }
-.openings-sum { margin: 16px 0 6px; font-size: 16px; color: var(--text-2); max-width: 76ch; }
+.openings-sum { margin: 16px 0 6px; font-size: 16px; color: var(--text-2); }
 .openings-sum b { color: var(--text); }
 .openings { width: 100%; border-collapse: collapse; margin-top: 8px; }
 .openings th { text-align: left; font-weight: 500; font-size: 13px; color: var(--muted); padding: 8px 16px 8px 0; border-bottom: 1px solid var(--rule); }
@@ -240,7 +240,7 @@ b.plain { font-family: var(--sans); color: var(--text); }
 .load-check .link { margin-left: 6px; }
 .load-more { margin-top: 8px; }
 .scout-block { padding: 28px 0; border-bottom: 1px solid var(--rule); }
-.scout-block h2 { font-size: 22px; letter-spacing: -0.01em; }
+.scout-block h2 { font-size: 22px; letter-spacing: -0.01em; scroll-margin-top: 28px; }
 .scout-block h3 { font-size: 14px; color: var(--text-2); margin-bottom: 10px; font-weight: 600; }
 .scout-block-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
 .toggles { display: flex; gap: 14px; flex-wrap: wrap; }

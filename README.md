@@ -41,9 +41,13 @@ In the real Game 4, Cloud9 banned five other champions, Cryogen played Neeko and
 
 ![Taking Alistar out of the trial bans: FlyQuest's plans reopen one by one; putting it back closes all eight](docs/what-if.gif)
 
+Cloud9 has been here before. Scout lists the 17 drafts since July 2025 that started with a player this thin across from it, which of that player's last champions were still open when the turn to pick came, and what followed. A row opens that game on the board.
+
+![Openings, seen from Cloud9: 17 drafts since July 2025, 16 of them left open, with the date, the opponent, the player, the proven champions left (dimmed when gone before the pick), the champion played and the result](docs/openings.png)
+
 Any other series is one key away. Press <kbd>L</kbd>, pick a team and a series: the drafts, the pools, the opponent's habits, the team strengths and the forecast are all counted again from what had been played by that morning. Loaded this way, the showcase series matches GRID's official record action for action.
 
-![Pressing L, searching T1 and loading the 2026 Worlds semifinal against Bilibili Gaming; the call and both boards appear, then the tabs step through Games 1 to 4](docs/load-series.gif)
+![Pressing L, searching T1 and loading the 2026 Worlds semifinal against Bilibili Gaming; the call and both boards appear, then Bilibili Gaming's scouting report as of that morning](docs/load-series.gif)
 
 ## The problem
 
