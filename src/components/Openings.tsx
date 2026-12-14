@@ -51,7 +51,7 @@ export function Openings({ name, self, own, faced, series, until, onOpen }: Prop
               : <><b>{name} left {t.drafts} {t.drafts === 1 ? 'opening' : 'openings'} in {t.series} series; opponents left {t.open} of them open.</b> Open: a proven champion was still there when that player's turn to pick came.</>}
           </p>
           <table className="openings">
-            <thead><tr><th scope="col">Date</th><th scope="col">Series</th><th scope="col">Player</th><th scope="col">Proven champions left</th><th scope="col">Played</th><th scope="col">{side === 'own' ? 'Opponent' : self ? 'You' : name}</th></tr></thead>
+            <thead><tr><th scope="col">Date</th><th scope="col">Series</th><th scope="col">Player</th><th scope="col">Proven champions left</th><th scope="col">Played</th><th scope="col">{self ? 'You' : name}</th></tr></thead>
             <tbody>
               {rows.map(o => (
                 <tr key={`${o.match}|${o.game}|${o.team}`}>
@@ -71,7 +71,7 @@ export function Openings({ name, self, own, faced, series, until, onOpen }: Prop
                     </span>
                   </td>
                   <td><span className="openings-left"><Portrait champion={o.picked} size={30} decorative /><small>{o.picked}</small></span></td>
-                  <td className={o.otherWon ? 'is-won' : ''}>{o.otherWon ? 'won' : 'lost'}</td>
+                  <td className={(side === 'faced') === o.otherWon ? 'is-won' : ''}>{(side === 'faced') === o.otherWon ? 'won' : 'lost'}</td>
                 </tr>
               ))}
             </tbody>

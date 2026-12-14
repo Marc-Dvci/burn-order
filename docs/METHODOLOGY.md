@@ -271,9 +271,9 @@ Underneath:
 
 Fearless empties one player at a time. `src/core/players.ts` counts, for each of the ten players and each
 game, the **proven** champions still open: two or more stage games in the role in the 365 days before the
-series, not burned by an earlier game, not banned or taken in this one, plus any pick the coach adds. A player
-who is not established (fewer than 15 stage games in the role, or fewer than five proven champions: a rookie, a role
-swap) keeps the whole pool and is never called dry: the same rule as the study below. The board's numbers for
+series, not burned by an earlier game, not banned or taken in this one, plus any pick the coach adds. A player with fewer
+than three proven champions (a rookie, a role swap) keeps the whole pool, and one who is not established (fewer than 15
+stage games in the role, or fewer than five proven champions) is never called dry: the same rule as the study below. The board's numbers for
 games ahead are the middle of 400 simulated finishes of the series (section 3): half of them leave the player
 at least that many.
 
@@ -284,7 +284,7 @@ the series with 8 proven champions and has 7, 5, 3 and 1 left when Games 2 to 5 
 ### How often it happens, and what it is worth
 
 `python -m pipeline.dry_pools` measures this on every complete Fearless series on Leaguepedia since July 2025,
-all leagues: 5,770 series in which no champion is picked twice. That is the format the leagues play: of the
+all leagues: 5,770 series between the same two team names throughout, in which no champion is picked twice. That is the format the leagues play: of the
 5,858 complete multi-game series since July 2025, 98.8% never repeat a champion, and all 1,027 in the major
 leagues do so (`formats` in the results). It reads established players only (15 or more stage games in the role
 and five or more proven champions before the series), in the 4,736 series where a team has at least four of them,
@@ -311,7 +311,9 @@ champion that is not proven 59% of the time. A logistic regression of the other 
 difference (from every Leaguepedia result since January 2025), the side and that fact gives +0.21 log-odds (95%
 interval +0.02 to +0.41, resampling series): +5.3 points of win rate in an even game (+0.5 to +10.2).
 The test, its sample and its controls were written down before it was first run, on real series, with team
-strength and side accounted for.
+strength and side accounted for. Under the seven definitions the effect runs from −0.1 points (three stage games to be
+proven) to +9.8 (six proven champions to be established), and is between 3.9 and 5.8 under the other five. What it measures is where the player ends up. Openings closed outright are rare, 152 of the 1,375
+drafts with one to three champions left and a known order, and the same regression on them gives +1.0 point (−7.9 to +9.8).
 
 ### Every opening, listed
 

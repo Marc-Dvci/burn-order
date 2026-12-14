@@ -71,7 +71,7 @@ export function BanWhatIf({ pack, series, them, name, plans, left, answer, dry, 
               <th scope="row">{plans.find(p => p.id === e.plan)?.short ?? e.plan}</th>
               {known && <td>{percent(e.weight)}</td>}
               <td><span className={e.after < e.before ? 'was' : ''}>{text(e.before)}</span>{e.after < e.before && <> → <b className={e.after === 0 ? 'is-closed' : ''}>{text(e.after)}</b></>}</td>
-              <td>{e.drafts >= 1 ? 'none left' : e.drafts > 0.0005 ? `−${percent(e.drafts)}` : 'unchanged'}</td>
+              <td>{e.drafts >= 1 ? 'none proven left' : e.drafts > 0.0005 ? `−${percent(e.drafts)}` : 'unchanged'}</td>
             </tr>
           ))}
         </tbody>
