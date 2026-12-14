@@ -255,8 +255,9 @@ const FINALISTS = 30
  * the plans that thin most by the last game, so fragile plans are spent early and deep ones kept. A bar
  * on the weakest game starts at the best it could reach with no planned burns and drops one ban at a
  * time, with `budget` plan checks each, until orders are found and once more below. The finalists, and
- * the order a staff gets by playing its deepest plan first, are then played forward exactly as the app
- * shows them, each draft steered away from what later plans need, and the best of those is the answer.
+ * the order a staff gets by playing its deepest plan at each game (each draft played forward as the app
+ * shows it), are then played forward exactly as the app shows them, each draft steered away from what
+ * later plans need, and the best of those is the answer: never shallower than the best plan first.
  */
 export async function suggest(pack: Pack, series: SeriesState, team: string, constraints: readonly Constraint[] = [], plans: Plan[] = PLANS,
   { budget = 700, yieldEvery = 40, theirBurns, distinct = false }: Options & { budget?: number; yieldEvery?: number; distinct?: boolean } = {}): Promise<Suggestion | null> {
@@ -264,6 +265,7 @@ export async function suggest(pack: Pack, series: SeriesState, team: string, con
   const last = series.bestOf
   if (start > last || !plans.length) return null
   const games = Array.from({ length: last - start + 1 }, (_, i) => ({ game: start + i, ...plannedInputs(pack, series, team, start + i, constraints, theirBurns) }))
+  const byId = new Map(plans.map(p => [p.id, p]))
   let explored = 0
   const cache = new Map<string, { d: number; breadth: number; picked: string[] }>()
   const evaluate = async (index: number, plan: Plan, gone: ReadonlySet<string>) => {
@@ -308,14 +310,28 @@ export async function suggest(pack: Pack, series: SeriesState, team: string, con
     await walk(0, none, {}, 0, 0)
     if (finalists.size) bars++
   }
-  const byId = new Map(plans.map(p => [p.id, p]))
   const played = (order: Order): Score => {
     const { cells } = playForward(games.map(g => ({ ...g, plan: byId.get(order[g.game])! })))
     return scoreOf(cells.map(cell => ({ cell })))
   }
-  const greedy = deepestFirst(pack, series, team, constraints, plans, { theirBurns })
   const candidates = [...finalists.values()].sort((a, b) => b.total - a.total || b.breadth - a.breadth).slice(0, FINALISTS).map(f => f.order)
-  if (greedy.length === games.length) candidates.push(Object.fromEntries(greedy.map(g => [g.game, g.plan])))
+  // what a staff gets by playing its deepest plan at each game, each draft played forward as the app shows it:
+  // always a candidate, so the answer is never shallower than the best plan first
+  const bestNow: Order = {}
+  for (let i = 0; i < games.length; i++) {
+    let pick = ''
+    let key = [-1, -1]
+    for (const plan of plans) {
+      if (distinct && Object.values(bestNow).includes(plan.id)) continue
+      const cell = playForward(games.slice(0, i + 1).map((g, k) => ({ ...g, plan: k === i ? plan : byId.get(bestNow[g.game])! }))).cells[i]
+      if (depth(cell) > key[0] || (depth(cell) === key[0] && cell.drafts > key[1])) { key = [depth(cell), cell.drafts]; pick = plan.id }
+      explored++
+    }
+    if (!pick) break
+    bestNow[start + i] = pick
+    await new Promise(resolve => setTimeout(resolve, 0))
+  }
+  if (Object.keys(bestNow).length === games.length) candidates.push(bestNow)
   let best: { order: Order; score: Score } | null = null
   for (const order of candidates) {
     const score = played(order)

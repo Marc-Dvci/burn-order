@@ -18,7 +18,7 @@ it went into the repository.
 
 ## The setup
 
-- **PyCharm 2026.3** holds the project: the module in [`.idea/`](.idea), eleven shared run configurations in
+- **PyCharm 2026.3** holds the project: the module in [`.idea/`](.idea), thirteen shared run configurations in
   [`.run/`](.run) and the [inspection profile](.idea/inspectionProfiles/BurnOrder.xml), which Qodana
   also runs in CI.
 - **Junie** 26.11.4, signed in with my JetBrains account on JetBrains AI Ultimate.

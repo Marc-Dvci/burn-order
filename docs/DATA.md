@@ -68,6 +68,19 @@ library team into the pack at runtime (`src/core/library.ts`), so the plan board
 the draft forecast (through its player-pool features) and the Brief work for it; the scouting
 report stays limited to the GRID teams, and the Scout view says so.
 
+## Live from Leaguepedia
+
+The app also reads Leaguepedia itself, from the browser, through the same public Cargo API
+([Methodology 10](METHODOLOGY.md#10-live-from-leaguepedia)): a team's match schedule; for a played or live series,
+its scoreboards joined to its pick-and-ban table; and the ten players' stage games in the 365 days before the series,
+counted per player, role and champion. Nothing passes through a server of ours, and the coach's browser keeps the
+loaded series (the twelve most recent) with the prep. `tests/fixtures/wiki/responses.json` holds Leaguepedia's
+answers about the showcase series, recorded once by `tests/eval/wiki.eval.ts` so the tests run offline; like the
+rest of the Leaguepedia material it is shared under CC BY-SA 3.0 with attribution to Leaguepedia.
+
+`pipeline/board_check.py` reads the same Leaguepedia scoreboards as the pool study, every league since July 2025,
+into `docs/board-check.json`.
+
 A coach's own data never leaves the browser: limits, the burn order, notes, pool edits, plans and
 typed teams sit in `localStorage`, and a shared link carries them compressed in the URL fragment,
 which browsers do not send to the server.
@@ -84,6 +97,7 @@ The licence forbids redistributing the data. The repository and the live app hol
 - `public/data/library.json`: the league library of rosters and pools from Leaguepedia (`python -m pipeline.library`);
 - `public/data/showcase-outlooks.json`: the simulated outlooks of that showcase series before each of its games (`npm run data:outlooks`);
 - `tests/fixtures/plans-parity.json`: 300 plan problems with the Python engine's answers;
+- `tests/fixtures/wiki/responses.json`: Leaguepedia's recorded answers about the showcase series (CC BY-SA 3.0);
 - `docs/*.json`: evaluation summaries.
 
 Parsed games stay in `.cache/` on the build machine, which `.gitignore` excludes along with every

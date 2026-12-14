@@ -6,9 +6,9 @@
  "note": "Bans to close counted as in the app: more than five as 6, closed as 0. Each plan once, except \"one plan\".",
  "summary": {
   "suggested": {
-   "meanWeakestGameBans": 3.603,
-   "meanTotalBans": 24.134,
-   "meanGamesClosableInOneBanPhase": 0.411,
+   "meanWeakestGameBans": 3.618,
+   "meanTotalBans": 24.216,
+   "meanGamesClosableInOneBanPhase": 0.395,
    "medianWeakestGameDrafts": 4080
   },
   "bestNow": {
@@ -31,17 +31,17 @@
   }
  },
  "suggestedAgainstBestNow": {
-  "weakestGameDeeper": 252,
-  "same": 123,
-  "weakestGameShallower": 5,
-  "fewerClosableGames": 83,
-  "moreClosableGames": 6
+  "weakestGameDeeper": 253,
+  "same": 127,
+  "weakestGameShallower": 0,
+  "fewerClosableGames": 82,
+  "moreClosableGames": 1
  },
  "suggestedAgainstOnePlan": {
-  "weakestGameDeeper": 213,
-  "same": 130,
+  "weakestGameDeeper": 218,
+  "same": 125,
   "weakestGameShallower": 37,
-  "fewerClosableGames": 123,
-  "moreClosableGames": 7
+  "fewerClosableGames": 127,
+  "moreClosableGames": 6
  }
 }

@@ -129,7 +129,13 @@ export type WikiMatch = {
   state: MatchState
 }
 
-/** One schedule row as a match; Bo1 games carry no Fearless series and are left out. */
+/** A match that started this long ago with no score yet is still live; an older one never was played. */
+export const LIVE_HOURS = 12
+
+/**
+ * One schedule row as a match; Bo1 games carry no Fearless series and are left out, and so is a match whose start
+ * is more than LIVE_HOURS past with no score (cancelled, or never entered).
+ */
 export function matchOf(row: WikiRow, now: string): WikiMatch | null {
   const bestOf = Number(row.BestOf)
   if (bestOf !== 3 && bestOf !== 5) return null
@@ -137,7 +143,10 @@ export function matchOf(row: WikiRow, now: string): WikiMatch | null {
   const needed = Math.ceil(bestOf / 2)
   const start = row['DateTime UTC'] ?? ''
   const done = !!row.Winner || score.some(s => s >= needed)
-  const state: MatchState = done ? 'played' : score[0] + score[1] > 0 || (start && start <= now) ? 'live' : 'coming'
+  const begun = !!start && start <= now
+  const recent = !!start && Date.parse(`${start.replace(' ', 'T')}Z`) >= Date.parse(`${now.replace(' ', 'T')}Z`) - LIVE_HOURS * 3_600_000
+  if (!done && score[0] + score[1] === 0 && begun && !recent) return null
+  const state: MatchState = done ? 'played' : score[0] + score[1] > 0 || begun ? 'live' : 'coming'
   return {
     id: row.MatchId, page: row.OverviewPage ?? '', event: eventName(row.OverviewPage ?? ''), round: row.Tab || row.Round || '',
     start, teams: [row.Team1, row.Team2], score, bestOf, state,

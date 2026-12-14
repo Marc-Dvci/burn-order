@@ -17,15 +17,17 @@ I peaked Grandmaster in solo queue and Challenger in flex. In Fearless a team ra
 | | |
 |---|---|
 | Live demo | [marc-dvci.github.io/burn-order](https://marc-dvci.github.io/burn-order/): opens before Game 4 of Cloud9 Kia vs FlyQuest, LCS playoffs, 23 May 2026 |
+| Any series | Press <kbd>L</kbd>: any team's Bo3 and Bo5 on Leaguepedia, played, live or coming, loads in two requests with every player's pool as it stood that day |
 | Category | Cloud9 x JetBrains Sky's The Limit 2026, Category 2: Macro Scouting & Draft Management |
 | The finding | 50% of teams that reach Game 5 have an established player on three proven champions or fewer, and one in four in the major leagues. Opponents ban them all 6% of the time |
+| The check | The board predicts what teams play: over 28,453 team-games in every league, a plan it scores more than five bans deep is run 2.9 times as often as one it scores closed |
 | Data | GRID official match data (746 series, 1,736 games); 69,619 ranked games with timelines from the Riot Games API; Leaguepedia scoreboards, with 512 teams from 62 leagues ready to load |
 | Built with | PyCharm, Junie, Air, Qodana, Python, NumPy, SciPy, React, TypeScript, Vite, Web Workers |
 
 [See it work](#see-it-work) · [The problem](#the-problem) · [What it does](#what-it-does) · [How it works](#how-it-works) · [JetBrains tools](#jetbrains-tools) · [Evidence](#evidence) · [Run it](#run-it)
 
 > [!TIP]
-> **In one minute:** open the [live demo](https://marc-dvci.github.io/burn-order/) and press **One-minute tour**. It walks through the real app and leaves you in it. Then step back to Game 1 with the tabs at the top right and watch the boards burn.
+> **In one minute:** open the [live demo](https://marc-dvci.github.io/burn-order/) and press **One-minute tour**. It walks through the real app and leaves you in it. Then step back to Game 1 with the tabs at the top right and watch the boards burn, or press <kbd>L</kbd> and load any series: T1 against Bilibili Gaming at the 2026 Worlds, your own team's last match.
 
 ## See it work
 
@@ -36,6 +38,10 @@ Cloud9 Kia lead FlyQuest 2-1 and Game 4 is about to be drafted. Thirty champions
 In the real Game 4, Cloud9 banned five other champions, Cryogen played Neeko and FlyQuest won. In Game 5 Cloud9 took Alistar, the last one; Cryogen played Renata Glasc, a champion with one stage game, and Cloud9 won the series.
 
 ![Taking Alistar out of the trial bans: FlyQuest's plans reopen one by one; putting it back closes all eight](docs/what-if.gif)
+
+Any other series is one key away. Press <kbd>L</kbd>, pick a team and a series: Burn Order reads it from Leaguepedia in two requests, with every draft and every player's pool as it stood that day. Loaded this way, the showcase series matches GRID's official record action for action.
+
+![Pressing L, searching T1 and loading the 2026 Worlds semifinal against Bilibili Gaming from Leaguepedia; the call and both boards appear, then the tabs step through Games 1 to 4](docs/load-series.gif)
 
 ## The problem
 
@@ -50,6 +56,10 @@ The same thing happens to you, and much of it is your own doing: a team's own ea
 ### The call
 
 Two sentences at the top of the first screen, before any number: what to ban, and which plan to play. "Ban Karma, Alistar and Neeko. They are the last three proven champions Cryogen has." "Play the engage plan. Keep the front to back plan for Game 5."
+
+### Any series, live from Leaguepedia
+
+Press <kbd>L</kbd> and pick a team: its Bo3 and Bo5 matches on Leaguepedia, played, live and coming. A played series loads its 20 actions per game, the sides, who drafted first and the winners, and each player's pool as it stood when the series began. A live one opens on the game about to be drafted with the games so far burned, so between games the call is ready before anyone types a pick. A coming match opens with both teams' latest line-ups and today's pools. Everything is read from the browser; nothing goes through a server.
 
 ### The boards
 
@@ -79,17 +89,17 @@ Type limits the way you say them ("Thanatos: melee only", "save Azir for Game 5"
 
 | Criterion | Where to look |
 |---|---|
-| Technological implementation | The exact [fewest-bans search](src/core/plans.ts) and its [Python twin](pipeline/plans.py), held equal by a [parity test](tests/unit/plans.parity.test.ts) and checked against [brute force](tests/python/test_plans.py); the [simulation](src/core/simulate.ts) split over [four workers](src/core/outlook.ts); the [GRID reader](pipeline/grid.py) and [forecast](pipeline/forecast.py); [JetBrains tools](#jetbrains-tools) with [prompts, costs and checks](AI_SHOWCASE.md) |
+| Technological implementation | The exact [fewest-bans search](src/core/plans.ts) and its [Python twin](pipeline/plans.py), held equal by a [parity test](tests/unit/plans.parity.test.ts) and checked against [brute force](tests/python/test_plans.py); a [Leaguepedia client](src/core/wiki.ts) that loads any series in two requests and is [held to GRID's record](tests/unit/wiki.test.ts); the [simulation](src/core/simulate.ts) split over [four workers](src/core/outlook.ts); the [GRID reader](pipeline/grid.py) and [forecast](pipeline/forecast.py); [JetBrains tools](#jetbrains-tools) with [prompts, costs and checks](AI_SHOWCASE.md) |
 | Design | One answer first, the evidence under it, then the tools to change it; a [tour](src/components/Tour.tsx) of the real app; keyboard control throughout; [35 browser tests](tests/browser/) with axe on every view and dialog |
-| Potential impact | [A measured gap](docs/METHODOLOGY.md#5-whose-pool-runs-dry) between what Fearless hands a team and what teams do with it; any matchup, offline, shareable by link |
+| Potential impact | [A measured gap](docs/METHODOLOGY.md#5-whose-pool-runs-dry) between what Fearless hands a team and what teams do with it; [a board that predicts real drafts](docs/METHODOLOGY.md#does-the-board-read-real-drafts); any real series loaded live, any matchup planned, shareable by link |
 | Quality of the idea | Burn Order follows the player who is running out of champions, names the bans that finish the job, and plans the order in which you burn your own |
 | Presentation | The [live demo](https://marc-dvci.github.io/burn-order/) opens on the answer |
 
 ## How it works
 
-![Architecture: the Python build reads GRID feeds into the forecast, Riot ranked games into champion traits and Leaguepedia scoreboards into player pools and the league library, and ships aggregates only; in the browser, library.ts merges teams and edits, players.ts and plans.ts count what is left, a pool of Web Workers simulates 400 finishes, burn.ts plays the burn order and openers.ts tries the bans; the four views keep the prep in the browser or a share link](docs/architecture.png)
+![Architecture: the Python build reads GRID feeds into the forecast, Riot ranked games into champion traits and Leaguepedia scoreboards into player pools and the league library, and ships aggregates only; in the browser, library.ts and wiki.ts merge teams, edits and any series read live from Leaguepedia, players.ts and plans.ts count what is left, a pool of Web Workers simulates 400 finishes, burn.ts plays the burn order and openers.ts tries the bans; the four views keep the prep in the browser or a share link](docs/architecture.png)
 
-1. **Pools.** `pipeline/pools.py` and `pipeline/library.py` count each player's stage games on each champion over the past year, in every league on Leaguepedia. `src/core/players.ts` subtracts what the series has burned.
+1. **Pools.** `pipeline/pools.py` and `pipeline/library.py` count each player's stage games on each champion over the past year, in every league on Leaguepedia; `src/core/wiki.ts` does the same live in the browser for any series, as of the day it began. `src/core/players.ts` subtracts what the series has burned.
 2. **Plans.** `pipeline/traits.py` turns 69,619 ranked games with minute timelines into a percentile per champion, role and behaviour (roaming, early fights, crowd control, frontline share). A plan is a set of needs over those traits and champion classes; the engine finds the fewest bans that leave no draft meeting them, exactly.
 3. **The rest of the series.** A draft forecast fitted on GRID's 746 series plays the series out 400 times in a pool of Web Workers. That gives the usual state of every player and plan in later games, and the opponent's likeliest burns.
 4. **The answers.** `src/core/burn.ts` searches for the burn order, `src/core/openers.ts` for the bans that hurt most, `src/core/moves.ts` for the action at each slot, and `src/core/call.ts` puts the result in words.
@@ -102,7 +112,7 @@ PyCharm carries the project's run configurations and inspection profile, Junie w
 
 | Tool | What it did |
 |---|---|
-| PyCharm 2026.3 | The module setup in [`.idea/`](.idea) and eleven shared run configurations in [`.run/`](.run): the GRID extract, the data pack, the parity fixture, the forecast and simulation checks, the two studies behind the headline (whose pools run dry, and the plan evaluation), the dev server and the three test suites. Its command-line inspector ran the committed [inspection profile](.idea/inspectionProfiles/BurnOrder.xml) over the code: it found names shadowed in the role inference, an unused parameter in the parity adapter and a shared memory interface without a declared type (now the `MemoryLike` protocol in [`pipeline/forecast.py`](pipeline/forecast.py)) |
+| PyCharm 2026.3 | The module setup in [`.idea/`](.idea) and thirteen shared run configurations in [`.run/`](.run): the GRID extract, the data pack, the parity fixture, the forecast and simulation checks, the studies behind the headline (whose pools run dry and its sensitivity, the plan evaluation, the board check), the dev server and the three test suites. Its command-line inspector ran the committed [inspection profile](.idea/inspectionProfiles/BurnOrder.xml) over the code: it found names shadowed in the role inference, an unused parameter in the parity adapter and a shared memory interface without a declared type (now the `MemoryLike` protocol in [`pipeline/forecast.py`](pipeline/forecast.py)) |
 | Junie | Built the [ban what-if](src/core/openers.ts) from a specification, with a [brute-force oracle](tests/unit/openers.property.test.ts) and three mutations that had to fail. Wrote the [property tests](tests/unit/fearless.property.test.ts) that play random legal series and check every Fearless rule, and 31 more for the [burn order](tests/unit/burn.property.test.ts), [shared preps](tests/unit/prep.property.test.ts) and the [library merge](tests/unit/library.property.test.ts). Reviewed the core (13 findings, each confirmed) and fixed nine of them without changing a forecast probability |
 | Air in PyCharm | Ran the Junie session that took the Python pipeline from 55 mypy errors to none, strict on the five core modules; the rebuilt data pack and parity fixture were byte-identical. Its Agent Sessions panel keeps every session with the project |
 | Qodana | [`qodana.yaml`](qodana.yaml) and its [workflow](.github/workflows/qodana.yml) run JetBrains Qodana for Python on every push with the same profile as PyCharm and a fail threshold of zero. Junie fixed its 40 findings |
@@ -112,15 +122,18 @@ PyCharm carries the project's run configurations and inspection profile, Junie w
 | Claim | Result | Reproduce |
 |---|---|---|
 | Fearless runs one player dry | An established player on three proven champions or fewer when the draft starts: 15% of teams in Game 3, 30% in Game 4, 50% in Game 5 (292 of 587), and 24% in the major leagues (35 of 147); teams with four established players, in 4,736 of 5,770 series since July 2025 | `python -m pipeline.dry_pools` ([Methodology 5](docs/METHODOLOGY.md#5-whose-pool-runs-dry), [results](docs/dry-pools.json)) |
-| Teams leave it on the table | In Games 3 to 5 the other team bans 0.44 of that player's 2.47 remaining proven champions, and all of them 6% of the time | same |
+| Teams leave it on the table | In Games 3 to 5 the other team bans 0.44 of that player's 2.47 remaining proven champions, and all of them 6% of the time; between 3% and 8% under each of seven definitions of proven and established | same; `python -m pipeline.dry_pools --sensitivity` ([results](docs/dry-pools-sensitivity.json)) |
 | It goes with winning | When that player ends up off the proven champions, the other team wins 5.3 points more often in an even game (95% interval 0.5 to 10.2; 1,623 team-games; Elo and side controlled) | same |
+| The board predicts what teams play | Over 28,453 team-games of 5,549 Fearless series in every league, teams ran a plan the board scored more than five bans deep in 36% of games and one it scored closed in 12% (2.9 times, 95% interval 2.8 to 3.1); the share rises with every ban of depth, and in each of the eight plans the closed ones are played least | `python -m pipeline.board_check` ([Methodology 7](docs/METHODOLOGY.md#does-the-board-read-real-drafts), [results](docs/board-check.json)) |
 | Fearless closes plans, game by game | Plans of a team that need three or more bans to close: 7.2 of 8 in Game 1, 5.4 in Game 3, 2.6 in Game 5 (345 GRID series) | `python -m pipeline.plan_eval` ([Methodology 7](docs/METHODOLOGY.md#7-game-plans-what-fearless-really-burns)) |
 | Teams do half of it to themselves | A team's own earlier picks take 53% of the bans-to-close its plans lose (95% interval 51.9% to 54.1%, 277 series) | `python -m pipeline.plan_eval --self-burn` |
-| The suggested order beats playing the best plan first | Over all 380 matchups of the 20 GRID teams, its weakest game needs 3.6 bans to close on average, against 2.7; deeper in 252 matchups, shallower in 5. Measured in the board's own bans to close | `npm run check:burn` ([results](docs/burn-check.json)) |
+| The suggested order beats playing the best plan first | Over all 380 matchups of the 20 GRID teams, its weakest game needs 3.6 bans to close on average, against 2.7; deeper in 253 matchups, equal in 127, never shallower. Measured in the board's bans to close, which real drafts follow (row above) | `npm run check:burn` ([results](docs/burn-check.json)) |
 | The fewest bans to close one plan is exact | Equal to brute force on random problems: up to four bans with the shipped plans, up to three on 400 random coach-written plans and up to five on 300 more; Python and the browser agree on 300, closing set included | `pytest`, `npm test` |
 | Roaming and frontline carry from solo queue to the stage | Percentiles from ranked games against 2026 GRID games they never saw: mid roaming r = 0.40, support roaming 0.43, share of damage taken 0.48 to 0.73 by role | `python -m pipeline.plan_eval` |
 | The forecast beats league meta | The real pick is in the top five for 43.3% of 1,620 decisions (95% interval 40.8% to 45.5%) against 21.6% for league meta, on 55 series played after each pack was built | `npm run check:simulation` with the GRID clone ([Data](docs/DATA.md)) |
 | Python and the browser are one model | Same ranking and probabilities to nine decimals on all 100 showcase decisions | `npm test` |
+| A live load is the official record | Loaded from Leaguepedia, the showcase series has GRID's 100 draft actions, sides, first drafters and winners, and every player the stage games the pipeline counted for that day | `npm test` ([test](tests/unit/wiki.test.ts)) |
+| Fearless means hard Fearless | 98.8% of the 5,858 complete multi-game series since July 2025 never repeat a champion, and all 1,027 in the major leagues | `python -m pipeline.dry_pools` |
 
 Tests: 93 pipeline (pytest), 644 unit (vitest, with property-based tests of the Fearless rules, the burn order, the ban search, shared preps and the library merge) and 35 browser (Playwright with axe: the call, both boards, the what-if, the tour, a new series against a library team, pool and plan editors, a share link opened in a second browser, keyboard control, practice drafting, a one-page print check and an offline reload). CI runs them against the production build and again against the Docker image.
 

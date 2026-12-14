@@ -143,6 +143,9 @@ describe('reading the rows', () => {
     expect(matchOf(row({ Team1Score: '3', Team2Score: '1', Winner: '1' }), NOW)?.state).toBe('played')
     expect(matchOf(row({ Team1Score: '1', Team2Score: '1' }), NOW)?.state).toBe('live')
     expect(matchOf(row({}), NOW)?.state).toBe('coming')
+    expect(matchOf(row({ 'DateTime UTC': '2026-12-13 20:00:00' }), NOW)?.state).toBe('live')
+    expect(matchOf(row({ 'DateTime UTC': '2026-11-02 20:00:00' }), NOW)).toBeNull()
+    expect(matchOf(row({ 'DateTime UTC': '2026-11-02 20:00:00', Team1Score: '1', Team2Score: '0' }), NOW)?.state).toBe('live')
     expect(matchOf(row({ BestOf: '1' }), NOW)).toBeNull()
   })
 

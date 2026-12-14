@@ -148,7 +148,8 @@ export function PlansView(props: Props) {
           <span><i className="t-phase" />{BAN_PHASE}: one ban phase</span>
           <span><i className="t-closed" />× nothing proven left</span>
           <span><i className="ran-dot" />their real draft ran it</span>
-          <span className="legend-note">Games ahead show where each row usually stands by then, over 400 simulated finishes of the series. Plans you filed show the number in your burn order. Arrow keys move, F files a plan.</span>
+          <span><i className="t-usual" />games ahead: where the row usually stands by then, over 400 simulated finishes</span>
+          <span className="legend-note">Plans you filed show the number in your burn order. Arrow keys move, F files a plan.</span>
         </p>
       </section>
 

@@ -9,7 +9,7 @@ flowchart TB
     pools --> pack
   end
   subgraph app["In the browser"]
-    pack --> merge["src/core/library.ts<br/>proven pools, any team, staff edits"]
+    pack --> merge["src/core/library.ts · wiki.ts<br/>proven pools, any team, staff edits;<br/>any series read live from Leaguepedia"]
     merge --> count["src/core/players.ts · plans.ts<br/>champions left, exact bans to close"]
     merge --> worker["Four Web Workers · outlook.ts<br/>forecast, 400 simulated finishes"]
     worker --> burn["src/core/burn.ts<br/>the burn order"]

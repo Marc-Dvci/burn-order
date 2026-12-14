@@ -8,6 +8,7 @@ Burn Order answers six questions a coaching staff asks before and during a Fearl
 4. At this slot of the draft, what should we ban or take?
 5. What does this opponent repeat in the draft?
 6. How does their draft change in Games 3 to 5, when the champions played earlier are gone for both teams?
+7. Where does this series stand right now, for any two teams in any league?
 
 Every number comes from code over GRID's official match feeds, Leaguepedia's scoreboards and ranked games. There is no language model in the product.
 
@@ -91,7 +92,8 @@ with league meta and calibrated (below).
 
 ### Calibration on held-out series
 
-`tests/eval/simulation.eval.ts` runs the browser code on 55 series from 1 May 2026, each with the
+`tests/eval/simulation.eval.ts` runs the browser code on 55 series from 1 May 2026 (the 58 above less the
+three with a game whose draft GRID records only in part, since the check replays every game), each with the
 latest monthly pack built before it started. At slots 1, 7, 13 and 17 of every game it simulates the
 rest of the series 400 times, the number the app uses, and records for every team and legal champion
 the simulated share, two priors and what the team then picked
@@ -198,9 +200,12 @@ the series with 8 proven champions and has 7, 5, 3 and 1 left when Games 2 to 5 
 ### How often it happens, and what it is worth
 
 `python -m pipeline.dry_pools` measures this on every complete Fearless series on Leaguepedia since July 2025,
-all leagues: 5,770 series in which no champion is picked twice. It reads established players only (15 or
-more stage games in the role and five or more proven champions before the series), in the 4,736 series where a team
-has at least four of them, and takes the thinnest player of each team when the draft starts (`docs/dry-pools.json`).
+all leagues: 5,770 series in which no champion is picked twice. That is the format the leagues play: of the
+5,858 complete multi-game series since July 2025, 98.8% never repeat a champion, and all 1,027 in the major
+leagues do so (`formats` in the results). It reads established players only (15 or more stage games in the role
+and five or more proven champions before the series), in the 4,736 series where a team has at least four of them,
+and takes the thinnest player of each team when the draft starts (`docs/dry-pools.json`). A team-game counts when
+four of the five players who play it are established, so a substitution can add one from one game to the next.
 
 | Teams with a player on three proven champions or fewer | Game 1 | Game 2 | Game 3 | Game 4 | Game 5 |
 |---|---|---|---|---|---|
@@ -209,7 +214,11 @@ has at least four of them, and takes the thinnest player of each team when the d
 
 In Games 3 to 5 such a player has 2.47 proven champions left on average; the other team bans
 0.44 of them, and bans them all 6% of the time. In the major leagues it bans them all 5% of
-the time (126 team-games): pools there are deeper, and the opening is just as rarely taken.
+the time (126 team-games): pools there are deeper, and the opening is just as rarely taken. The share
+of thin players moves with the definition, as it must; the share whose last champions all get banned stays
+between 3% and 8% under each of seven definitions (one, two or three stage games to be proven; 10, 15 or 25
+games and four, five or six proven champions to be established), all in `docs/dry-pools-sensitivity.json`
+(`python -m pipeline.dry_pools --sensitivity`).
 
 Does it matter? For these team-games in Games 2 to 5 (1,623, from 942 series), the player ends up on a
 champion that is not proven 59% of the time. A logistic regression of the other team's win on the Elo
@@ -313,6 +322,24 @@ Games that reach Game 5 are not a random sample of series, so the table describe
 teams, not a causal effect of game number. Counting every champion with a single stage game instead, the plans
 needing three or more bans go from 7.7 of 8 in Game 1 to 5.4 in Game 5 (`everyStagePick` in the same file).
 
+### Does the board read real drafts?
+
+`python -m pipeline.board_check` sets the board up for every team-game of every Fearless series on Leaguepedia
+since July 2025, in every league, exactly as the app does when a draft starts: each player's proven pool as of the
+series date, less the champions earlier games burned. It then asks two questions of the real drafts
+([board-check.json](board-check.json); 28,453 team-games of 5,549 series, 227,624 plans).
+
+| Bans to close when the draft starts | Closed | 1 | 2 | 3 | 4 | 5 | More than 5 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Share of drafts that ran the plan | 12% | 21% | 24% | 26% | 28% | 29% | 36% |
+| Plans | 14,525 | 31,905 | 39,002 | 39,471 | 32,826 | 25,022 | 44,873 |
+
+A plan the board scores more than five bans deep is run 2.9 times as often as one it scores closed (95% interval
+2.8 to 3.1, resampling series), the share rises with every ban of depth, and in each of the eight plans the closed
+ones are the least played. Second, for plans one to five bans deep: when the other team's bans and picks of that
+game left no proven draft, the team ran the plan in 20% of games; when a proven draft survived, in 26% (gap 5.6
+points, 4.9 to 6.4). The board's numbers describe what teams can play, and the drafts follow them.
+
 ## 8. The burn order
 
 Under hard Fearless a team's own picks burn too: the five champions that execute Game 2's plan are
@@ -353,17 +380,17 @@ simulated finishes, each order played forward by the same `burnOrder` (`docs/bur
 
 | 380 matchups | Weakest game: mean bans to close | Total over five games | Games one or two bans close | Median drafts left in the weakest game |
 |---|---|---|---|---|
-| Suggested (each plan once) | **3.6** | 24.1 | 0.41 | 4,080 |
+| Suggested (each plan once) | **3.6** | 24.2 | 0.40 | 4,080 |
 | Best plan now: each game files the deepest plan left | 2.7 | 22.4 | 0.62 | 2,754 |
 | One plan: the deepest in Game 1, every game | 2.7 | 22.6 | 0.84 | 2,576 |
 | Random order of five different plans (mean of five) | 1.9 | 18.5 | 1.25 | 3,073 |
 
-Matchup by matchup, the suggested order's weakest game is deeper than "best plan now" in 252, equal
-in 123 and shallower in 5; against "one plan" (which may repeat a plan) deeper in 213, equal in 130
-and shallower in 37. Spending the best plan first is what a staff does without the tool, and it
-leaves the deciding games thinnest. The measure is the board's own (bans to close with the orders' drafts
-and the likely burns counted), so this shows the search does what it claims; it is not a check against
-match results.
+Matchup by matchup, the suggested order's weakest game is deeper than "best plan now" in 253, equal
+in 127 and never shallower: the search always weighs that order too, played forward the same way. Against
+"one plan" (which may repeat a plan) it is deeper in 218, equal in 125 and shallower in 37. Spending the best
+plan first is what a staff does without the tool, and it leaves the deciding games thinnest. The measure is
+the board's bans to close, with the orders' drafts and the likely burns counted; real drafts follow those
+numbers (section 7: teams run a plan more than five bans deep 2.9 times as often as a closed one).
 
 ### Who burns a team's plans
 
@@ -397,3 +424,23 @@ drop a champion a player will not play, add one being practised. The plans are e
 measured plan, or write one from champion classes and measured traits; the editor shows how many
 champions in the team's pools meet each need as it is written. Every edit flows into the board, the
 burn order, the forecast's pool features and the Brief.
+
+## 10. Live from Leaguepedia
+
+`src/core/wiki.ts` reads Leaguepedia's public Cargo API from the browser, with no server of ours in between. A
+team's Bo3 and Bo5 matches come from the match schedule: played, live (a score but no winner) and coming. A
+played or live series loads in two requests. The first joins the match's scoreboards to the pick-and-ban table:
+every player-game with its champion and role, each game's blue side (the scoreboard's Team1), the team that drafted
+first (the pick-and-ban table's Team1, which differs under 2026's First Selection), the winner, the patch and the
+20 actions in order. The second asks Leaguepedia to count, per player, role and champion, the ten players' stage
+games in the 365 days before the series began: the pools of section 7 by the league library's rule (`championPool`,
+the twin of `champion_pool` in `pipeline/library.py`). A coming match reads each team's latest line-up and its
+pools as of the day, also in two requests. Answers are reused for ten minutes, and a request Leaguepedia refuses
+for load waits 2, 5, 10, 20 then 30 seconds before the next try.
+
+The loaded series becomes a record in the showcase's shape, so every view replays it the same way: the game tabs,
+"Play the real ban", the boards as of each game. A finished series opens before its last game; a live one opens on
+the game about to be drafted, with the games so far burned. `tests/unit/wiki.test.ts` loads the showcase series
+from Leaguepedia's recorded answers and requires GRID's official record: all 100 draft actions with their teams,
+the sides, the first drafters and the winners of the five games, and for every player each pool count the data
+pipeline computed for the same day.
