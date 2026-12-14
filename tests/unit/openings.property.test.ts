@@ -1,19 +1,14 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { Drafts } from '../../src/core/drafts'
 import { openingsIn, type Opening } from '../../src/core/openings'
 import { ROLES, type Role } from '../../src/core/pack'
+import { dayMs, encode, sides, type Game, type Side } from './draftfile'
 
 const seed = 20261214
-const dayMs = 86_400_000
-const epoch = '2024-01-01'
 const seriesDay = '2026-01-01'
 const page = 'Test/League'
 const match = `${page}_Final`
-const sides = ['blue', 'red'] as const
 type SideName = typeof sides[number]
-type Side = { team: string; players: string[]; picks: string[]; bans: (string | null)[] }
-type Game = { day: string; match: string; number: number; blue: Side; red: Side; blueFirst: boolean; blueWon: boolean; ordered: boolean }
 type Options = { substitute: boolean; swap: boolean; reverse: boolean; blueFirst: boolean; blueWon: boolean; ordered: boolean; burnRest: boolean; history: 'full' | 'fourteen' | 'fourProven' }
 
 const pool = (side: number, role: number, champion: number) => `C${side}${role}${champion}`
@@ -21,40 +16,6 @@ const player = (side: number, role: number) => `Player${side}${role}`
 const date = (offset: number) => new Date(Date.parse(`${seriesDay}T00:00:00Z`) + offset * dayMs).toISOString().slice(0, 10)
 const key = (name: string) => name.split(' (')[0].trim().toLowerCase()
 const name = (link: string) => link.split(' (')[0].trim()
-
-// The encoder writes the same dictionaries and little-endian columns as pipeline/drafts.py's pack.
-function encode(games: Game[]): Drafts {
-  const champions = [...new Set(games.flatMap(g => sides.flatMap(s => [...g[s].picks, ...g[s].bans.filter((c): c is string => c !== null)])))].sort()
-  const teams = [...new Set(games.flatMap(g => sides.map(s => g[s].team)))]
-  const players = [...new Set(games.flatMap(g => sides.flatMap(s => g[s].players)))]
-  const matches = [...new Set(games.map(g => `=${g.match}`))]
-  const header = new TextEncoder().encode(JSON.stringify({ asOf: '2026-01-02', epoch, source: 'test', games: games.length, champions, teams, players, pages: [page], leagues: [['Test', '', '']], patches: ['1'], matches }))
-  const wide: number[][] = [
-    games.map(g => (Date.parse(`${g.day}T00:00:00Z`) - Date.parse(`${epoch}T00:00:00Z`)) / dayMs),
-    games.map(() => 0), games.map(g => matches.indexOf(`=${g.match}`)),
-    ...sides.map(s => games.map(g => teams.indexOf(g[s].team))),
-    ...sides.flatMap(s => ROLES.map((_, r) => games.map(g => players.indexOf(g[s].players[r])))),
-  ]
-  const drafter = (g: Game, first: boolean) => g[g.blueFirst === first ? 'blue' : 'red']
-  const narrow: number[][] = [
-    games.map(g => g.number), games.map(() => 0),
-    games.map(g => Number(g.blueFirst) | (Number(g.blueWon) << 1) | (Number(g.ordered) << 2)),
-    ...[true, false].flatMap(first => ROLES.map((_, i) => games.map(g => {
-      const ban = drafter(g, first).bans[i]
-      return ban === null ? 255 : champions.indexOf(ban)
-    }))),
-    ...[true, false].flatMap(first => ROLES.map((_, i) => games.map(g => champions.indexOf(drafter(g, first).picks[g.ordered ? 4 - i : i])))),
-    ...[true, false].map(() => games.map(g => g.ordered ? 119 : 0)),
-  ]
-  const bytes = new Uint8Array(4 + header.length + games.length * (wide.length * 2 + narrow.length))
-  const view = new DataView(bytes.buffer)
-  view.setUint32(0, header.length, true)
-  bytes.set(header, 4)
-  let at = 4 + header.length
-  for (const column of wide) for (const value of column) { view.setUint16(at, value, true); at += 2 }
-  for (const column of narrow) for (const value of column) bytes[at++] = value
-  return new Drafts(bytes)
-}
 
 function scenario(options: Options): Game[] {
   const lineup = (s: number) => ROLES.map((_, r) => `${player(s, r)} (History)`)
@@ -171,6 +132,58 @@ const read = (games: Game[]) => {
 }
 const defaults: Options = { substitute: false, swap: false, reverse: false, blueFirst: true, blueWon: true, ordered: true, burnRest: true, history: 'full' }
 const options = fc.record({ substitute: fc.boolean(), swap: fc.boolean(), reverse: fc.boolean(), blueFirst: fc.boolean(), blueWon: fc.boolean(), ordered: fc.boolean(), burnRest: fc.boolean(), history: fc.constantFrom('full' as const, 'fourteen' as const, 'fourProven' as const) })
+
+describe('synthetic draft file', () => {
+  it('round-trips pages, patches, metadata, and a reversed team dictionary', () => {
+    const [first, second, third] = scenario(defaults)
+    const games = [
+      { ...first, page: 'LCK/Spring', patch: '15.1' },
+      { ...second, page: 'LEC/Winter', patch: '15.2' },
+      { ...third, page: 'LCK/Spring', patch: '15.1', league: 'League Korea', region: 'Korea', level: 'Primary' },
+    ]
+    const normal = encode(games)
+    const reversed = encode(games, { reverseTeams: true })
+    expect(reversed.teams).toEqual([...normal.teams].reverse())
+    expect(normal.pages).toEqual(['LCK/Spring', 'LEC/Winter'])
+    expect(normal.leagues).toEqual([['League Korea', 'Korea', 'Primary'], ['LEC', '', '']])
+    expect(games.map((_, i) => normal.game(i))).toEqual(games.map((_, i) => reversed.game(i)))
+    expect(games.map((_, i) => [normal.page(i), normal.game(i).patch, normal.match(i)])).toEqual(games.map(g => [g.page, g.patch, g.match]))
+    expect(encode([]).size).toBe(0)
+  })
+
+  it('round-trips any role order independently on each side', () => {
+    const permutation = fc.shuffledSubarray([0, 1, 2, 3, 4], { minLength: 5, maxLength: 5 })
+    fc.assert(fc.property(permutation, permutation, fc.boolean(), fc.boolean(), (blueOrder, redOrder, blueFirst, ordered) => {
+      const base = scenario(defaults)[0]
+      const game = { ...base, blueFirst, ordered, blue: { ...base.blue, order: blueOrder }, red: { ...base.red, order: redOrder } }
+      const drafts = encode([game])
+      const decoded = drafts.game(0)
+      for (const side of sides) {
+        expect(decoded[side].picks).toEqual(game[side].order.map(i => game[side].picks[i]))
+        expect(ROLES.map(r => decoded[side].champions[r])).toEqual(game[side].picks)
+        expect(decoded[side].bans).toEqual(game[side].bans)
+      }
+    }), { seed, numRuns: 120 })
+  })
+
+  it('defaults ordered picks to reverse role order and unordered picks to role order', () => {
+    const base = scenario(defaults)[0]
+    for (const ordered of [true, false]) {
+      const decoded = encode([{ ...base, ordered }]).game(0)
+      for (const side of sides) {
+        expect(decoded[side].picks).toEqual(ordered ? [...base[side].picks].reverse() : base[side].picks)
+        expect(ROLES.map(r => decoded[side].champions[r])).toEqual(base[side].picks)
+      }
+    }
+  })
+
+  it('rejects invalid role permutations', () => {
+    const game = scenario(defaults)[0]
+    for (const order of [[0, 1, 2, 3], [0, 1, 2, 3, 3], [0, 1, 2, 3, 5], Array(5)]) {
+      expect(() => encode([{ ...game, blue: { ...game.blue, order } }])).toThrow('Invalid role order')
+    }
+  })
+})
 
 describe('opening properties', () => {
   it('matches a direct history scan on synthetic files', () => {

@@ -274,6 +274,8 @@ const plain = (name: string) => name.split(' (')[0].toLowerCase()
 /** The Leaguepedia team a GRID team is: the same name, with or without a title sponsor ("Cloud9 Kia" is "Cloud9"). */
 export function twinOf(name: string, teams: readonly string[]): string | null {
   const mine = plain(name)
-  return teams.find(t => t.toLowerCase() === mine) ?? teams.find(t => plain(t) === mine)
-    ?? teams.filter(t => mine.startsWith(`${plain(t)} `)).sort((a, b) => b.length - a.length)[0] ?? null
+  const sorted = [...teams].sort(byCode)
+  return teams.find(t => t === name) ?? sorted.find(t => t.toLowerCase() === name.toLowerCase())
+    ?? sorted.find(t => t.toLowerCase() === mine) ?? sorted.find(t => plain(t) === mine)
+    ?? sorted.filter(t => mine.startsWith(`${plain(t)} `)).sort((a, b) => plain(b).length - plain(a).length || byCode(a, b))[0] ?? null
 }

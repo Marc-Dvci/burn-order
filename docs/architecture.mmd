@@ -1,23 +1,33 @@
 flowchart TB
   subgraph build["Data build in Python"]
-    grid["GRID starter clone<br/>746 series feeds"] --> reader["pipeline/grid.py<br/>drafts, positions every 5 s, kills, objectives"]
-    reader --> model["pipeline/forecast.py<br/>conditional logit over legal champions"]
-    riot["Riot API ranked games<br/>69,619 with timelines"] --> traits["pipeline/traits.py<br/>percentile per champion, role, behaviour"]
-    lp["Leaguepedia scoreboards<br/>86 leagues"] --> pools["pipeline/pools.py · library.py<br/>player pools, 512 teams"]
-    model --> pack["pack.json · traits.json · library.json<br/>counts, rates, weights, pools: aggregates only"]
-    traits --> pack
-    pools --> pack
+    grid["GRID feeds, 746 series<br/>grid.py · forecast.py"]
+    riot["69,619 ranked games<br/>traits.py"]
+    lp["26,823 pro games<br/>drafts.py · asof.py"]
   end
-  subgraph app["In the browser"]
-    pack --> merge["src/core/library.ts · wiki.ts<br/>proven pools, any team, staff edits;<br/>any series read live from Leaguepedia"]
-    merge --> count["src/core/players.ts · plans.ts<br/>champions left, exact bans to close"]
-    merge --> worker["Four Web Workers · outlook.ts<br/>forecast, 400 simulated finishes"]
-    worker --> burn["src/core/burn.ts<br/>the burn order"]
-    count --> burn
-    count --> bans["src/core/openers.ts · moves.ts<br/>bans that hurt most, best action"]
-    worker --> bans
-    burn --> answer["src/core/call.ts<br/>what to ban, what to play"]
-    bans --> answer
-    answer --> views["Plan · Draft · Scout · Brief"]
-    views --> prep["Saved in the browser, share links, files"]
+  subgraph app["In the browser, src/core"]
+    pack["pack.json<br/>the showcase, as of<br/>its morning"]
+    traits["traits.json<br/>plans.json"]
+    drafts["drafts.bin, 1 MB<br/>every pro draft"]
+    asof["asof.ts · report.ts<br/>any team, any day"]
+    openings["openings.ts<br/>who ran dry, and when"]
+    count["players.ts · plans.ts<br/>champions left,<br/>exact bans to close"]
+    worker["outlook.ts, four workers<br/>forecast, 400 finishes"]
+    search["burn.ts · openers.ts · moves.ts<br/>the burn order, the bans, the next action"]
+    answer["call.ts<br/>what to ban, what to play, what it costs"]
+    views["Plan · Draft · Scout · Brief"]
   end
+  grid --> pack
+  riot --> traits
+  lp --> drafts
+  drafts --> asof
+  drafts --> openings
+  pack --> worker
+  traits --> count
+  asof --> count
+  asof --> worker
+  pack --> count
+  count --> search
+  worker --> search
+  search --> answer
+  answer --> views
+  openings --> views

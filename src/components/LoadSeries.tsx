@@ -137,7 +137,7 @@ export function LoadSeries({ open, options, drafts, failed, initial, today, onLo
                 return (
                   <li key={m.id}>
                     <button type="button" className={`load-match ${working ? 'is-working' : ''}`} disabled={!!busy} onClick={() => void run(m)}
-                      aria-label={`${m.state === 'coming' ? 'Prepare' : 'Load'} ${m.teams[0]} vs ${m.teams[1]}, ${m.event}, ${longDate(m.start.slice(0, 10))}`}>
+                      aria-label={`${m.state === 'coming' ? 'Prepare' : 'Load'} ${name} vs ${m.teams[1 - mine]}, ${m.event}, ${longDate(m.start.slice(0, 10))}`}>
                       <span className="load-when">{shortDate(m.start.slice(0, 10))}</span>
                       <span className="load-vs"><b>vs {other}</b>{m.state !== 'coming' && <span className="load-score">{m.score[mine]}–{m.score[1 - mine]}</span>}</span>
                       <span className="load-event">{m.event}{m.round ? ` · ${m.round}` : ''} · Bo{m.bestOf}{thin.has(m.id) && <span className="load-thin"> · {thin.get(m.id)!.player} ran dry by Game {thin.get(m.id)!.game}</span>}</span>

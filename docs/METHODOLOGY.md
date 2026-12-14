@@ -122,7 +122,7 @@ with league meta and calibrated (below).
   checked below).
 - **Ban it at slot n** when the next ban of ours comes after a pick, and **Expect it** when we have no ban left in this game.
 
-### Calibration on held-out series
+### Calibration on GRID's held-out series
 
 `tests/eval/simulation.eval.ts` runs the browser code on 55 series from 1 May 2026 (the 58 above less the
 three with a game whose draft GRID records only in part, since the check replays every game), each with the
@@ -201,7 +201,50 @@ The same file scores every single draft action of all 55 series with the browser
 
 Intervals resample the 55 series (38 for Games 3 to 5) 2,000 times.
 
-@@CALIBRATION@@
+### The same check for every league
+
+For every series but the showcase, the app simulates with the forecast of section 2, rebuilt as of the series' morning, and has its own
+calibration. `npm run check:asof` (`tests/eval/asof.eval.ts`) runs the browser code on 600 Fearless series drawn with a fixed seed from
+the file the repository ships, so anyone can repeat it: 200 from July and August 2026 fit the calibration, and 400 from
+September to 9 December (1,201 games) check it ([simulation-check-asof.json](simulation-check-asof.json)). The forecast's weights
+were fitted on series before July.
+
+| Check set, 400 series | Pairs | Log loss: league meta | Scouting sheet | Simulation | Shown |
+|---|---:|---:|---:|---:|---:|
+| Their picks later in this game | 1,468,728 | 0.0897 | 0.0884 | 0.0828 | 0.0828 |
+| Their picks before the series ends | 1,468,728 | 0.1772 | 0.1741 | 0.1677 | 0.1678 |
+| A team's picks in a later game: what taking a champion costs us | 1,326,962 | 0.1354 | 0.1338 | 0.1284 | 0.1285 |
+
+| Top five of a slot: share of the team's real picks they hold | League meta | Scouting sheet | Simulation | Shown | Shown minus meta, 95% interval |
+|---|---:|---:|---:|---:|---:|
+| Picks later in this game | 16.2% | 18.1% | 24.2% | 24.3% | +7.4 to +8.7 points |
+| Picks before the series ends | 12.4% | 14.0% | 15.9% | 15.8% | +2.8 to +3.9 points |
+| Picks in a later game | 10.0% | 11.1% | 13.0% | 12.8% | +2.2 to +3.5 points |
+
+Over this larger and wider set the simulation beats popularity and the scouting sheet at all three horizons, most for
+the game being drafted, and the chances shown are the ones that came true (ranges with 1,000 pairs or more):
+
+| Chance shown | Range | Pairs | Predicted | Observed |
+|---|---|---:|---:|---:|
+| this game | 0% to 2% | 1,066,434 | 0.4% | 0.3% |
+| this game | 2% to 5% | 170,835 | 3.3% | 3.2% |
+| this game | 5% to 10% | 136,869 | 7.2% | 7.4% |
+| this game | 10% to 20% | 83,401 | 13.5% | 14.0% |
+| this game | 20% to 35% | 10,971 | 23.7% | 23.2% |
+| before the series ends | 0% to 2% | 783,651 | 0.5% | 0.5% |
+| before the series ends | 2% to 5% | 199,558 | 3.3% | 3.3% |
+| before the series ends | 5% to 10% | 177,179 | 7.3% | 7.1% |
+| before the series ends | 10% to 20% | 180,124 | 14.3% | 14.0% |
+| before the series ends | 20% to 35% | 105,164 | 25.9% | 26.0% |
+| before the series ends | 35% to 50% | 21,880 | 40.0% | 37.7% |
+| before the series ends | 50% to 100% | 1,172 | 53.3% | 52.2% |
+| in a later game | 0% to 2% | 795,797 | 0.5% | 0.5% |
+| in a later game | 2% to 5% | 203,251 | 3.3% | 3.3% |
+| in a later game | 5% to 10% | 153,440 | 7.2% | 7.1% |
+| in a later game | 10% to 20% | 129,346 | 14.1% | 14.2% |
+| in a later game | 20% to 35% | 42,760 | 24.7% | 23.6% |
+| in a later game | 35% to 50% | 2,331 | 39.0% | 36.1% |
+
 ## 4. The scouting report
 
 Scout opens on three answers, each with its counts: the ban and the pick a team repeats most, the plan or the champions that

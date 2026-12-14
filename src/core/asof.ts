@@ -138,8 +138,9 @@ export function basisFor(drafts: Drafts, day: string, teams: readonly LibraryTea
   const teamAt = new Map(drafts.teams.map((name, i) => [name, i]))
   const wanted = new Map<number, { id: string; games: number; rows: [Float64Array, Float64Array] }>()
   for (const t of known) {
-    const i = teamAt.get(wikiNameOf(t)!)
-    if (i !== undefined) wanted.set(i, { id: t.id, games: 0, rows: [new Float64Array(n), new Float64Array(n)] })
+    const name = wikiNameOf(t)!
+    const i = teamAt.get(name)
+    if (i !== undefined && (drafts.gamesOf(name)[0] ?? Infinity) < before) wanted.set(i, { id: t.id, games: 0, rows: [new Float64Array(n), new Float64Array(n)] })
   }
   const lastPage = new Map<number, number>()
   for (let g = 0; g < before; g++) if (drafts.ordered(g)) for (const t of [blue[g], red[g]]) if (wanted.has(t)) lastPage.set(t, page[g])

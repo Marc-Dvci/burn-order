@@ -112,10 +112,12 @@ export function loadPlayed(drafts: Drafts, match: string): Loaded | null {
  */
 export function merged(file: readonly WikiMatch[], live: readonly WikiMatch[]): WikiMatch[] {
   const total = (m: WikiMatch) => m.score[0] + m.score[1]
-  const held = new Map(file.map(m => [m.id, m]))
-  const fresh = live.filter(m => !held.has(m.id) || (m.state !== 'coming' && total(m) > total(held.get(m.id)!)))
-  const replaced = new Set(fresh.map(m => m.id))
-  return [...fresh, ...file.filter(m => !replaced.has(m.id))].sort((a, b) => (a.start < b.start ? 1 : a.start > b.start ? -1 : 0))
+  const held = new Map<string, WikiMatch>()
+  for (const match of [...file, ...live]) {
+    const previous = held.get(match.id)
+    if (!previous || total(match) > total(previous)) held.set(match.id, match)
+  }
+  return [...held.values()].sort((a, b) => (a.start < b.start ? 1 : a.start > b.start ? -1 : 0))
 }
 
 /** A team as the file last saw it, for a day after its last game. */

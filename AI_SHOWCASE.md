@@ -15,11 +15,13 @@ it went into the repository.
 | Qodana's findings in the plan code, and tests for the data readers | Junie CLI | 3.8 min | USD 0.28 | 26 findings fixed; pipeline coverage 82% to 91%; plan fixture and league library byte-identical |
 | The ban what-if: which three bans take most from a team's plans | Junie CLI, in its own Git worktree | 17.5 min | USD 1.77 | A new engine module with a brute-force oracle: 25 tests, 3 mutations caught; simplified by me afterwards against the same tests |
 | Properties and review of the Leaguepedia importer | Junie CLI | 5.5 min | USD 0.22 | 6 properties over 1,000 runs; 3 mutations caught; 10 review findings, 7 fixed by me with tests |
-| **Nine sessions** | | **97.5 min** | **USD 4.95** | |
+| The openings finder: every draft that started with a player one ban phase from empty | Junie CLI, in its own Git worktree | 8.0 min | USD 0.75 | A new core module equal to the Python study on all 1,623 openings; 12 tests, 330 property runs, 3 mutations caught |
+| Look-ahead audit of everything counted "as of a day" | Junie CLI, in its own Git worktree | 14.3 min | USD 1.05 | Properties over made-up draft files; 3 bugs found and fixed; 3 mutations caught |
+| **Eleven sessions** | | **119.8 min** | **USD 6.75** | |
 
 ## The setup
 
-- **PyCharm 2026.3** holds the project: the module in [`.idea/`](.idea), thirteen shared run configurations in
+- **PyCharm 2026.3** holds the project: the module in [`.idea/`](.idea), seventeen shared run configurations in
   [`.run/`](.run) and the [inspection profile](.idea/inspectionProfiles/BurnOrder.xml), which Qodana
   also runs in CI.
 - **Junie** 26.11.4, signed in with my JetBrains account on JetBrains AI Ultimate.
@@ -201,6 +203,42 @@ record id could be one a browser sorts as a number: all three are refused now. T
 coach sees: line-up ties are broken by game id, which within a match is the game number; the client may read one
 page past its row cap; and the matchup key joins two ids that never contain its separator.
 
+## Session 10: the openings finder
+
+The study behind the headline counts, in Python, every draft that started with an established player on three proven
+champions or fewer. I wanted a coach to read those drafts one by one, for any team, in the browser. I gave Junie the
+rule as the study has it, the types and function names to write, a time budget (a team's list while the coach
+waits, all of them in under three seconds) and the answer it had to reach: `tests/fixtures/openings.json`, the
+study's own 1,623 openings in 942 series, with the champions left, the ones banned, what the player picked and who won.
+
+Junie wrote [`src/core/openings.ts`](src/core/openings.ts) and two test files in its own Git worktree. Its list equals the
+study's on every row and every field. It also wrote an encoder that packs made-up games into the draft file's
+format, and compares the finder with a slow, direct reading of the rule on them: substitutes, players swapping
+roles, missing bans, drafts without an order, series that repeat a champion. Three mutations failed as they should;
+I added a fourth (a window one day short) and six tests turned red.
+
+Then I changed the question. A ban made after the player has picked takes nothing away, so "how many were banned"
+became "which were still open when the player's turn to pick came". I changed the study, the finder and Junie's slow
+reading separately, and the three agreed on the first run.
+
+Its review note pointed at two real faults of mine in the neighbouring modules: a report built for an earlier day
+could keep a season report from the data pack, and the comfort curve counted games of the series' own day. Both are fixed.
+
+## Session 11: an audit that looks for one mistake
+
+Every series in Burn Order is read as of its own morning: pools, habits, meta, strength and forecast count only games played
+before that day. One look ahead would make every figure of the page wrong and better-looking. I asked Junie to prove, on
+random draft files, that it never happens: the same answers when every later game is removed, and again when
+those games are replaced by others; tallies equal to a slow recount; decayed counts equal to their formula; ratings that only
+move points between teams and leagues; loaded series that replay to their recorded winners.
+
+[`tests/unit/asof.property.test.ts`](tests/unit/asof.property.test.ts) holds them, with the file encoder of session 10 moved to
+its own module. The first property found a leak: a team whose first game comes after the day was still listed among the
+teams known on it. The others found two faults in neighbouring code: a match present twice in a list stayed twice, and which
+Leaguepedia team a name matches could depend on the order of the list. Junie fixed the three with the smallest
+change each, and broke the code three ways (reading the day itself, dropping the one-year limit, taking the line-up of a later game):
+a property failed each time.
+
 ## PyCharm's inspector and Qodana
 
 PyCharm's command-line inspector ran the project's inspection profile (then named `Fogless`) over the Python pipeline. It found names shadowed
@@ -269,5 +307,22 @@ refusal; `keepLoaded` keeps at most `RECORDS_KEPT` records, the newest, every te
 team nothing uses, and never a typed team; a record survives a share link, and one damaged action or a short draft
 makes `asShared` drop it. Change no existing file and add no dependency. Then try three mutations and confirm a
 property fails for each, restore the code, and report anything wrong in the importer or the store without fixing it.
+
+**Session 10.** Build the openings finder in `src/core/openings.ts`: `openingsIn` (one series), `openingsOf` (a team's own and
+those across from it, newest first) and `allOpenings`. The rule, as the study has it: a hard Fearless series; a player is
+established in a role with 15 stage games and five champions played twice in the 365 days before the series; what is left is
+those champions less every earlier pick of the series by either team; a team-game counts with four established players, and
+its thinnest is an opening with three left or fewer. Tests: equal to `tests/fixtures/openings.json` on every row and field; the
+shares of `docs/dry-pools.json`; each opening in exactly one opposite list; on made-up draft files, equal to a direct, slow
+implementation of the rule. A team's list in well under 100 ms. Change no existing file. Then three mutations, and report
+anything wrong in the draft file's reader, the as-of memory or the report without fixing it.
+
+**Session 11.** Audit the code that counts every pro draft as of a day, and prove with property tests that it never looks ahead.
+Move the draft-file encoder to its own module. Properties: `basisFor`, `reportFor`, `playerAsOf`, `lineupAsOf` and `libraryFrom` give
+the same answer when every game of the day and later is removed, and when those games are replaced; the report's tallies equal
+a slow recount; the league, region, team and player counts equal their decay formula within 1e-9; ratings conserve points, and only a
+game between two leagues moves the leagues'; a loaded series replays to its recorded winners; `merged` keeps each match once, newest first;
+`twinOf` prefers an exact name whatever the order. When a property fails because the source is wrong, fix the source with the smallest change and
+keep the property. Then three mutations, and report anything else.
 
 </details>

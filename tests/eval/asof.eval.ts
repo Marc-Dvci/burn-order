@@ -12,7 +12,7 @@ import { it } from 'vitest'
 import { loadPlayed, playedSeries } from '../../src/core/archive'
 import { basisFor } from '../../src/core/asof'
 import { leagueMeta, teamHabit } from '../../src/core/calibration'
-import { Drafts, isFearless } from '../../src/core/drafts'
+import { Drafts, isFearless, regionOf } from '../../src/core/drafts'
 import { augment, PROVEN } from '../../src/core/library'
 import type { Pack } from '../../src/core/pack'
 import { fromShowcase, replay, unavailable, type SeriesState } from '../../src/core/series'
@@ -49,7 +49,7 @@ it('held-out check of the simulation for series of every league', async () => {
   for (const [series, { id, day, fit }] of held.entries()) {
     const { record, teams } = loadPlayed(drafts, id)!
     const pack = { ...augment(base, teams, {}, PROVEN, basisFor(drafts, day, teams)), showcase: record }
-    leagues.add(record.event.split(' ')[0])
+    leagues.add(regionOf(drafts.page(drafts.gamesOfMatch(id)[0])))
     games[fit ? 'fit' : 'check'] += record.games.length
     for (const game of record.games) {
       let state: SeriesState = fromShowcase(pack, game.number, 0)

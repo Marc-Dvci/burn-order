@@ -96,7 +96,7 @@ test('the scout report answers what repeats and what changes in Games 3 to 5', a
   await expect(page.locator('.tally li').first()).toContainText(/of \d+/)
   await page.getByRole('button', { name: 'Red side' }).click()
   await expect(page.locator('.rift figcaption')).toContainText('on red side')
-  await page.getByLabel('Team').selectOption({ label: 'Cloud9 Kia (you)' })
+  await page.getByRole('group', { name: 'Team' }).getByRole('button', { name: 'Cloud9 Kia (you)' }).click()
   await expect(page.locator('.scout-head .eyebrow')).toContainText('Self-scout')
   await noSeriousAxeViolations(page)
 })

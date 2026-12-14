@@ -41,7 +41,7 @@ test('a series since January 2025 opens with Leaguepedia down: drafts, pools, a 
   const dialog = await opened(page)
   await dialog.getByRole('combobox').fill('t1')
   await dialog.getByRole('option', { name: /^T1\s*LoL Champions Korea/ }).click()
-  const semifinal = dialog.getByRole('button', { name: /Bilibili Gaming, 2026 World Championship Main Event, 8 November 2026/ })
+  const semifinal = dialog.getByRole('button', { name: 'Load T1 vs Bilibili Gaming, 2026 World Championship Main Event, 8 November 2026' })
   await expect(semifinal).toContainText('1–3')
   await expect(dialog.getByRole('status')).toContainText('Leaguepedia could not be reached. Series played before 10 December 2026 are below.', { timeout: 15_000 })
   await noSeriousAxeViolations(page)
