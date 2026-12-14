@@ -2,11 +2,25 @@
 
 from __future__ import annotations
 
+import random
 from typing import Any
 
 import pytest
 
-from pipeline.board_check import OPEN, Cell, cells_of, closing_gap, interval, pool_before, rate, ratio, report
+from pipeline.board_check import (
+    OPEN,
+    SPLIT,
+    Cell,
+    Habits,
+    beyond_habit,
+    cells_of,
+    closing_gap,
+    interval,
+    pool_before,
+    rate,
+    ratio,
+    report,
+)
 from pipeline.dry_pools import fearless_series, formats, read_games, stage_history
 
 ROLES = ("Top", "Jungle", "Mid", "Bot", "Support")
@@ -93,6 +107,36 @@ def test_rates_ratios_and_the_closing_gap() -> None:
     assert r["closedByTheOtherTeam"]["n"] == 1
     assert r["teamGames"] == 4
     assert r["byPlan"]["p"]["closed"] == 0.0
+
+
+def test_a_team_s_habit_counts_its_year_before_the_day_and_leans_on_every_team_when_it_has_few_drafts() -> None:
+    players = history("A", ["Tank0", "Tank1"]) + history("B", ["Mage2", "Mage3", "Mage4"])
+    habits = Habits(read_games(players, []).values(), [PLAN], TRAITS)
+    # ten drafts on record, four with a tank: every team's rate is (4 + 1) / (10 + 4)
+    every = 5 / 14
+    assert habits.of("A", "2026-03-01", [PLAN])["tank-top"] == pytest.approx((4 + 5 * every) / 9)
+    assert habits.of("B", "2026-03-01", [PLAN])["tank-top"] == pytest.approx((0 + 5 * every) / 11)
+    assert habits.of("Nobody", "2026-03-01", [PLAN])["tank-top"] == pytest.approx(every)
+    # a game on the day itself is not known that morning
+    assert habits.of("A", "2026-01-02", [PLAN])["tank-top"] < habits.of("A", "2026-01-03", [PLAN])["tank-top"]
+
+
+@pytest.mark.parametrize("per_ban", [0.3, 0.0])
+def test_depth_is_credited_only_with_what_the_habit_does_not_say(per_ban: float) -> None:
+    rng, cells = random.Random(5), []
+    for i in range(6000):
+        habit, depth = rng.uniform(0.1, 0.6), rng.randint(0, OPEN)
+        odds = habit / (1 - habit) * 2.718281828 ** (per_ban * (depth - 3))
+        day = "2026-03-01" if i % 2 else SPLIT
+        cells.append(
+            Cell(f"m{i // 4}-{i % 2}", 1 + i % 5, "pq"[i % 3 == 0], depth, True, rng.random() < odds / (1 + odds), day, habit)
+        )
+    found = beyond_habit(cells, draws=20)
+    assert found["fitTeamGames"] == found["testTeamGames"] == 1500
+    if per_ban:
+        assert found["gainInterval"][0] > 0 and found["oddsPerBan"] == pytest.approx(2.718281828**per_ban, rel=0.15)
+    else:
+        assert found["gain"] < 0.001 and found["oddsPerBan"] == pytest.approx(1.0, abs=0.08)
 
 
 def test_formats_tell_hard_fearless_from_per_team_and_from_none() -> None:

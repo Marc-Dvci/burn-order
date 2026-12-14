@@ -436,9 +436,22 @@ series date, less the champions earlier games burned. It then asks two questions
 
 A plan the board scores more than five bans deep is run 2.9 times as often as one it scores closed (95% interval
 2.8 to 3.1, resampling series), the share rises with every ban of depth, and in each of the eight plans the closed
-ones are the least played. Second, for plans one to five bans deep: when the other team's bans and picks of that
+ones are the least played. For plans one to five bans deep: when the other team's bans and picks of that
 game left no proven draft, the team ran the plan in 20% of games; when a proven draft survived, in 26% (gap 5.6
-points, 4.9 to 6.4). The board's numbers describe what teams can play, and the drafts follow them.
+points, 4.9 to 6.4).
+
+A deep plan is often also one the team likes, so a third check asks what the board adds to habit. A logistic model of "the
+draft ran the plan" knows the plan, the phase of the series and how often the team's own drafts ran it over the year before
+(shrunk to every team's rate by five drafts). Fitted on 20,017 team-games before July 2026, it is scored on the 8,436 after,
+without and with the board's depth (`beyondHabit`):
+
+| 8,436 team-games from July 2026 | Log loss |
+|---|---:|
+| The plan and the team's habit | 0.5523 |
+| With the board's bans to close | 0.5504 (gain 0.0019, 95% interval 0.0015 to 0.0023) |
+
+At the same habit, each ban of depth multiplies the odds of seeing the plan by 1.044 (1.038 to 1.051): 1.24 times from one ban
+deep to more than five. So habit explains most of what a team plays, and the board adds what its pools still allow.
 
 ## 8. The burn order
 
@@ -490,7 +503,7 @@ in 127 and never shallower: the search always weighs that order too, played forw
 "one plan" (which may repeat a plan) it is deeper in 218, equal in 125 and shallower in 37. Spending the best
 plan first is what a staff does without the tool, and it leaves the deciding games thinnest. The measure is
 the board's bans to close, with the orders' drafts and the likely burns counted; real drafts follow those
-numbers (section 7: teams run a plan more than five bans deep 2.9 times as often as a closed one).
+numbers (section 7).
 
 ### Who burns a team's plans
 

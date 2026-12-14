@@ -43,9 +43,9 @@
   ]
  },
  "closedByTheOtherTeam": {
-  "n": 13253,
+  "n": 13267,
   "ran": 0.203,
-  "keptOpen": 154973,
+  "keptOpen": 154959,
   "ranWhenKeptOpen": 0.259,
   "gap": 0.056,
   "gapInterval": [
@@ -102,5 +102,23 @@
    "3-4": 0.453,
    "5+": 0.533
   }
+ },
+ "beyondHabit": {
+  "fitBefore": "2026-07-01",
+  "fitTeamGames": 20017,
+  "testTeamGames": 8436,
+  "logLossHabit": 0.5523,
+  "logLossHabitAndDepth": 0.5504,
+  "gain": 0.0019,
+  "gainInterval": [
+   0.0015,
+   0.0023
+  ],
+  "oddsPerBan": 1.044,
+  "oddsPerBanInterval": [
+   1.038,
+   1.051
+  ],
+  "oddsSixAgainstOne": 1.24
  }
 }
