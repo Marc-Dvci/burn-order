@@ -4,7 +4,7 @@
 [![Qodana](https://github.com/Marc-Dvci/burn-order/actions/workflows/qodana.yml/badge.svg)](https://github.com/Marc-Dvci/burn-order/actions/workflows/qodana.yml)
 [![CodeQL](https://github.com/Marc-Dvci/burn-order/actions/workflows/codeql.yml/badge.svg)](https://github.com/Marc-Dvci/burn-order/actions/workflows/codeql.yml)
 [![Live demo](https://img.shields.io/badge/live%20demo-marc--dvci.github.io%2Fburn--order-4cc3ff)](https://marc-dvci.github.io/burn-order/)
-![Tests](https://img.shields.io/badge/tests-803%20passing-2ea043)
+![Tests](https://img.shields.io/badge/tests-871%20passing-2ea043)
 ![Game 5](https://img.shields.io/badge/an%20established%20player%20on%203%20proven%20champions%20by%20Game%205-50%25%20of%20teams-ff8a4c)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
@@ -151,7 +151,7 @@ PyCharm carries the project's run configurations and inspection profile, Junie w
 | A loaded series is the official record | Loaded from the draft file or live from Leaguepedia, the showcase series has GRID's 100 draft actions, sides, first drafters and winners, and every player the stage games the pipeline counted for that day | `npm test` ([test](tests/unit/wiki.test.ts)) |
 | Fearless means hard Fearless | 98.8% of the 5,858 complete multi-game series since July 2025 never repeat a champion, and all 1,027 in the major leagues | `python -m pipeline.dry_pools` |
 
-Tests: 97 pipeline (pytest), 669 unit (vitest, with property-based tests of the Fearless rules, the burn order, the ban search, shared preps, the library merge and the Leaguepedia importer) and 37 browser (Playwright with axe: the call, both boards, the what-if, the tour, a new series against a library team, a series loaded from Leaguepedia, pool and plan editors, a share link opened in a second browser, keyboard control, practice drafting, a one-page print check and an offline reload). CI runs them against the production build and again against the Docker image.
+Tests: 114 pipeline (pytest), 718 unit (vitest, with property-based tests of the Fearless rules, the burn order, the ban search, the openings, the look-ahead audit, shared preps, the library merge and the Leaguepedia importer) and 39 browser (Playwright with axe: the call, both boards, the what-if, the tour, Cloud9's 17 openings, a report on any team, a new series against a library team, a series loaded with Leaguepedia down and one read live from it, pool and plan editors, a share link opened in a second browser, keyboard control, practice drafting, a one-page print check and an offline reload). CI runs them against the production build and again against the Docker image.
 
 The showcase's draft data, positions and results are GRID's official records; every other series is Leaguepedia's record of real pro games.
 
