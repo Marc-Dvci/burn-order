@@ -145,7 +145,8 @@ def read_games(players: Iterable[Row], scoreboards: Iterable[Row], drafts: Itera
             if known and made is not None:
                 picks = [c for c in drafted[slot_of[n] or "1"] if c]
                 bans = [champion(made.get(f"Team{slot_of[n]}Ban{i}")) for i in range(1, 6)]
-            built[n] = Side(team, [sides[n][role][0] for role in ROLES], champions[n], bans, picks)
+            played: list[str] = [c for c in picks if c]
+            built[n] = Side(team, [sides[n][role][0] for role in ROLES], champions[n], bans, played)
         when = g["DateTime UTC"]
         out.append(
             DraftGame(
@@ -179,8 +180,8 @@ def index(values: Iterable[str]) -> tuple[list[str], dict[str, int]]:
     count: dict[str, int] = defaultdict(int)
     for v in values:
         count[v] += 1
-    ordered = sorted(count, key=lambda v: (-count[v], v))
-    return ordered, {v: i for i, v in enumerate(ordered)}
+    ordered = sorted(count, key=lambda name: (-count[name], name))
+    return ordered, {name: i for i, name in enumerate(ordered)}
 
 
 def suffix(game: DraftGame) -> str:

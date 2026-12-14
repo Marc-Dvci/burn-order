@@ -66,8 +66,8 @@ class Strength:
 
     def home(self, team: str) -> str:
         """The league where the team has played most games so far, the name breaking ties."""
-        played = self.games.get(team)
-        return min(played, key=lambda k: (-played[k], k)) if played else ""
+        played = dict(self.games[team]) if team in self.games else {}
+        return min(played, key=lambda k: (-played[k], k), default="")
 
     def of(self, team: str) -> float:
         return self.league[self.home(team)] + self.team[team]
@@ -170,14 +170,14 @@ class Row:
 class AsOf:
     """The memory read on one day, for the two teams of one series."""
 
-    def __init__(self, memory: Memory, day: str, lineups: Mapping[str, Sequence[str]]) -> None:
+    def __init__(self, memory: Memory, day: str, players_of: Mapping[str, Sequence[str]]) -> None:
         self.m = memory
         kl, kt, kp = (1 / Memory.weight(day, k) for k in ("league", "team", "player"))
         self.games = max(memory.games * kl, 1.0)
         self.one, self.together, self.against = memory.one * kt, memory.together * kt, memory.against * kt
         seen = memory.roles.sum(axis=1, keepdims=True)
         self.share: Vector = np.where(seen > 0, memory.roles / np.maximum(seen, 1), 0.0)
-        self.priors = {
+        self.priors: dict[str, dict[str, float]] = {
             c: {ROLES[r]: float(self.share[i, r]) for r in range(5) if self.share[i, r] > 0}
             for i, c in enumerate(memory.champions)
             if seen[i, 0] > 0
@@ -186,7 +186,7 @@ class AsOf:
         self.base: dict[tuple[str, int, int], Vector] = {}
         self.pools: dict[str, Vector] = {}
         league = memory.league * kl
-        for team, players in lineups.items():
+        for team, players in players_of.items():
             region = memory.region.get(memory.region_of.get(team, ""))
             own = memory.team.get(team)
             for q in (0, 1):
@@ -237,7 +237,7 @@ class AsOf:
                     picks[side.team].append(name)
                 else:
                     series_bans[side.team][c] += 1
-            burned |= {self.m.at[c] for s in g.sides for c in s.champions}
+            burned |= {self.m.at[played] for s in g.sides for played in s.champions}
 
     def features(
         self, q: int, index: int, team: str, enemy: str, picks: Mapping[str, Sequence[str]], bans: Mapping[int, int], late: float
@@ -245,7 +245,7 @@ class AsOf:
         near, far = (team, enemy) if q == 0 else (enemy, team)
         open_now = np.array(open_roles(picks[near], self.priors))
         pool = np.log1p((self.pools[near] * open_now[:, None]).max(axis=0))
-        fit = np.log(0.05 + self.share @ open_now)
+        role_fit = np.log(0.05 + self.share @ open_now)
         own = np.zeros(len(self.m.champions))
         for c, times in bans.items():
             own[c] = times
@@ -255,7 +255,7 @@ class AsOf:
             [
                 self.base[team, q, 0 if index < 12 else 1].T,
                 pool,
-                fit,
+                role_fit,
                 self.flex if q == 0 else own,
                 late * pool,
                 lift(self.together, self.one, games2, mine),
@@ -269,7 +269,7 @@ def by_series(games: Iterable[DraftGame]) -> list[list[DraftGame]]:
     out: dict[str, list[DraftGame]] = defaultdict(list)
     for g in games:
         out[g.match].append(g)
-    series = [sorted(s, key=lambda g: g.number) for s in out.values()]
+    series = [sorted(s, key=lambda game: game.number) for s in out.values()]
     return sorted(series, key=lambda s: (s[0].when, s[0].match))
 
 
@@ -285,7 +285,10 @@ def is_fearless(series: Sequence[DraftGame]) -> bool:
 
 
 def lineups(g: DraftGame) -> dict[str, Sequence[str]]:
-    return {s.team: s.players for s in g.sides}
+    out: dict[str, Sequence[str]] = {}
+    for s in g.sides:
+        out[s.team] = s.players
+    return out
 
 
 def walk(games: Sequence[DraftGame], champions: Sequence[str]) -> Iterator[tuple[list[DraftGame], Memory, Strength]]:
@@ -386,7 +389,7 @@ def logistic(gaps: Sequence[float], wins: Sequence[float]) -> tuple[float, float
     def loss(p: Vector) -> tuple[float, Vector]:
         z = 1 / (1 + np.exp(-(p[0] + p[1] * x)))
         value = -np.mean(y * np.log(z + 1e-9) + (1 - y) * np.log(1 - z + 1e-9))
-        return float(value), np.array([np.mean(z - y), np.mean((z - y) * x)])
+        return float(value), np.array([float(np.mean(z - y)), float(np.mean((z - y) * x))], dtype=np.float64)
 
     a, b = minimize(loss, np.array([0.0, 1.0]), jac=True, method="L-BFGS-B").x
     return float(a), float(b)
