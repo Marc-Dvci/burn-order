@@ -71,16 +71,16 @@
   "provenLeft": 2.47,
   "banned": 0.44,
   "allBanned": 0.06,
-  "picked": 0.26,
-  "allTaken": 0.087
+  "orderKnown": 1173,
+  "openAtPick": 0.863
  },
  "games3to5MajorLeagues": {
   "teamGames": 126,
   "provenLeft": 2.56,
   "banned": 0.51,
   "allBanned": 0.048,
-  "picked": 0.33,
-  "allTaken": 0.087
+  "orderKnown": 120,
+  "openAtPick": 0.842
  },
  "offProvenPicks": {
   "teamGames": 1623,

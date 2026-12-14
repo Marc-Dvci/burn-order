@@ -6,9 +6,9 @@ import { allOpenings, closed, openingsOf, type Opening } from '../../src/core/op
 const bytes = readFileSync('public/data/drafts.bin')
 const python = JSON.parse(readFileSync('tests/fixtures/openings.json', 'utf8')) as unknown[][]
 const study = JSON.parse(readFileSync('docs/dry-pools.json', 'utf8')) as {
-  byGame: Record<string, { thin: number }>; games3to5: { teamGames: number; allBanned: number; allTaken: number }
+  byGame: Record<string, { thin: number }>; games3to5: { teamGames: number; allBanned: number; orderKnown: number; openAtPick: number }
 }
-const row = (o: Opening) => [o.match, o.game, o.team, o.role, playerKey(o.player), o.champions, o.taken, o.spent, o.picked, o.otherWon]
+const row = (o: Opening) => [o.match, o.game, o.team, o.role, playerKey(o.player), o.champions, o.taken, o.open, o.picked, o.otherWon]
 const sorted = (rows: unknown[]) => rows.map(r => JSON.stringify(r)).sort()
 
 let drafts: Drafts
@@ -27,10 +27,12 @@ describe('openings from every pro draft', () => {
     const late = all.filter(o => o.game >= 3 && o.game <= 5)
     expect(late).toHaveLength(study.games3to5.teamGames)
     expect(Math.round(1000 * late.filter(o => o.champions.every(c => o.taken.includes(c))).length / late.length) / 1000).toBe(study.games3to5.allBanned)
-    expect(Math.round(1000 * late.filter(closed).length / late.length) / 1000).toBe(study.games3to5.allTaken)
-    expect(closed({ ...all[0], champions: [], taken: [], spent: [] })).toBe(true)
-    expect(closed({ ...all[0], champions: ['Ahri', 'Vi'], taken: ['Ahri'], spent: ['Vi'] })).toBe(true)
-    expect(closed({ ...all[0], champions: ['Ahri', 'Vi'], taken: ['Ahri'], spent: [] })).toBe(false)
+    const known = late.filter(o => o.open)
+    expect(known).toHaveLength(study.games3to5.orderKnown)
+    expect(Math.round(1000 * known.filter(o => !closed(o)).length / known.length) / 1000).toBe(study.games3to5.openAtPick)
+    expect(closed({ ...all[0], champions: ['Ahri'], open: [] })).toBe(true)
+    expect(closed({ ...all[0], champions: ['Ahri', 'Vi'], open: ['Vi'] })).toBe(false)
+    expect(closed({ ...all[0], open: null })).toBeNull()
   })
 
   it('finds the same own and faced openings for ten teams, in newest series order', () => {

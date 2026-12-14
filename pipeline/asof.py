@@ -16,7 +16,7 @@ import json
 import math
 import random
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -150,7 +150,8 @@ def lift(pairs: Vector, one: Vector, games2: float, others: Sequence[int]) -> Ve
     if not others:
         return np.zeros(len(one))
     expected = (one[:, None] + 0.5) * (one[list(others)][None, :] + 0.5) / games2
-    return np.maximum(0.0, np.log((pairs[:, list(others)] + 0.5) / (expected + 0.5)).max(axis=1))
+    best = np.log((pairs[:, list(others)] + 0.5) / (expected + 0.5)).max(axis=1)
+    return np.asarray(np.maximum(0.0, best), dtype=np.float64)
 
 
 @dataclass
@@ -222,7 +223,15 @@ class AsOf:
                 if c not in gone:
                     legal = np.array([k for k in range(n) if k not in gone])
                     x = self.features(q, i, side.team, other.team, picks, series_bans[side.team], late)
-                    yield Row(kind, g.number, is_major(g.page), g.match, x[legal].astype(precision), legal, int(np.searchsorted(legal, c)))
+                    yield Row(
+                        kind,
+                        g.number,
+                        is_major(g.page),
+                        g.match,
+                        x[legal].astype(precision),
+                        legal,
+                        int(np.searchsorted(legal, c)),
+                    )
                 gone.add(c)
                 if kind == "pick":
                     picks[side.team].append(name)
@@ -465,15 +474,15 @@ def main() -> None:
             if series[0].match.startswith(start) and seen[start] < 1 and all(g.ordered for g in series) and len(series) >= 3:
                 seen[start] += 1
                 parity.append(parity_rows(series, reading, weights, strength))
-    blue, strength_report = strength_check(results)
+    side_model, strength_report = strength_check(results)
     report: dict[str, Any] = {
         "source": "Leaguepedia scoreboards and pick-and-ban tables (CC BY-SA 3.0), every league",
         "train": {"from": TRAIN_FROM, "before": TEST_FROM, "series": len(sample)},
         "test": {"from": TEST_FROM, "to": max(g.day for g in games), "series": tested, "leagues": leagues_tested(games)},
         "weights": {k: dict(zip(NAMES[k], w.tolist(), strict=True)) for k, w in weights.items()},
-        "strength": {"blue": blue, **strength_report},
+        "strength": {"blue": side_model, **strength_report},
     }
-    scopes = {
+    scopes: dict[str, Callable[[Hit], bool]] = {
         "every": lambda h: True,
         "major": lambda h: h.major,
         "majorGames3to5": lambda h: h.major and h.number >= 3,
@@ -492,7 +501,7 @@ def main() -> None:
         "source": "python -m pipeline.asof",
         "halfLife": HALF_LIFE,
         "weights": report["weights"],
-        "strength": {"k": ELO_K, "leagueK": LEAGUE_K, "blue": blue},
+        "strength": {"k": ELO_K, "leagueK": LEAGUE_K, "blue": side_model},
     }
     WEIGHTS.write_text(json.dumps(shipped, indent=1) + "\n", encoding="utf-8")
     PARITY.write_text(json.dumps(parity, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")

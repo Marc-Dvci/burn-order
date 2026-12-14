@@ -12,7 +12,7 @@ import type { WikiMatch } from '../../src/core/wiki'
 
 const opening = (player: string, over: Partial<Opening> = {}): Opening => ({
   match: 'm1', game: 4, day: '2026-05-23', page: 'LCS/2026 Season', team: 'A', other: 'B', role: 'support', player,
-  champions: ['Karma', 'Neeko'], taken: [], spent: [], picked: 'Neeko', otherWon: false, ...over,
+  champions: ['Karma', 'Neeko'], taken: [], open: ['Neeko'], picked: 'Neeko', otherWon: false, ...over,
 })
 const report = (over: Partial<TeamScout> = {}): TeamScout => ({
   name: 'Example', region: '', record: { games: 30, wins: 18, blue: [15, 9], red: [15, 9] }, numbers: { g1: 12, g2: 10, g3: 8 },
@@ -43,19 +43,19 @@ describe('the report in three answers', () => {
 
   it('names the player of the line-up who runs dry, and nobody when it hardly ever happens', () => {
     const own = [opening('Gone'), opening('Gone', { match: 'm2' }), opening('Gone', { match: 'm3' }), opening('Gone', { match: 'm4' }),
-      opening('Here'), opening('Here', { match: 'm2' }), opening('Here', { game: 5, champions: ['Karma'], spent: ['Karma'] })]
+      opening('Here'), opening('Here', { match: 'm2' }), opening('Here', { game: 5, champions: ['Karma'], open: [] })]
     expect(driest(own, ['here'])!.player).toBe('Here')
     expect(driest(own)!.player).toBe('Gone')
     const dry = answers({ report: report(), plans: PLANS, own, lineup: ['Here'] })[2]
     expect(dry.headline).toBe('Here runs dry first.')
-    expect(dry.detail).toContain('at the start of 3 drafts in 2 series since July 2025. In 2 of them the other team left at least one open.')
+    expect(dry.detail).toContain('at the start of 3 drafts in 2 series since July 2025. In 2 of them one was still open when the turn to pick came.')
     expect(answers({ report: report(), plans: PLANS, own: own.slice(0, 1) })[2].headline).toBe('Example\'s pools hold.')
     expect(answers({ report: report(), plans: PLANS, own: [] })[2].headline).toBe('Nobody runs dry.')
   })
 
-  it('counts openings closed and openings nobody touched', () => {
-    expect(tallyOf([opening('A'), opening('A', { spent: ['Karma'] }), opening('B', { match: 'm2', taken: ['Karma', 'Neeko'] }), opening('C', { champions: [] })]))
-      .toEqual({ drafts: 4, series: 2, closed: 2, untouched: 1 })
+  it('counts openings still open at the pick and openings closed by then, where the order is known', () => {
+    expect(tallyOf([opening('A'), opening('A', { open: null }), opening('B', { match: 'm2', taken: ['Karma', 'Neeko'], open: [] }), opening('C')]))
+      .toEqual({ drafts: 4, series: 2, closed: 1, open: 2 })
   })
 })
 
@@ -72,9 +72,9 @@ describe('with every pro draft', () => {
   let drafts: Drafts
   beforeAll(async () => { drafts = await Drafts.read(readFileSync('public/data/drafts.bin')) })
 
-  it('gives Cloud9 its openings: 17 drafts against a player this thin since July 2025, two closed, both by a pick', () => {
+  it('gives Cloud9 its openings: 17 drafts against a player this thin since July 2025, 16 of them still open at the pick', () => {
     const { faced, own, series } = openingsOf(drafts, 'Cloud9')
-    expect(tallyOf(faced)).toEqual({ drafts: 17, series: 8, closed: 2, untouched: 6 })
+    expect(tallyOf(faced)).toEqual({ drafts: 17, series: 8, closed: 1, open: 16 })
     expect(series).toBe(44)
     expect(own).toHaveLength(3)
   })

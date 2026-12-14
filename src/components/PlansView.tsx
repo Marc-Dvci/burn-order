@@ -54,7 +54,7 @@ type Props = {
   proven: number
   onProven: (stage: number) => void
   /** What our team did with players this thin since Fearless began, once the drafts are read. */
-  chances: { drafts: number; closed: number } | null
+  chances: { drafts: number; open: number } | null
   onChances: () => void
   onOpenGame: (game: number) => void
   onEditPools: (team: string) => void

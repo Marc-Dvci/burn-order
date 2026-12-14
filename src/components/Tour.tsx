@@ -14,8 +14,10 @@ const STOPS: Stop[] = [
     body: 'Click champions in and out. The table shows what each of their plans still takes to close, and how many of its drafts are gone.' },
   { view: 'draft', target: '.col-next', title: 'Draft with it',
     body: 'On your turn, your best bans or picks with the reason for each. On theirs, what they are likely to do. “Play the real ban” replays the series as it happened.' },
+  { view: 'scout', target: '.scout-answers', title: 'Scout any team',
+    body: 'What a team repeats, what changes from Game 3 on, and who runs dry. Further down, Openings lists every draft that started with a player this thin, and opens each one on the board.' },
   { view: 'brief', target: '.brief', title: 'Take one page to the stage',
-    body: 'The call, the order and the pools on a single A4 page. Press L to load any series from Leaguepedia, played, live or coming, or N to plan any matchup of 512 teams.' },
+    body: 'The call, the order and the pools on a single A4 page. Press L to open any of 6,866 series as of its own morning, or N to plan any matchup of 512 teams with today’s line-ups.' },
 ]
 
 type Props = { open: boolean; onView: (view: TourView) => void; onClose: () => void }

@@ -39,7 +39,7 @@ NO_CHAMPION = {"", "None", "Loss of Ban", "Missing Data"}
 PERMUTATIONS = list(permutations(range(5)))
 """Which role each of a team's five picks went to, in pick order, as an index into this list."""
 
-Row = Mapping[str, Any]
+Row = dict[str, Any]
 
 
 @dataclass
@@ -134,7 +134,8 @@ def read_games(players: Iterable[Row], scoreboards: Iterable[Row], drafts: Itera
         drafted = {slot: [champion((made or {}).get(f"Team{slot}Pick{i}")) for i in range(1, 6)] for slot in ("1", "2")}
         # which of the draft table's teams is on each side: the one with its five champions
         slot_of = {
-            n: next((s for s in ("1", "2") if sorted(c or "" for c in drafted[s]) == sorted(champions[n])), None) for n in ("1", "2")
+            n: next((s for s in ("1", "2") if sorted(c or "" for c in drafted[s]) == sorted(champions[n])), None)
+            for n in ("1", "2")
         }
         known = made is not None and None not in slot_of.values()
         built: dict[str, Side] = {}
@@ -273,7 +274,14 @@ def unpack(blob: bytes) -> tuple[dict[str, Any], dict[str, list[int]]]:
     header = json.loads(data[4 : 4 + size].decode("utf-8"))
     n, at = header["games"], 4 + size
     names16 = ["day", "page", "match", "blue", "red", *[f"{s}{r}" for s in ("blue", "red") for r in ROLES]]
-    names8 = ["number", "patch", "flags", *[f"{k}{w}{i}" for k in ("ban", "pick") for w in "FS" for i in range(5)], "rolesF", "rolesS"]
+    names8 = [
+        "number",
+        "patch",
+        "flags",
+        *[f"{k}{w}{i}" for k in ("ban", "pick") for w in "FS" for i in range(5)],
+        "rolesF",
+        "rolesS",
+    ]
     columns: dict[str, list[int]] = {}
     for name in names16:
         columns[name] = list(struct.unpack_from(f"<{n}H", data, at))

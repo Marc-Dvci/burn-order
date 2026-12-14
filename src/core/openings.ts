@@ -14,9 +14,10 @@ export type Opening = {
   role: Role; player: string
   /** The proven champions the player had left. */
   champions: string[]
-  /** The ones of those the other team banned, and the ones it picked itself. */
+  /** The ones of those the other team banned. */
   taken: string[]
-  spent: string[]
+  /** The ones still open when the player's own pick was made; null when the order of the draft is not on record. */
+  open: string[] | null
   /** What the player ended up on. */
   picked: string
   otherWon: boolean
@@ -61,6 +62,17 @@ function provenBefore(drafts: Drafts, key: string, role: Role, day: number): num
   return proven.length >= ESTABLISHED.proven ? proven : null
 }
 
+/** The champions left to a player that nobody had banned or picked when the player's own pick was made. */
+function openAtPick(drafts: Drafts, game: number, side: 'blue' | 'red', left: readonly number[], picked: number): number[] | null {
+  if (!drafts.ordered(game)) return null
+  const gone = new Set<number>()
+  for (const [kind, by, champion] of drafts.actions(game)) {
+    if (kind === 'pick' && by === side && champion === picked) break
+    gone.add(champion)
+  }
+  return left.filter(c => !gone.has(c))
+}
+
 /** One complete hard Fearless series, with each player's year counted once. */
 export function openingsIn(drafts: Drafts, games: readonly number[]): Opening[] {
   if (!isFearless(drafts, games)) return []
@@ -96,14 +108,13 @@ function openingsForFearless(drafts: Drafts, games: readonly number[]): Opening[
       }
       if (established < 4 || !thinnest || thinnest.left.length > BAN_PHASE) continue
       const bans = new Set(drafts.bansOf(g, other))
-      const theirs = new Set(picks[1 - s])
       const champions = thinnest.left.map(c => drafts.champions[c]).sort()
       const taken = thinnest.left.filter(c => bans.has(c)).map(c => drafts.champions[c]).sort()
-      const spent = thinnest.left.filter(c => theirs.has(c)).map(c => drafts.champions[c]).sort()
+      const open = openAtPick(drafts, g, side, thinnest.left, thinnest.picked)?.map(c => drafts.champions[c]).sort() ?? null
       out.push({
         match: drafts.match(g), game: drafts.number(g), day, page: drafts.page(g),
         team: drafts.team(g, side), other: drafts.team(g, other), role: thinnest.role,
-        player: thinnest.player, champions, taken, spent, picked: drafts.champions[thinnest.picked],
+        player: thinnest.player, champions, taken, open, picked: drafts.champions[thinnest.picked],
         otherWon: drafts.blueWon(g) === (other === 'blue'),
       })
     }
@@ -150,7 +161,7 @@ export function allOpenings(drafts: Drafts, since = OPENINGS_SINCE): Opening[] {
   return series.flatMap(games => openingsForFearless(drafts, games))
 }
 
-/** The other team banned or picked every champion the player had left (an empty pool counts). */
-export function closed(o: Opening): boolean {
-  return o.champions.every(c => o.taken.includes(c) || o.spent.includes(c))
+/** Whether nothing proven was open when the player's turn came; null when the order of the draft is not on record. */
+export function closed(o: Opening): boolean | null {
+  return o.open && o.open.length === 0
 }

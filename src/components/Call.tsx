@@ -19,7 +19,7 @@ export function Call({ other, game, ban, play, working, price }: Props) {
             {ban.champions.length > 0 && <span className="call-faces">{ban.champions.map(c => <Portrait key={c} champion={c} size={46} state="banned" decorative />)}</span>}
             <div>
               <h2>{ban.headline}</h2><p>{ban.reason}</p>
-              <p className="call-price">{price.length > 0 ? <>The price: {listed(price.map(x => `${x.champion} (${percent(x.p)})`))} stay{price.length === 1 ? 's' : ''} open, what {other} would pick most.</> : '\u00a0'}</p>
+              <p className="call-price">{price.length > 0 ? <>It leaves {listed(price.map(x => `${x.champion} (${percent(x.p)})`))} open, {other}'s likeliest {price.length === 1 ? 'pick' : 'picks'}.</> : '\u00a0'}</p>
             </div>
           </div>
         </div>

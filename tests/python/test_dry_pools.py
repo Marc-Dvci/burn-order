@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -14,6 +15,7 @@ from pipeline.dry_pools import (
     fearless_series,
     game_number,
     logistic,
+    open_at_pick,
     outcome,
     points,
     proven_before,
@@ -100,6 +102,21 @@ def test_the_thinnest_player_loses_champions_to_both_teams_and_the_bans_that_hit
     assert (first.role, first.left, first.off) == ("support", 3, True)
     assert (second.left, second.banned, second.off, second.other_won) == (4, 0, False, True)
     assert [r.left for r in rows if r.number == 1] == [5, 5]
+
+
+def test_a_champion_is_open_at_the_pick_only_if_nobody_took_it_before() -> None:
+    draft = [("ban", "B", "Karma"), ("pick", "A", "Surprise"), ("pick", "B", "Alistar"), ("ban", "B", "Neeko")]
+    assert open_at_pick({"Karma", "Alistar", "Neeko"}, "A", "Surprise", draft) == ("Alistar", "Neeko")
+    late = [("ban", "B", "Karma"), ("pick", "B", "Alistar"), ("pick", "A", "Surprise")]
+    assert open_at_pick({"Karma", "Alistar"}, "A", "Surprise", late) == ()
+    # the champion the player takes is open until then
+    assert open_at_pick({"Karma"}, "A", "Karma", [("pick", "B", "Ahri"), ("pick", "A", "Karma")]) == ("Karma",)
+
+
+def test_the_report_reads_what_was_open_only_where_the_order_is_known() -> None:
+    rows = [replace(thin("m1", 4, 2, 0, True, True), open=o) for o in [("Karma",), (), None, ("Neeko",)]]
+    late = report(rows)["games3to5"]
+    assert (late["teamGames"], late["orderKnown"], late["openAtPick"]) == (4, 3, 0.667)
 
 
 def test_elo_is_read_before_the_game_it_describes() -> None:

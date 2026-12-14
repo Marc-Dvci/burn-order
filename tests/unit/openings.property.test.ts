@@ -102,6 +102,28 @@ function scenario(options: Options): Game[] {
   return [...history, ...games]
 }
 
+const ORDERED: [kind: 'ban' | 'pick', first: boolean][] = [
+  ...[true, false, true, false, true, false].map(f => ['ban', f] as ['ban', boolean]),
+  ...[true, false, false, true, true, false].map(f => ['pick', f] as ['pick', boolean]),
+  ...[false, true, false, true].map(f => ['ban', f] as ['ban', boolean]),
+  ...[false, true, true, false].map(f => ['pick', f] as ['pick', boolean]),
+]
+
+// The champions left that nobody had taken when the player's pick came; in these files the fifth role picks first.
+function stillOpen(game: Game, side: SideName, left: string[], picked: string): string[] | null {
+  if (!game.ordered) return null
+  const gone: (string | null)[] = []
+  const made = { ban: { true: 0, false: 0 }, pick: { true: 0, false: 0 } }
+  for (const [kind, first] of ORDERED) {
+    const who: SideName = game.blueFirst === first ? 'blue' : 'red'
+    const i = made[kind][`${first}`]++
+    const champion = kind === 'ban' ? game[who].bans[i] : game[who].picks[4 - i]
+    if (kind === 'pick' && who === side && champion === picked) break
+    gone.push(champion)
+  }
+  return left.filter(c => !gone.includes(c))
+}
+
 // Deliberately scan every historical record for each player and role, independently of Drafts' indexes.
 function oracle(all: Game[], series: Game[]): Opening[] {
   const picks = series.flatMap(g => sides.flatMap(s => g[s].picks))
@@ -135,7 +157,7 @@ function oracle(all: Game[], series: Game[]): Opening[] {
       candidates.sort((a, b) => a.left.length - b.left.length || (a.role < b.role ? -1 : a.role > b.role ? 1 : 0))
       const thin = candidates[0]
       if (thin.left.length > 3) continue
-      result.push({ match: game.match, game: game.number, day, page, team: game[side].team, other: game[other].team, role: thin.role, player: thin.player, champions: thin.left, taken: thin.left.filter(c => game[other].bans.includes(c)), spent: thin.left.filter(c => game[other].picks.includes(c)), picked: thin.picked, otherWon: (other === 'blue') === game.blueWon })
+      result.push({ match: game.match, game: game.number, day, page, team: game[side].team, other: game[other].team, role: thin.role, player: thin.player, champions: thin.left, taken: thin.left.filter(c => game[other].bans.includes(c)), open: stillOpen(game, side, thin.left, thin.picked), picked: thin.picked, otherWon: (other === 'blue') === game.blueWon })
     }
     for (const side of sides) for (const c of game[side].picks) burned.add(c)
   }
@@ -223,7 +245,8 @@ describe('opening properties', () => {
       expect(sides.every(s => !game[s].picks.includes(champion))).toBe(true)
       game[opponent].bans[0] = champion
       const after = order(read(games))
-      const expected = before.map(o => o === opening ? { ...o, taken: [champion] } : o)
+      // a first ban is always made before the player's pick
+      const expected = before.map(o => o === opening ? { ...o, taken: [champion], open: o.open && o.open.filter(c => c !== champion) } : o)
       expect(after).toEqual(expected)
     }), { seed: seed + 3, numRuns: 40 })
   })

@@ -235,7 +235,7 @@ b.plain { font-family: var(--sans); color: var(--text); }
 .openings .is-won { color: var(--hit); }
 .load-thin { color: var(--amber); }
 .link.inline { margin: 0; padding: 0; font-size: inherit; }
-.call-side p.call-price { margin-top: 5px; color: var(--muted); font-size: 13.5px; min-height: 19px; }
+.call-side p.call-price:not(.eyebrow) { margin-top: 5px; color: var(--muted); font-size: 13.5px; min-height: 19px; }
 .load-check { min-height: 20px; color: var(--muted); font-size: 13px; }
 .load-check .link { margin-left: 6px; }
 .load-more { margin-top: 8px; }

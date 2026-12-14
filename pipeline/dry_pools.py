@@ -6,8 +6,8 @@ series counts as Fearless when it is complete, has the same two teams throughout
 
 1. Prevalence: the share of team-games whose thinnest player has three or fewer proven champions left when the draft starts
    (three is one ban phase), by game number.
-2. Use: how many of those champions the other team bans or picks itself, and how often it bans them all or takes them
-   all away.
+2. Use: how many of those champions the other team bans, how often it bans them all, and, where the order of the draft is
+   on record, how often one of them was still open when that player's turn to pick came.
 3. Outcome: for those team-games in Games 2 to 5, a logistic regression of the other team's win on the Elo difference, the
    side, and whether the thin player ended up on a champion that is not proven. 95% interval by resampling series. The test,
    its sample and its controls were written down before it was first run.
@@ -40,6 +40,8 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
+from pipeline.drafts import DraftGame
+from pipeline.drafts import load as load_drafts
 from pipeline.library import read_rows
 from pipeline.pools import LP_ROLE, PROVEN, STAGE_DAYS, player_key
 
@@ -195,15 +197,38 @@ class Thin:
     """The proven champions the player has left."""
     taken: tuple[str, ...] = ()
     """The ones of those the other team banned."""
-    spent: tuple[str, ...] = ()
-    """The ones of those the other team picked itself."""
+    open: tuple[str, ...] | None = None
+    """The ones still open when the player's own pick was made; None when the order of the draft is not on record."""
     picked: str = ""
 
 
+Order = Mapping[tuple[str, int], Sequence[tuple[str, str, str | None]]]
+"""(match, game) -> the draft in the order it was made: (kind, team, champion)."""
+
+
+def draft_orders(games: Iterable[DraftGame]) -> dict[tuple[str, int], list[tuple[str, str, str | None]]]:
+    return {(g.match, g.number): [(kind, side.team, c) for kind, side, c in g.actions()] for g in games if g.ordered}
+
+
+def open_at_pick(left: set[str], team: str, picked: str, draft: Iterable[tuple[str, str, str | None]]) -> tuple[str, ...]:
+    """The champions left to a player that nobody had banned or picked when the player's own pick was made."""
+    gone: set[str | None] = set()
+    for kind, side, champion in draft:
+        if kind == "pick" and side == team and champion == picked:
+            break
+        gone.add(champion)
+    return tuple(sorted(left - gone))
+
+
 def thinnest(
-    series: Iterable[list[Game]], stage: Stage, elo: Mapping[str, Mapping[str, float]], rule: Rule = STUDY_RULE
+    series: Iterable[list[Game]],
+    stage: Stage,
+    elo: Mapping[str, Mapping[str, float]],
+    rule: Rule = STUDY_RULE,
+    orders: Order | None = None,
 ) -> list[Thin]:
     """The thinnest player of every team-game with at least four established players."""
+    drafts = orders or {}
     out = []
     for games in series:
         day = games[0].when[:10]
@@ -222,6 +247,7 @@ def thinnest(
                 if len(left) < 4:
                     continue
                 role = min(left, key=lambda r: (len(left[r]), r))
+                draft = drafts.get((g.match, g.number))
                 out.append(
                     Thin(
                         match=g.match,
@@ -238,8 +264,8 @@ def thinnest(
                         player=side.players[role][0],
                         champions=tuple(sorted(left[role])),
                         taken=tuple(sorted(left[role] & set(g.sides[other].bans))),
-                        spent=tuple(sorted(left[role] & {c for _, c in g.sides[other].players.values()})),
                         picked=side.players[role][1],
+                        open=None if draft is None else open_at_pick(left[role], team, side.players[role][1], draft),
                     )
                 )
             burned |= {c for s in g.sides.values() for _, c in s.players.values()}
@@ -294,13 +320,14 @@ def late_use(rows: Sequence[Thin]) -> dict[str, Any]:
     """For thin players in Games 3 to 5: what is left to them, and how much of it the other team bans."""
     late = [r for r in rows if r.left <= BAN_PHASE and r.number >= 3]
     n = len(late)
+    known = [r for r in late if r.open is not None]
     return {
         "teamGames": n,
         "provenLeft": round(sum(r.left for r in late) / n, 2) if n else None,
         "banned": round(sum(r.banned for r in late) / n, 2) if n else None,
         "allBanned": round(sum(r.banned >= r.left for r in late) / n, 3) if n else None,
-        "picked": round(sum(len(r.spent) for r in late) / n, 2) if n else None,
-        "allTaken": round(sum(r.banned + len(r.spent) >= r.left for r in late) / n, 3) if n else None,
+        "orderKnown": len(known),
+        "openAtPick": round(sum(bool(r.open) for r in known) / len(known), 3) if known else None,
     }
 
 
@@ -366,11 +393,13 @@ def formats(games: Iterable[Game], since: str = SINCE) -> dict[str, Any]:
 RULES = [STUDY_RULE, Rule(proven=1), Rule(proven=3), Rule(games=10), Rule(games=25), Rule(champions=4), Rule(champions=6)]
 
 
-def sensitivity(series: Sequence[list[Game]], stage: Stage, elo: Mapping[str, Mapping[str, float]]) -> list[dict[str, Any]]:
+def sensitivity(
+    series: Sequence[list[Game]], stage: Stage, elo: Mapping[str, Mapping[str, float]], orders: Order | None = None
+) -> list[dict[str, Any]]:
     """The study's three answers under each definition in RULES."""
     out = []
     for rule in RULES:
-        r = report(thinnest(series, stage, elo, rule))
+        r = report(thinnest(series, stage, elo, rule, orders))
         out.append(
             {
                 "proven": rule.proven,
@@ -387,29 +416,31 @@ def sensitivity(series: Sequence[list[Game]], stage: Stage, elo: Mapping[str, Ma
 
 
 def opening(r: Thin) -> list[Any]:
-    """[match, game, team, role, player, champions left, the ones the other team banned, the ones it picked, what the player
-    picked, whether the other team won]"""
-    return [r.match, r.number, r.team, r.role, r.player, list(r.champions), list(r.taken), list(r.spent), r.picked, r.other_won]
+    """[match, game, team, role, player, champions left, the ones the other team banned, the ones still open at the player's
+    pick (null without the order of the draft), what the player picked, whether the other team won]"""
+    still = None if r.open is None else list(r.open)
+    return [r.match, r.number, r.team, r.role, r.player, list(r.champions), list(r.taken), still, r.picked, r.other_won]
 
 
 def main(argv: Sequence[str] = ()) -> None:
     games = read_games(read_rows(BULK / "ScoreboardPlayers.jsonl"), read_rows(BULK / "ScoreboardGames.jsonl"))
     series = fearless_series(games.values())
     stage, elo = stage_history(games.values()), elo_before(games.values())
+    orders = draft_orders(load_drafts(BULK))
     if "--sensitivity" in argv:
         table = {
             "source": "Leaguepedia scoreboards (CC BY-SA 3.0), every league",
             "since": SINCE,
-            "rules": sensitivity(series, stage, elo),
+            "rules": sensitivity(series, stage, elo, orders),
         }
         SENSITIVITY.write_text(json.dumps(table, indent=1) + "\n", encoding="utf-8")
         print(json.dumps(table, indent=1))
         return
-    rows = thinnest(series, stage, elo)
+    rows = thinnest(series, stage, elo, orders=orders)
     if "--openings" in argv:
-        table = [opening(r) for r in rows if r.left <= BAN_PHASE]
-        OPENINGS.write_text("[\n" + ",\n".join(json.dumps(r, ensure_ascii=False) for r in table) + "\n]\n", encoding="utf-8")
-        print(f"{len(table)} openings in {len({r.match for r in rows if r.left <= BAN_PHASE})} series")
+        found = [opening(r) for r in rows if r.left <= BAN_PHASE]
+        OPENINGS.write_text("[\n" + ",\n".join(json.dumps(r, ensure_ascii=False) for r in found) + "\n]\n", encoding="utf-8")
+        print(f"{len(found)} openings in {len({r.match for r in rows if r.left <= BAN_PHASE})} series")
         return
     result = {
         "source": "Leaguepedia scoreboards (CC BY-SA 3.0), every league",

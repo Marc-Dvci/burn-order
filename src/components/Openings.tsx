@@ -18,10 +18,6 @@ type Props = {
 
 const SHOWN = 8
 
-/** What the other team did about the champions left: "1 banned, 1 picked, 1 left open". */
-const fate = (o: Opening) => [[o.taken.length, 'banned'], [o.spent.length, 'picked'], [o.champions.length - o.taken.length - o.spent.length, 'left open']]
-  .filter(([n]) => n).map(([n, what]) => `${n} ${what}`).join(', ')
-
 /**
  * Every draft since Fearless began that started with a player one ban phase from empty: a team's own players, and the
  * players across from it. A row opens that game on the board.
@@ -51,8 +47,8 @@ export function Openings({ name, self, own, faced, series, until, onOpen }: Prop
         : <>
           <p className="openings-sum">
             {side === 'faced'
-              ? <><b>{who} had {t.drafts} {t.drafts === 1 ? 'opening' : 'openings'} and closed {t.closed === 0 ? 'none' : t.closed}.</b> In the other {t.drafts - t.closed} the player still had a proven champion {self ? 'you' : 'they'} neither banned nor picked.</>
-              : <><b>{name} left {t.drafts} {t.drafts === 1 ? 'opening' : 'openings'} in {t.series} series; opponents closed {t.closed === 0 ? 'none' : t.closed}.</b> In the other {t.drafts - t.closed} they left the player at least one proven champion.</>}
+              ? <><b>{who} had {t.drafts} {t.drafts === 1 ? 'opening' : 'openings'} and left {t.open} of them open.</b> Open: a proven champion was still there when that player's turn to pick came.</>
+              : <><b>{name} left {t.drafts} {t.drafts === 1 ? 'opening' : 'openings'} in {t.series} series; opponents left {t.open} of them open.</b> Open: a proven champion was still there when that player's turn to pick came.</>}
           </p>
           <table className="openings">
             <thead><tr><th scope="col">Date</th><th scope="col">Series</th><th scope="col">Player</th><th scope="col">Proven champions left</th><th scope="col">Played</th><th scope="col">{side === 'own' ? 'Opponent' : self ? 'You' : name}</th></tr></thead>
@@ -69,9 +65,9 @@ export function Openings({ name, self, own, faced, series, until, onOpen }: Prop
                   <td><b>{o.player}</b><small>{ROLE_LABEL[o.role]}</small></td>
                   <td>
                     <span className="openings-left">
-                      {o.champions.map(c => <Portrait key={c} champion={c} size={30} state={o.taken.includes(c) || o.spent.includes(c) ? 'banned' : null}
-                        label={`${c}${o.taken.includes(c) ? ', banned' : o.spent.includes(c) ? ', picked away' : ', left open'}`} />)}
-                      <small>{closed(o) ? <b>closed</b> : fate(o)}</small>
+                      {o.champions.map(c => <Portrait key={c} champion={c} size={30} state={(o.open ? !o.open.includes(c) : o.taken.includes(c)) ? 'banned' : null}
+                        label={`${c}${o.open ? (o.open.includes(c) ? ', still open at the pick' : ', gone before the pick') : o.taken.includes(c) ? ', banned' : ''}`} />)}
+                      <small>{closed(o) ? <b>closed</b> : o.open ? `${o.open.length} still open` : `${o.taken.length} banned`}</small>
                     </span>
                   </td>
                   <td><span className="openings-left"><Portrait champion={o.picked} size={30} decorative /><small>{o.picked}</small></span></td>
@@ -81,7 +77,7 @@ export function Openings({ name, self, own, faced, series, until, onOpen }: Prop
             </tbody>
           </table>
           {list.length > SHOWN && !all && <button type="button" className="link" onClick={() => setAll(true)}>Show all {list.length}</button>}
-          <p className="hint">Closed: every champion left was banned or picked by the other team. Across every league, 9% are in Games 3 to 5. A row opens that game on the board.</p>
+          <p className="hint">Across every league, 86% are still open in Games 3 to 5. Dimmed champions were gone by then. A row opens that game on the board.</p>
         </>}
     </section>
   )

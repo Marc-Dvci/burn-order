@@ -254,11 +254,12 @@ four of the five players who play it are established, so a substitution can add 
 | LCK, LPL, LEC, LCS, LTA and international events | 0% (0 of 2,047) | 1% (14 of 2,047) | 4% (50 of 1,193) | 12% (41 of 351) | 24% (35 of 147) |
 
 In Games 3 to 5 such a player has 2.47 proven champions left on average; the other team bans
-0.44 of them and picks 0.26 itself, which burns them for both. It takes them all away, by ban or by pick, 9% of the time
-(6% by bans alone), and the other 91% at least one stays open. In the major leagues the share is the same 9%
-(126 team-games): pools there are deeper, and the opening is just as rarely taken. The share
-of thin players moves with the definition, as it must; the share whose last champions are all taken away stays
-between 6% and 11% under each of seven definitions (one, two or three stage games to be proven; 10, 15 or 25
+0.44 of them, and all of them 6% of the time. Champions also go to picks, and a ban made after the player has picked
+takes nothing away, so the same question is asked again at the moment that counts: in the 1,173 of these drafts whose order is
+on record, at least one of the champions left was still open when that player's own pick was made 86% of the time
+(`openAtPick`), and 84% in the major leagues (120 drafts): pools there are deeper, and the opening is just as rarely taken. The share
+of thin players moves with the definition, as it must; the share with one still open stays
+between 84% and 90% under each of seven definitions (one, two or three stage games to be proven; 10, 15 or 25
 games and four, five or six proven champions to be established), all in `docs/dry-pools-sensitivity.json`
 (`python -m pipeline.dry_pools --sensitivity`).
 
@@ -272,13 +273,13 @@ strength and side accounted for.
 ### Every opening, listed
 
 `src/core/openings.ts` finds these drafts in the browser, from the file the app ships, by the study's rule. A test requires the
-same 1,623 as the Python study on every field: the series and game, the player, the champions left, the ones the other team banned and the ones it picked,
-what the player ended up on and who won (`tests/fixtures/openings.json`). Scout lists a team's own and those across from it,
+same 1,623 as the Python study on every field: the series and game, the player, the champions left, the ones the other team banned, the ones still
+open at the player's pick, what the player ended up on and who won (`tests/fixtures/openings.json`). Scout lists a team's own and those across from it,
 and each row opens its game on the board.
 
 Cloud9's record, as of 9 December 2026: 44 Fearless series since July 2025, and 17 drafts in 8 of them against an opponent
-this thin. Cloud9 took the last one away in 2 of the 17, both times by picking it (Leona from 100 Thieves' Eyla, Alistar from
-FlyQuest's Cryogen), and left one open in 15. Its own players were this thin at the start of 3 drafts.
+this thin. In 16 of the 17 a proven champion was still open when that player's turn to pick came; the one closed was Leona, which
+Cloud9 picked before 100 Thieves' Eyla could. Its own players were this thin at the start of 3 drafts.
 
 ### The bans to make
 

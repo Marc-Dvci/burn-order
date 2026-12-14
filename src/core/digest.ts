@@ -15,13 +15,16 @@ const MOVED = 0.1
 const list = (items: readonly string[]) => (items.length < 2 ? items[0] ?? '' : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`)
 const times = (n: number, word: string) => `${n} ${word}${n === 1 || word === 'series' ? '' : 's'}`
 
-/** Openings in numbers: the drafts and series they are in, how many the other team closed, and how many it never touched. */
+/**
+ * Openings in numbers: the drafts and series they are in, and, of those whose order is on record, how many still had a
+ * proven champion open when the player's turn came and how many were closed by then.
+ */
 export function tallyOf(openings: readonly Opening[]) {
   return {
     drafts: openings.length,
     series: new Set(openings.map(o => o.match)).size,
-    closed: openings.filter(closed).length,
-    untouched: openings.filter(o => o.champions.length > 0 && !o.taken.length && !o.spent.length).length,
+    closed: openings.filter(o => closed(o) === true).length,
+    open: openings.filter(o => closed(o) === false).length,
   }
 }
 
@@ -103,7 +106,6 @@ function dry(report: TeamScout, own: readonly Opening[], lineup: readonly string
     return { id: 'dry', champions: [], headline: 'Nobody runs dry.', detail: `No ${report.name} player has started a Fearless draft on three proven champions or fewer since ${since}.` }
   }
   const t = tallyOf(thin.openings)
-  const open = t.drafts - t.closed
   if (t.drafts < OFTEN) {
     return {
       id: 'dry', champions: [], headline: `${report.name}'s pools hold.`,
@@ -112,7 +114,7 @@ function dry(report: TeamScout, own: readonly Opening[], lineup: readonly string
   }
   return {
     id: 'dry', champions: [], headline: `${thin.player} runs dry first.`,
-    detail: `On three proven champions or fewer at the start of ${times(t.drafts, 'draft')} in ${times(t.series, 'series')} since ${since}. In ${open} of them the other team left at least one open.`,
+    detail: `On three proven champions or fewer at the start of ${times(t.drafts, 'draft')} in ${times(t.series, 'series')} since ${since}. ${t.open ? `In ${t.open} of them one was still open when the turn to pick came.` : 'The last one was gone each time the turn to pick came.'}`,
   }
 }
 
