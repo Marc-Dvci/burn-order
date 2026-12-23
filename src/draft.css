@@ -95,8 +95,9 @@ html { scrollbar-gutter: stable; }
 .desk-tools { padding: 9px 0 12px; column-gap: 13px; align-items: end; }
 .desk-tools > .link { margin-left: auto; }
 .desk-tools label, .kicker, .call-tag, .take small, .check-name small, .apply-label {
-  display: block; font: 520 11px/1.35 var(--mono); letter-spacing: .075em; text-transform: uppercase; color: var(--dim, #a4b7cf);
+  display: block; font: 560 13px/1.35 var(--sans); color: var(--dim, #a4b7cf);
 }
+.take small::first-letter, .check-name small::first-letter { text-transform: uppercase; }
 .desk-tools select, .check-form select, .check-form textarea, .check-copy input, .invite-tools input, .duo-filter {
   display: block; font: 520 14px/1.4 var(--sans); background: var(--band); border: 1px solid var(--rule-strong);
   border-radius: 6px; color: var(--text); padding: 8px 12px; width: 100%; min-width: 0;
@@ -107,7 +108,7 @@ html { scrollbar-gutter: stable; }
 .desk-main { min-width: 0; padding-right: 24px; }
 .draft-call {
   overflow: clip;
-  --side: var(--us); margin-right: -24px; border-left: 3px solid var(--side); padding: 14px 18px;
+  --side: var(--us); margin-right: -24px; padding: 14px 18px;
   background: linear-gradient(106deg, #123550 0%, #0e2238 50%, #0a1626 100%);
 }
 .draft-call.their-call { --side: var(--them); background: linear-gradient(108deg, #382a25, #211d22 58%, #101827); }
@@ -123,6 +124,8 @@ html { scrollbar-gutter: stable; }
 .take-actions { margin-top: 10px; gap: 8px; }
 .take-actions .link { margin-left: 5px; }
 .take-actions .primary { background: var(--side); }
+.on-stage { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 10px; font-size: 13px; color: #c2d6e8; }
+.on-stage b { color: var(--text); }
 .subtle, .limit-warning, .five-head span, .mix-line, .invite-tools p, .check-form p, .player-page > p { font-size: 13px; color: var(--text-2); }
 .draft-call .subtle { color: #c2d6e8; white-space: pre-wrap; }
 .limit-warning, .no-fit h2 { color: var(--them); margin-top: 8px; }
@@ -132,7 +135,7 @@ html { scrollbar-gutter: stable; }
 .five-row { display: grid; grid-template-columns: 17% 30% minmax(0, 1fr) 128px; gap: 8px; align-items: center; padding: 7px 0; min-height: 54px; border-top: 1px solid var(--rule); }
 .five-row.queued { background: linear-gradient(90deg, transparent, #14354b6b, transparent); }
 .five-row button, .reply { text-align: left; background: transparent; padding: 0; border: 0; color: var(--text); }
-.five-row .check-name small { font-size: 10px; }
+.five-row .check-name small { font-size: 12px; }
 .five-row.queued .check-name small, .five-row.locked .check-name small, .five-row.locked .role-pick b { color: var(--us); }
 .five-row b { font-size: 14.5px; line-height: 1.2; }
 .five-row .role-pick { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -153,9 +156,9 @@ html { scrollbar-gutter: stable; }
 .partner-faces .portrait + .portrait { margin-left: -3px; }
 .response h2 { font-size: 22px; margin: 4px 0 3px; }
 .response .subtle { max-width: 45ch; margin-bottom: 10px; }
-.apply-label { font-size: 10px; letter-spacing: .02em; margin: 12px 0 6px; }
+.apply-label { font-size: 12.5px; margin: 12px 0 6px; }
 .reply { display: flex; align-items: center; gap: 10px; width: 100%; font-size: 14px; font-weight: 590; padding: 7px 4px; border-top: 1px solid var(--rule); }
-.reply > :last-child { margin-left: auto; color: var(--them); }
+.reply > :last-child:not(:nth-child(2)) { margin-left: auto; color: var(--them); }
 .reply small, .pair-row small, .job-info small { display: block; font-size: 12px; color: var(--text-2); font-weight: 430; }
 .reply.stress { background: #ffaa4c0a; }
 .reply.stress small { color: var(--them); }
@@ -319,7 +322,7 @@ html { scrollbar-gutter: stable; }
   .take:only-child { grid-column: 1/-1; display: flex; align-items: center; gap: 14px; text-align: left; }
   .take:only-child strong { font-size: 28px; }
   .take strong { font-size: 22px; }
-  .take small, .call-tag { font-size: 10px; letter-spacing: .03em; }
+  .take small, .call-tag { font-size: 12px; }
   .take + .take::before { left: -23px; top: 10px; }
   .pair-evidence { grid-column: 1/-1; text-align: center; }
   .takes:has(.take + .take) { padding-bottom: 0; }

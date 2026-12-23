@@ -10,6 +10,7 @@ import { mixOf } from '../core/builds'
 import { diagnosis, fieldFor, fightCall, jobs, solve, STYLE, THROUGH, type Field, type Five, type Intent } from '../core/lineup'
 import { useReviews } from '../useReviews'
 import { forecastWindow, safeBans, type Review } from '../core/turns'
+import { experience, nearestPlan, onStage } from '../core/stage'
 import type { useDraftChoice } from '../useDraftChoice'
 import { Portrait } from './Portrait'
 import { Dialog } from './Dialog'
@@ -72,7 +73,7 @@ export function DraftDesk(props: Props) {
   }
   const play = (actions: string[]) => { props.play(actions); returnToCall() }
   const game = current(series), turn = nextTurn(series), them = otherTeam(series, us)
-  const opponent = pack.memory.teams[them]?.name ?? them
+  const opponent = pack.memory.teams[them]?.name ?? them, teamName = pack.memory.teams[us]?.name ?? us
   const ours = turn?.team === us
   const picking = ours && turn?.kind === 'pick'
   const banning = ours && turn?.kind === 'ban'
@@ -120,6 +121,12 @@ export function DraftDesk(props: Props) {
   const lockedRoles = useMemo(() => line.count ? {} : assignRoles(field.locks, poolsOf(pack, us), pack.priors),
     [line.count, field.locks, pack, us])
   const now = call?.picks ?? (ban ? [ban.c] : replies.length ? [replies[0].c] : [])
+  const stage = useMemo(() => onStage(pack, series, us), [pack, series, us])
+  const [beforeStage, setBeforeStage] = useState<Intent | null>(null)
+  const staged = !!stage && picking && stage.picks.join() === now.join()
+  // The recorded picks on the same board: keep the coach's plan when they fit it, change as little as possible when they don't.
+  const compared = useMemo(() => stage && !staged ? nearestPlan(intent, stage, i => solve(fieldFor(pack, series, us, limits, plans, i, partners)).count > 0) : null,
+    [stage, staged, intent, pack, series, us, limits, plans, partners])
   const swipeTarget = now.find(c => !Object.values(intent.pins).includes(c)) ?? now[0]
   const last = useRef<Five>({})
   const hasEvidence = useRef(!!partners)
@@ -273,6 +280,14 @@ export function DraftDesk(props: Props) {
             </div>
             {active?.error && <p className="limit-warning" role="status">{active.error}</p>}
           </>}
+          {stage && picking && line.count > 0 && <p className="on-stage">
+            {staged ? <>{teamName} locked {stage.picks.length > 1 ? 'this pair' : stage.picks[0]} on stage and {stage.won ? 'won' : 'lost'} the game.</>
+              : <><span>On stage, {teamName} locked <b>{stage.picks.join(' + ')}</b> and {stage.won ? 'won' : 'lost'} the game.</span>
+                {experience(field, stage, line.best).map(e => <span key={e.role}>{player(e.role)}: {e.picked} {e.games} stage {e.games === 1 ? 'game' : 'games'}, {e.call} {e.callGames}.</span>)}</>}
+            {staged && beforeStage ? <button className="link" onClick={() => { change(beforeStage); setBeforeStage(null) }}>Back to my plan</button>
+              : compared && <button className="link" onClick={() => { setBeforeStage(intent); patch(compared) }}>
+                {compared.through || compared.style ? 'Open it with ' + [compared.through && THROUGH[compared.through], compared.style && STYLE[compared.style]].filter(Boolean).join(' · ') : 'Open it'}</button>}
+          </p>}
         </div>
         {!completed && <div className="panel-toggle" role="group" aria-label="Draft panels">
           <button aria-pressed={showFive} onClick={() => setPanel({ series, showFive: true })}>Our five · {total}/5</button>
@@ -280,7 +295,7 @@ export function DraftDesk(props: Props) {
           <button onClick={openLog} aria-controls="draft-log">Log ↓</button>
         </div>}
         <div className="lineup-panel">
-        <div className="five-head"><h2>{pack.memory.teams[us]?.name ?? us}’s five</h2>
+        <div className="five-head"><h2>{teamName}’s five</h2>
           <span>{total}/5 checked in · Game {series.games.length} only</span><button className="link" onClick={props.editPools}>Edit pools</button>
         </div>
         <div className="five-lines">
@@ -288,7 +303,7 @@ export function DraftDesk(props: Props) {
             const c = line.best[r] ?? lockedRoles[r], h = intent.checks[r], locked = c && field.locks.includes(c), activePick = c && call?.picks.includes(c)
             const msg = invites.slots[r]?.incoming ? 'Review reply →' : summary(h)
             return <div key={r} className={'five-row' + (locked ? ' locked' : activePick ? ' queued' : '')}>
-              <button className="check-name" onClick={() => open(r)} aria-label={'Check in ' + player(r) + ' ' + r}><small>{r}{locked ? ' · IN' : activePick ? ' · NOW' : ''}</small><b>{player(r)}</b></button>
+              <button className="check-name" onClick={() => open(r)} aria-label={'Check in ' + player(r) + ' ' + r}><small>{r}{locked ? ' · in' : activePick ? ' · now' : ''}</small><b>{player(r)}</b></button>
               {c ? <button className="role-pick" disabled={!line.count} onClick={() => why(r)} aria-label={'Why ' + c + ' ' + r}>
                 <Portrait key={c} champion={c} size={37} decorative /><span><b>{c}</b><small>{!line.count ? 'Projected role' : previous[r] && previous[r] !== c ? 'was ' + previous[r] : jobs(field, r, c).join(' · ') || (field.lists[r].find(o => o.c === c)?.stage ?? 0) + ' stage games'}</small></span></button>
                 : <span className="subtle">{field.lists[r].length} options</span>}
@@ -314,9 +329,9 @@ export function DraftDesk(props: Props) {
         {picking && call ? <>
           <h2>{review?.refuge ? 'Before the next bans' : field.locks.length + now.length === 5 && game.actions.length + now.length === 20 ? 'Final pick' : 'Test their reply'}</h2>
           {review ? <>
-            <p className="subtle">{review.refuge ? review.refuge === 3 ? 'Your plan survives any two bans.' : 'They can close this plan with ' + review.refuge + ' ban(s).' :
-              review.branches.length ? (review.branches.filter(b => !b.stress).length - review.lost) + ' of ' + review.branches.filter(b => !b.stress).length + ' modeled replies leave a five.' : 'No more replies.'}
-              {' '}{result?.count} pick orders compared.</p>
+            <p className="subtle">{review.refuge ? review.refuge === 3 ? 'Your plan survives any two bans.' : 'They can close this plan with ' + (review.refuge === 1 ? 'one ban.' : 'two bans.') :
+              review.branches.length ? 'Your plan still works after ' + (review.branches.filter(b => !b.stress).length - review.lost) + ' of ' + review.branches.filter(b => !b.stress).length + ' likely replies.' : 'No more replies.'}
+              {' '}{result?.count === 1 ? 'One pick order' : result?.count + ' pick orders'} compared.</p>
             {review.branches.length > 0 && <p className="apply-label">{review.refuge ? 'Denial test · preview only' : 'Select to play both sides · Undo reverses all'}</p>}
             {[...review.branches].sort((a, b) => Number(b.stress) - Number(a.stress)).map(b =>
               <button key={b.actions.join()} className={'reply' + (b.stress ? ' stress' : '')} disabled={!!review.refuge}
@@ -325,7 +340,7 @@ export function DraftDesk(props: Props) {
                 {!review.refuge && <span aria-hidden>↗</span>}
               </button>)}
             {showOther && <button className="alt-line" onClick={() => setBrowse({ source: props.field, skipped: skipped ?? [], preferred: other.window })}>
-              Compare {other.window.picks.join(' + ')} · {other.refuge ? 'ban depth ' + (other.refuge === 3 ? '3+' : other.refuge) : other.lost + ' closures, ' + other.changes + ' swaps'}</button>}
+              Compare {other.window.picks.join(' + ')} · {other.refuge ? 'survives ' + (other.refuge === 3 ? 'any two bans' : other.refuge === 2 ? 'any one ban' : 'no ban') : other.lost ? other.lost + (other.lost === 1 ? ' reply closes it' : ' replies close it') : other.changes ? 'open after every reply, ' + other.changes + (other.changes === 1 ? ' change' : ' changes') : 'same five after every reply'}</button>}
           </> : <p className="subtle" role="status">Testing opponent responses…</p>}
         </> : turn && !ours ? <>
           <h2>Record their {turn.kind}</h2><p className="subtle">Forecast from draft history. Choose what they played.</p>
