@@ -27,6 +27,16 @@ describe('burn order on Cloud9 Kia vs FlyQuest from Game 1', () => {
     expect(steps[3].cell).toBeNull()
   })
 
+  it('starts the brief’s later games after the live five and charges those champions to every future plan', () => {
+    const current = fromShowcase(pack, 2, 7)
+    const projected = ['Renekton', 'Vi', 'Taliyah', 'Caitlyn', 'Bard']
+    const future = burnOrder(pack, current, c9, order, [], PLANS, { projected, theirBurns: { 3: ['Neeko'] } })
+    expect(future.map(s => s.game)).toEqual([3, 4, 5])
+    expect(drafted(future[0].cell)).toHaveLength(5)
+    expect(drafted(future[0].cell)).not.toContain('Neeko')
+    for (const step of future) for (const c of drafted(step.cell)) expect(projected).not.toContain(c)
+  })
+
   it('never drafts a champion twice: each filed draft burns its five for every later game', () => {
     const seen = new Set<string>()
     for (const s of steps) {

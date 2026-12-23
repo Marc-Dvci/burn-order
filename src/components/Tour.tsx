@@ -4,20 +4,20 @@ export type TourView = 'plan' | 'draft' | 'scout' | 'brief'
 type Stop = { view: TourView; target: string; title: string; body: string }
 
 const STOPS: Stop[] = [
-  { view: 'plan', target: '.call', title: 'Start with the call',
-    body: 'Two answers before any number: what to ban, and which plan to play. Here FlyQuest’s support is down to three proven champions, so one ban phase covers them all.' },
-  { view: 'plan', target: '.team-board.is-them .players', title: 'Whose pool runs dry',
-    body: 'Fearless empties one player at a time. Each number is the proven champions a player has left; games ahead show where they usually stand by then. Click any cell to see the champions behind it.' },
-  { view: 'plan', target: '.burn', title: 'Spend your plans in order',
-    body: 'Your own picks burn too. One plan per game: each game counts your earlier drafts as gone and says what a draft takes from a later one. Change any of them and the rest follows.' },
-  { view: 'plan', target: '.whatif', title: 'Try a ban',
-    body: 'Click champions in and out. The table shows what each of their plans still takes to close, and how many of its drafts are gone.' },
-  { view: 'draft', target: '.col-next', title: 'Draft with it',
-    body: 'On your turn, your best bans or picks with the reason for each. On theirs, what they are likely to do. “Play the real ban” replays the series as it happened.' },
+  { view: 'draft', target: '.desk-tools', title: 'Change the game plan',
+    body: 'Set Play through to Mid + jungle. Watch the picks change. Choose Catch under How we win to see who can start a fight and who can follow up.' },
+  { view: 'draft', target: '.five-lines', title: 'Check in with your players',
+    body: 'Open your top laner, choose Play a tank and confirm. A preference changes the ranking. A veto rules a champion out. Select a champion to see how it fits.' },
+  { view: 'draft', target: '.draft-call', title: 'Swipe for another pick',
+    body: 'Swipe a champion left or press Replace to see another legal five. Pin one player’s champion to keep it. Only a lock records your pick.' },
+  { view: 'draft', target: '.response', title: 'Test their reply',
+    body: 'Select a reply to play both sides. A denial test deliberately takes a champion you wanted. Undo reverses the sequence.' },
+  { view: 'plan', target: '.burn', title: 'Plan across games',
+    body: 'Fearless removes each pick for the rest of the series. File a plan for a later game to see what your earlier picks cost.' },
   { view: 'scout', target: '.scout-answers', title: 'Scout any team',
-    body: 'What a team repeats, what changes from Game 3 on, and who runs dry. Further down, Openings lists every draft that started with a player this thin, and opens each one on the board.' },
+    body: 'See the opponent’s habits and replay an opening from its point in time.' },
   { view: 'brief', target: '.brief', title: 'Take one page to the stage',
-    body: 'The call, the order and the pools on a single A4 page. Press L to open any of 6,866 series as of its own morning, or N to plan any matchup of 512 teams with today’s line-ups.' },
+    body: 'Bring the call, the game plan and the pools. Your players’ original words stay off the sheet.' },
 ]
 
 type Props = { open: boolean; onView: (view: TourView) => void; onClose: () => void }
@@ -53,7 +53,7 @@ export function Tour({ open, onView, onClose }: Props) {
   }, [open, stop])
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) onClose() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
@@ -81,10 +81,10 @@ export function Tour({ open, onView, onClose }: Props) {
 export function Welcome({ onTour, onLoad, onDismiss }: { onTour: () => void; onLoad: () => void; onDismiss: () => void }) {
   return (
     <div className="welcome" role="region" aria-label="First visit">
-      <p><b>Burn Order</b> tells a coaching staff whose champion pool runs dry in a Fearless series, what to ban, and which game plan to keep.</p>
+      <p><b>Call any game plan. The draft adapts.</b><span> Switch Play through to Mid + jungle and watch the next picks change.</span></p>
       <button type="button" className="primary" onClick={onTour}>One-minute tour</button>
       <button type="button" className="ghost" onClick={onLoad}>Load any series</button>
-      <button type="button" className="link" onClick={onDismiss}>Not now</button>
+      <button type="button" className="link" aria-label="Not now" onClick={onDismiss}><span>Not now</span></button>
     </div>
   )
 }

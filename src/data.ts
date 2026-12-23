@@ -14,36 +14,60 @@ const SHIPPED_URL = new URL('data/showcase-outlooks.json', document.baseURI).hre
 
 /** The data pack, with the showcase's simulated outlooks; without those the app works them out itself. */
 export function usePack() {
-  const [data, setData] = useState<{ pack: Pack; shipped: Shipped } | null>(null)
+  const [pack, setPack] = useState<Pack | null>(null)
+  const [shipped, setShipped] = useState<Shipped>([])
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
-    const shipped = fetch(SHIPPED_URL).then(r => (r.ok ? (r.json() as Promise<Shipped>) : []), () => []).catch(() => [])
-    fetch(PACK_URL)
+    const request = new AbortController()
+    const { signal } = request
+    // The series simulation has a worker fallback and should never hold up a draft.
+    fetch(SHIPPED_URL, { signal }).then(r => r.ok ? r.json() : [])
+      .then(result => { if (!signal.aborted && Array.isArray(result)) setShipped(result) }).catch(() => {})
+    fetch(PACK_URL, { signal })
       .then(async response => {
         if (!response.ok) throw new Error(`The data pack answered ${response.status}.`)
-        return { pack: (await response.json()) as Pack, shipped: await shipped }
+        return (await response.json()) as Pack
       })
-      .then(setData, (reason: Error) => setError(reason.message))
+      .then(setPack, (reason: Error) => { if (!signal.aborted) setError(reason.message) })
+    return () => request.abort()
   }, [])
-  return { data, error }
+  return { data: pack && { pack, shipped }, error }
 }
 
-export type ProRecord = { drafts: Drafts; library: Library }
-
-/** Every pro draft since January 2025 and the league library counted from them, fetched once when first needed. */
-export function useDrafts(wanted: boolean) {
-  const [held, setHeld] = useState<ProRecord | null>(null)
+/** Fetch alongside the pack. Release the historical counts before building the team directory. */
+export function useDrafts() {
+  const [drafts, setDrafts] = useState<Drafts | null>(null)
+  const [library, setLibrary] = useState<Library | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
-    if (!wanted || held || failed) return
+    if (failed) return
     let live = true
-    fetch(DRAFTS_URL())
-      .then(async r => (r.ok ? Drafts.read(await r.arrayBuffer()) : Promise.reject(new Error(String(r.status)))))
-      .then(drafts => { if (live) setHeld({ drafts, library: libraryFrom(drafts) }) }, () => { if (live) setFailed(true) })
-    return () => { live = false }
-  }, [wanted, held, failed])
+    let worker: Worker | undefined
+    const request = new AbortController()
+    async function load() {
+      const response = await fetch(DRAFTS_URL(), { signal: request.signal })
+      if (!response.ok) throw new Error(String(response.status))
+      const bytes = await response.arrayBuffer()
+      const archive = await Drafts.read(bytes)
+      if (!live) return
+      setDrafts(archive)
+      const finish = (directory: Library | null) => {
+        worker?.terminate()
+        if (live) setLibrary(directory ?? libraryFrom(archive))
+      }
+      try {
+        worker = new Worker(new URL('./library.worker.ts', import.meta.url), { type: 'module' })
+        worker.onmessage = event => finish(event.data)
+        worker.onerror = event => { event.preventDefault(); finish(null) }
+        worker.onmessageerror = () => finish(null)
+        worker.postMessage(bytes, [bytes])
+      } catch { finish(null) }
+    }
+    void load().catch(() => { if (live) setFailed(true) })
+    return () => { live = false; request.abort(); worker?.terminate() }
+  }, [failed])
   const retry = () => setFailed(false)
-  return { drafts: held?.drafts ?? null, library: held?.library ?? null, failed, retry }
+  return { drafts, library, failed, retry }
 }
 
 /** Gives a worker the basis a question names, once. */

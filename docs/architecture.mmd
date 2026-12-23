@@ -4,23 +4,29 @@ flowchart TB
     riot["69,619 ranked games<br/>traits.py"]
     lp["26,823 pro games<br/>drafts.py · asof.py"]
   end
-  subgraph app["In the browser, src/core"]
+  subgraph app["In the browser"]
     pack["pack.json<br/>the showcase, as of<br/>its morning"]
     traits["traits.json<br/>plans.json"]
     drafts["drafts.bin, 1 MB<br/>every pro draft"]
     asof["asof.ts · report.ts<br/>any team, any day"]
-    openings["openings.ts<br/>who ran dry, and when"]
+    staff["Coach and players<br/>plan, requests, pins and locks"]
+    team["lineup.ts · partners.ts<br/>eligible fives and pairings"]
+    turn["turns.ts · reply worker<br/>pick order and opponent replies"]
     count["players.ts · plans.ts<br/>champions left,<br/>exact bans to close"]
     worker["outlook.ts, four workers<br/>forecast, 400 finishes"]
     search["burn.ts · openers.ts · moves.ts<br/>the burn order, the bans, the next action"]
-    answer["call.ts<br/>what to ban, what to play, what it costs"]
+    answer["useDraftChoice.ts<br/>next picks and projected five"]
     views["Plan · Draft · Scout · Brief"]
   end
   grid --> pack
   riot --> traits
   lp --> drafts
   drafts --> asof
-  drafts --> openings
+  drafts --> team
+  staff --> team
+  count --> team
+  team --> turn
+  turn --> answer
   pack --> worker
   traits --> count
   asof --> count
@@ -28,6 +34,5 @@ flowchart TB
   pack --> count
   count --> search
   worker --> search
-  search --> answer
+  search --> views
   answer --> views
-  openings --> views

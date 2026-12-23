@@ -185,13 +185,17 @@ function playForward(filed: Filed[], skip?: number) {
 
 /** Play a filed order forward from the first open game to the last game the series can reach. */
 export function burnOrder(pack: Pack, series: SeriesState, team: string, order: Order, constraints: readonly Constraint[] = [], plans: Plan[] = PLANS,
-  { theirBurns }: Options = {}): BurnStep[] {
-  const start = firstOpenGame(series)
+  { theirBurns, projected }: Options & { projected?: readonly string[] } = {}): BurnStep[] {
+  // A staff brief already has the live five. Never substitute a second template
+  // for it or spend the same champions again in a later game.
+  const start = projected ? series.games.length + 1 : firstOpenGame(series)
   const byId = new Map(plans.map(p => [p.id, p]))
   const filed: Filed[] = []
   for (let game = start; game <= series.bestOf; game++) {
     const plan = byId.get(order[game] ?? '')
-    if (plan) filed.push({ game, plan, ...plannedInputs(pack, series, team, game, constraints, theirBurns) })
+    if (!plan) continue
+    const burns = projected ? { [game]: [...projected, ...(theirBurns?.[game] ?? [])] } : theirBurns
+    filed.push({ game, plan, ...plannedInputs(pack, series, team, game, constraints, burns) })
   }
   const { cells, lean } = playForward(filed)
   const steps: BurnStep[] = []

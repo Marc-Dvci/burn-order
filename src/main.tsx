@@ -3,6 +3,7 @@ import '@fontsource-variable/geist'
 import '@fontsource-variable/geist-mono'
 import { App } from './App'
 import './styles.css'
+import './draft.css'
 
 createRoot(document.getElementById('root')!).render(<App />)
 

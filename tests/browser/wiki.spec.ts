@@ -77,6 +77,7 @@ test('a series played since the file was built loads from Leaguepedia, with a pa
   await page.getByRole('button', { name: /^Game 4/ }).click()
   await expect(page.locator('.call')).toContainText('Ban Karma, Alistar and Neeko.')
   await page.keyboard.press('2')
+  await page.locator('.turn-track').click()
   await expect(page.getByRole('heading', { name: /Cloud9 to ban/ })).toBeVisible()
   await page.reload()
   await expect(page.locator('.match-score')).toContainText('Cloud9 2–1 FlyQuest')

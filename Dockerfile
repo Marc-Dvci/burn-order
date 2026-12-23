@@ -4,7 +4,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY index.html vite.config.ts ./
 COPY public ./public
-COPY scripts/precache.mjs ./scripts/precache.mjs
+COPY scripts/precache.mjs scripts/rooms.ts ./scripts/
 COPY src ./src
 RUN npx vite build && node scripts/precache.mjs
 

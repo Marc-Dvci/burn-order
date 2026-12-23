@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useId, useRef, type ReactNode } from 'react'
 
 type Props = {
   open: boolean
@@ -16,15 +16,20 @@ type Props = {
 export function Dialog({ open, onClose, title, lede, children, footer, wide = false, className = '' }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
-  useEffect(() => {
+  useLayoutEffect(() => {
     const d = ref.current
     if (!d) return
-    if (open && !d.open) d.showModal()
-    if (!open && d.open) d.close()
+    if (open && !d.open) {
+      d.showModal()
+      d.querySelector<HTMLElement>('[data-initial-focus]')?.focus({ preventScroll: true })
+    }
+    // Close before React detaches a conditional dialog so the browser restores
+    // focus to its opener, including on Escape and a successful selection.
+    return () => { if (d.open) d.close() }
   }, [open])
   return (
     <dialog ref={ref} className={`dialog ${wide ? 'is-wide' : ''} ${className}`} aria-labelledby={`${id}-title`}
-      onClose={onClose} onCancel={e => { e.preventDefault(); onClose() }}
+      onCancel={e => { e.preventDefault(); onClose() }}
       onClick={e => { if (e.target === ref.current) onClose() }}>
       {open && (
         <div className="dialog-body">

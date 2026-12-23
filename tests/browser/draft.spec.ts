@@ -13,6 +13,7 @@ async function simulated(page: Page) {
 
 test('opens Game 4 at Cloud9 Kia’s first ban with its best bans and what FlyQuest wants', async ({ page }) => {
   await page.goto('/?view=series&game=4&slot=0&suggest=0')
+  await page.locator('.turn-track').click()
   await expect(page.getByRole('heading', { name: /Cloud9 Kia to ban/ })).toBeVisible()
   await expect(page.getByLabel('Your best options').getByRole('listitem')).toHaveCount(6)
   await expect(page.getByLabel('Your best options').getByRole('listitem').first()).toContainText("one of Cryogen's last 3 proven champions")
@@ -21,20 +22,29 @@ test('opens Game 4 at Cloud9 Kia’s first ban with its best bans and what FlyQu
   await simulated(page)
   await expect(page.locator('.wants li')).toHaveCount(6)
   await expect(page.locator('.advice')).toContainText(/ban now or take at slot 7|Ban it/)
-  await expect(page.locator('.advice .footnote')).toContainText('win the series')
+  await expect(page.locator('.series-baseline p')).toBeHidden()
+  await page.locator('.series-baseline summary').click()
+  await expect(page.locator('.series-baseline p')).toContainText('win the series')
+  await page.locator('.forecast-check summary').click()
+  await expect(page.locator('.forecast-check p')).toContainText('19.2%')
+  await page.getByText('Both teams’ pools', { exact: false }).first().click()
   await expect(page.locator('.ledger-row')).toHaveCount(10)
   await noSeriousAxeViolations(page)
 })
 
-test('at a pick, what they want is sorted by the series and offers the take', async ({ page }) => {
+test('at a pick, opponent demand separates viable alternatives from the current call', async ({ page }) => {
   await page.goto('/?view=series&game=4&slot=9&suggest=0')
+  await page.locator('.turn-track').click()
   await simulated(page)
   await expect(page.locator('.advice .eyebrow')).toContainText('next you pick')
-  await expect(page.locator('.wants li.is-take').first()).toContainText('Take it')
+  await expect(page.locator('.wants li.is-take').first()).toContainText('Alternative pick')
+  await expect(page.locator('.wants li.is-take').first()).toContainText('Aurora')
+  await expect(page.locator('.take strong')).toHaveText(['Taliyah', 'Yunara'])
 })
 
 test('on our turn the forecast of our own ban is one tab away; on theirs it is the list', async ({ page }) => {
   await page.goto('/?view=draft&game=4&slot=0&suggest=0')
+  await page.locator('.turn-track').click()
   await page.getByRole('button', { name: 'What FlyQuest expects' }).click()
   await expect(page.getByLabel('Forecast').getByRole('listitem')).toHaveCount(6)
   await page.getByRole('button', { name: 'Play the real ban' }).click()
@@ -48,6 +58,7 @@ test('a plan filed on the board is followed live, with the bans the other team h
   await page.getByLabel('Plan for Game 4').selectOption({ label: 'Engage' })
   await page.keyboard.press('Tab')
   await page.getByRole('button', { name: 'Draft', exact: true }).click()
+  await page.locator('summary').filter({ hasText: 'Series templates' }).click()
   const live = page.locator('.plan-live')
   await expect(live).toContainText('Engage')
   await expect(live).toContainText('FlyQuest has 5 bans left: bans alone cannot close it.')
@@ -55,12 +66,14 @@ test('a plan filed on the board is followed live, with the bans the other team h
 
 test('a burned champion cannot be chosen and says which game used it', async ({ page }) => {
   await page.goto('/?view=series&game=4&slot=0&suggest=0')
+  await page.locator('.turn-track').click()
   const burned = page.getByRole('button', { name: /Played in Game 1/ }).first()
   await expect(burned).toBeDisabled()
 })
 
 test('playing the real draft ranks each action and undo restores the slot', async ({ page }) => {
   await page.goto('/?view=series&game=4&slot=0&suggest=0')
+  await page.locator('.turn-track').click()
   await page.getByRole('button', { name: 'Play the real ban' }).click()
   await expect(page.getByRole('heading', { name: /FlyQuest to ban/ })).toBeVisible()
   await expect(page.locator('.slot.is-done')).toHaveCount(1)
@@ -73,6 +86,7 @@ test('playing the real draft ranks each action and undo restores the slot', asyn
 
 test('typing a name and pressing Enter enters it', async ({ page }) => {
   await page.goto('/?view=series&game=4&slot=0&suggest=0')
+  await page.locator('.turn-track').click()
   const search = page.getByRole('textbox', { name: 'Find a champion' })
   await search.fill('ahr')
   await search.press('Enter')
@@ -81,6 +95,7 @@ test('typing a name and pressing Enter enters it', async ({ page }) => {
 
 test('finishing Game 4 opens Game 5 with forty champions burned', async ({ page }) => {
   await page.goto('/?view=series&game=4&slot=0&suggest=0')
+  await page.locator('.turn-track').click()
   for (let i = 0; i < 20; i++) await page.locator('button.real').click()
   await page.getByRole('button', { name: /real result/ }).click()
   await page.getByRole('button', { name: 'Open Game 5' }).click()
@@ -116,12 +131,15 @@ test('the brief prints one page without the app chrome', async ({ page }) => {
 
 test('the production build reopens offline', async ({ page, context }) => {
   await page.goto('/?view=series&game=4&slot=0&suggest=0')
+  await page.locator('.turn-track').click()
   await expect(page.getByRole('heading', { name: /to ban/ })).toBeVisible()
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.reload()
+  await page.locator('.turn-track').click()
   await expect(page.getByRole('heading', { name: /to ban/ })).toBeVisible()
   await context.setOffline(true)
   await page.reload()
+  await page.locator('.turn-track').click()
   await expect(page.getByRole('heading', { name: /to ban/ })).toBeVisible()
   await context.setOffline(false)
 })

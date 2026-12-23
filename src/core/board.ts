@@ -87,7 +87,7 @@ export function inputsFor(pack: Pack, series: SeriesState, team: string, gameInd
       candidates[role] = [own[role]!]
       continue
     }
-    candidates[role] = applyConstraints(entries, role, gameIndex + 1, constraints).filter(c => !gone.has(c) && !ownPicked.has(c))
+    candidates[role] = applyConstraints(entries, role, gameIndex + 1, gameIndex < series.games.length - 1 ? [] : constraints).filter(c => !gone.has(c) && !ownPicked.has(c))
   }
   return { candidates, comfort, locked: [...ownPicked], players: playersOf(pack, team) }
 }

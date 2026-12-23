@@ -29,9 +29,9 @@ export function MatchHeader({ pack, series, us, onOpenGame }: Props) {
           const winner = series.games[n - 1]?.winner
           const available = n === now || (replaying && !!show?.games.find(s => s.number === n))
           return (
-            <button key={n} type="button" disabled={!available} aria-current={n === now ? 'page' : undefined}
+            <button key={n} type="button" disabled={!available} title={n === now ? 'Current game' : available ? 'Replay Game ' + n + ' with the original earlier games' : undefined} aria-label={'Game ' + n + (winner ? ', ' + name(winner) + ' won' : '')} aria-current={n === now ? 'page' : undefined}
               className={`game-tab ${n === now ? 'is-on' : ''}`} onClick={() => onOpenGame(n)}>
-              Game {n}
+              <span className="game-number">G<span>ame </span>{n}</span>
               {winner && <span className={`dot ${winner === us ? 'us' : 'them'}`} aria-label={`${name(winner)} won`} />}
             </button>
           )

@@ -1,5 +1,6 @@
 import asOfCalibration from '../data/calibration-asof.json'
 import gridCalibration from '../data/calibration.json'
+import showcaseCalibration from '../data/calibration-showcase.json'
 import { calibrate, leagueMeta } from './calibration'
 import { openRoles } from './forecast'
 import { ROLES, type Kind, type Pack, type Role } from './pack'
@@ -110,8 +111,13 @@ export function picksLeft(series: SeriesState, team: string) {
 /** Most games the series can still play after the current one. */
 export const laterGamesMax = (series: SeriesState) => Math.max(0, series.bestOf - series.games.length)
 
-/** The calibration fitted on the same kind of forecast the pack gives: GRID's leagues, or every league as of a day. */
-export const calibrationOf = (pack: Pack) => (pack.source.provider === 'GRID' ? gridCalibration : asOfCalibration)
+type CalibrationFit = typeof gridCalibration & { check?: typeof showcaseCalibration.check }
+
+/** Only use coefficients fitted before this match. Older replays show raw rollout shares. */
+export function calibrationOf(pack: Pick<Pack, 'asOf' | 'source'>): CalibrationFit | null {
+  const fits = pack.source.provider === 'GRID' ? [gridCalibration, showcaseCalibration] : [asOfCalibration]
+  return fits.find(f => f.fittedOn.before <= pack.asOf) ?? null
+}
 
 /** Every champion the opponent may still pick, with the evidence and what each option costs us. */
 export function wants(pack: Pack, series: SeriesState, outlook: Outlook, us: string): Want[] {
@@ -131,12 +137,14 @@ export function wants(pack: Pack, series: SeriesState, outlook: Outlook, us: str
     const now = theirNow ? outlook.thisGame[them]?.[champion] ?? 0 : 0
     const later = outlook.laterGames[them]?.[champion] ?? 0
     const ours = proof(pack, us, champion, ourRoles.length ? ourRoles : ROLES)
-    const thisGame = theirNow ? calibrate({ sim: now, meta: meta(champion, theirNow) }, calibration.thisGame) : 0
+    const estimated = (sim: number, picks: number, horizon: 'thisGame' | 'restOfSeries' | 'laterGames') =>
+      calibration ? calibrate({ sim, meta: meta(champion, picks) }, calibration[horizon]) : sim
+    const thisGame = theirNow ? estimated(now, theirNow, 'thisGame') : 0
     out.push({
       champion,
       thisGame,
-      restOfSeries: laterPicks ? Math.max(thisGame, calibrate({ sim: Math.min(1, now + later), meta: meta(champion, theirNow + laterPicks) }, calibration.restOfSeries)) : thisGame,
-      ourLater: laterPicks ? calibrate({ sim: outlook.laterGames[us]?.[champion] ?? 0, meta: meta(champion, laterPicks) }, calibration.laterGames) : 0,
+      restOfSeries: laterPicks ? Math.max(thisGame, estimated(Math.min(1, now + later), theirNow + laterPicks, 'restOfSeries')) : thisGame,
+      ourLater: laterPicks ? estimated(outlook.laterGames[us]?.[champion] ?? 0, laterPicks, 'laterGames') : 0,
       theirs: proof(pack, them, champion, theirRoles.length ? theirRoles : ROLES),
       ours,
       takeable: !!ours && ours.games >= 2 && ourRoles.includes(ours.role),
@@ -156,7 +164,7 @@ export function wanted(pack: Pack, series: SeriesState, outlook: Outlook, us: st
   return { next, slots: { bans: ourBansLeft(series, us), picks: ourPicksLeft(series, us) }, rows: all.sort((a, b) => key(b) - key(a)).slice(0, limit) }
 }
 
-export type Option = { kind: 'take' | 'ban or take' | 'ban' | 'expect'; label: string }
+export type Option = { kind: 'take' | 'ban or take' | 'ban' | 'expect' | 'watch'; label: string }
 export type Slots = { bans: readonly number[]; picks: readonly number[] }
 
 /**

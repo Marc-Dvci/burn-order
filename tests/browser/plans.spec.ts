@@ -7,7 +7,7 @@ async function noSeriousAxeViolations(page: Page) {
 }
 
 test('opens on the call: which bans finish a player, and which plan to play', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?view=plan&game=4&slot=0')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cloud9 Kia 2–1 FlyQuest')
   const call = page.getByRole('region', { name: 'The call for Game 4' })
   await expect(call).toContainText('Ban Karma, Alistar and Neeko.')

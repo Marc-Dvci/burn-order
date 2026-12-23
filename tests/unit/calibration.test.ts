@@ -76,6 +76,22 @@ describe('league meta prior', () => {
 })
 
 describe('the shipped calibration', () => {
+  it('keeps the showcase on the evaluation side of its own date split', async () => {
+    const { default: fit } = await import('../../src/data/calibration-showcase.json')
+    const { default: report } = await import('../../docs/showcase-check.json')
+    const { default: pack } = await import('../../public/data/pack.json')
+    expect(fit.fittedOn).toEqual(report.fittedOn)
+    expect(fit.check.series).toBe(report.check.series)
+    for (const name of ['thisGame', 'restOfSeries'] as const) {
+      const row = report[name]
+      expect(fit.check[name]).toEqual({ topFive: row.topFive, meta: row.meta, interval: row.gap.gap })
+    }
+    expect(report.check.from).toBe(pack.asOf)
+    expect(report.fittedOn.before <= report.check.from).toBe(true)
+    for (const name of ['thisGame', 'restOfSeries', 'laterGames'] as const) {
+      expect(fit[name].coef).toEqual(report[name].coef)
+    }
+  })
   it('is the fit the held-out check reports, fitted on the series before the check set', async () => {
     const { default: shipped } = await import('../../src/data/calibration.json')
     const { default: check } = await import('../../docs/simulation-check.json')

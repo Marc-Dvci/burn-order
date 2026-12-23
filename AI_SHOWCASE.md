@@ -1,8 +1,6 @@
 # Building Burn Order with JetBrains tools
 
-Burn Order (called Fogless until 11 December 2026) is a Fearless draft tool for League of Legends coaching staffs. This page records how I used
-PyCharm, Junie, Air and Qodana on it: what each one did, what it cost, and how I checked each result before
-it went into the repository.
+I built Burn Order so a League of Legends coach can change the game plan mid-draft and see which five champions still fit. I used PyCharm, Junie, Air and Qodana to build and check the tools behind those decisions. The session records below cover each task, its cost and how I verified the result.
 
 | Session | Tool | Time | Cost | Result |
 |---|---|---|---|---|

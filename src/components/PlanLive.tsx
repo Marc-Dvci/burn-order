@@ -41,7 +41,7 @@ export function PlanLive({ pack, series, us, constraints, order: filed, plans: P
     : undefined
   return (
     <section className="plan-live" aria-labelledby="plan-live-title">
-      <p className="eyebrow" id="plan-live-title">Game plans · live</p>
+      <p className="eyebrow" id="plan-live-title">Series templates · before check-ins</p>
       <div className="plan-live-row">
         <span className="us">{name(us)}</span>
         {mine ? (
@@ -51,8 +51,8 @@ export function PlanLive({ pack, series, us, constraints, order: filed, plans: P
         {!safe && mine?.cell.open && mine.cell.bans !== null && (
           <span className="closing">{mine.cell.closing.map(c => <span key={c} className="named"><Portrait champion={c} size={28} state="banned" decorative /><small>{c}</small></span>)}</span>
         )}
-        {keep && <p className="plan-keep">Take <b>{keep}</b> now and {name(them)} cannot ban the plan away.</p>}
-        {mine && !mine.cell.open && fallback && <p className="plan-keep">Fall back to <b>{fallback.c.open ? PLANS[fallback.i].short : ''}</b> ({bansText(fallback.c)}).</p>}
+        {keep && <p className="plan-keep"><b>{keep}</b> is part of the ban set that closes this template.</p>}
+        {mine && !mine.cell.open && fallback && <p className="plan-keep">Another open template is <b>{PLANS[fallback.i].short}</b> ({bansText(fallback.c)}).</p>}
       </div>
       {likely && (
         <div className="plan-live-row">

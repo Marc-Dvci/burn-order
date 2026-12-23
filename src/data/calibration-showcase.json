@@ -1,0 +1,51 @@
+{
+ "check": {
+  "series": 31,
+  "thisGame": {
+   "topFive": 0.1924,
+   "meta": 0.1612,
+   "interval": [
+    0.01,
+    0.0511
+   ]
+  },
+  "restOfSeries": {
+   "topFive": 0.1345,
+   "meta": 0.1321,
+   "interval": [
+    -0.0158,
+    0.0175
+   ]
+  }
+ },
+ "fittedOn": {
+  "from": "2026-05-02",
+  "series": 24,
+  "games": 59,
+  "before": "2026-05-23"
+ },
+ "thisGame": {
+  "coef": [
+   -0.2032,
+   0.847,
+   0.0744,
+   0
+  ]
+ },
+ "restOfSeries": {
+  "coef": [
+   -0.267,
+   0.7964,
+   0.0683,
+   0
+  ]
+ },
+ "laterGames": {
+  "coef": [
+   -0.3921,
+   0.6948,
+   0.1716,
+   0
+  ]
+ }
+}

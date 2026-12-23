@@ -1,18 +1,14 @@
 # Methodology
 
-Burn Order answers six questions a coaching staff asks before and during a Fearless series:
+## How the draft adapts
 
-1. Which of their players is running out of champions, and which bans finish the job?
-2. Which of our game plans, and of theirs, survive Fearless, and how many bans does each take to close?
-3. In what order should we spend our plans, when every pick we make burns a champion we might need later?
-4. At this slot of the draft, what should we ban or take?
-5. What does this opponent repeat in the draft?
-6. How does their draft change in Games 3 to 5, when the champions played earlier are gone for both teams?
-7. Where does this series stand right now, for any two teams in any league?
+A coach picks where to invest resources and how to win fights. Players can ask for specific champions, roles in a fight or pick timing. [The lineup solver](../src/core/lineup.ts) combines those requests with player pools, recorded locks, bans and Fearless restrictions.
 
-The showcase series reads a data pack built from GRID's official feeds as of the morning it was played. Every other
-series reads one file with every pro draft on Leaguepedia since January 2025, counted again as of its own morning
-(section 10). Every number comes from code over those two sources and ranked games. There is no language model in the product.
+At the opening decision, Cloud9 can field 27,979 qualifying lineups around a bot carry playing front to back. Switching to mid and jungle leaves 12,089. Asking the team to catch isolated targets leaves 6,138. The [browser test](../tests/browser/coherence.spec.ts) verifies the recommendations at each step. [Solver checks](../tests/unit/adaptive.test.ts) compare the counts and top scores with direct enumeration across 49 combinations.
+
+[The staff guide](adaptive-draft.md) explains how player preferences, observed pairs and matchup evidence affect the ranking. The sections below cover opponent demand, scouting, the cost of bans and planning across games.
+
+The Cloud9 vs FlyQuest replay uses a GRID data pack built for the morning of the match. The browser rebuilds other historical series from Leaguepedia drafts dated before each series. Riot ranked timelines supply champion traits.
 
 ## 1. From feeds to games
 
@@ -60,8 +56,7 @@ decision of the 58 series that started on or after 1 May 2026 ([evaluation.json]
 The per-decision probabilities are calibrated: on the held-out picks, the temperature that
 minimises log loss is 1.0, and the mean top-1 probability (15.4%) sits close to the top-1 hit rate (17.2%).
 
-The showcase series (Cloud9 Kia vs FlyQuest, 23 May 2026) is never in the forecast's training. With the pack the
-app ships, the real action was in the top five for 55 of its 100 draft actions
+The forecast uses matches played before Cloud9 Kia faced FlyQuest on 23 May 2026. Its top five included the recorded action for 55 of the 100 turns
 (`tests/fixtures/parity.json`).
 
 ### Any team, any league, any day
@@ -102,25 +97,20 @@ every GRID game before the pack date, and a logistic model of blue-side wins on 
 fitted on the pre-game ratings (`team_strength` in `pipeline/pack.py`). The next game's side and
 draft order are drawn from what losers chose in 247 game changes of 2026 (red side 78%, first pick 58%).
 
-Because a winner depends only on team strength and side, the chance that each later game is played and that
-each team wins the series is computed exactly over every possible score (`fate`), not counted from the
-finishes: a ban or a pick never moves it.
+The series outlook uses the score, team strength and side. The `fate` function sums the probabilities of every possible score to calculate each team's series win probability and the chance of reaching each later game.
 
 From the finishes it reads, for each team and champion, the share in which the team picks it later
 in this game and the share in which it picks it in this game or a later one. Each share is combined
-with league meta and calibrated (below).
+with league meta when an earlier calibration is available. The [date check](../src/core/advice.ts) otherwise returns the raw simulation share.
 
-**What they want** lists the opponent's champions with both calibrated chances and one option:
+**What they want** lists the opponent's champions with both estimates and one option per row.
+The [live filter](../src/core/liveAdvice.ts) verifies each option against the current locks, player limits, pins and plan. A pass removes an option from the current decision. A champion can still appear in the opponent's forecast when taking or banning it would rule out the coach’s plan. These are individual alternatives, each evaluated from the same position.
 
 - **Ban it** when a ban is our next action. The list is sorted by the chance in this game, because a ban lasts one game.
 - **Ban now or take at slot n** when a ban is our next action and one of our players can take the
   champion at our next pick, slot n: a ban removes it for this game, a pick removes it for the series.
-- **Take it** when our next action is a pick and one of our players has played the champion at least
-  twice this season in a role we still need. The list is sorted by the chance before the series
-  ends, because a pick is burned for both teams. The row also shows what taking it costs: the
-  calibrated chance that we would have picked it ourselves in a later game (its own calibration,
-  checked below).
-- **Ban it at slot n** when the next ban of ours comes after a pick, and **Expect it** when we have no ban left in this game.
+- **Next pick** identifies a champion in the proposed window. **In the five** marks another member of the projection. **Alternative pick** means the solver found a different legal five with that champion. These options require evidence for our player in an open role. The list sorts by estimated demand before the series ends because picks are burned for both teams. The estimate of our own later use has a separate calibration.
+- **Ban it at slot n** when a pick comes before the next ban. **Expect it** appears after the last ban.
 
 ### Calibration on GRID's held-out series
 
@@ -138,16 +128,30 @@ champions still legal:
 - **league meta**: in proportion to the recency-weighted league pick rate;
 - **team habit**: in proportion to the team's own recency-weighted picks.
 
-Four logistic models are fitted on the 40 series that started before 1 July 2026 and scored on the
-15 series that started after (44 games). The 40 include the showcase series: its forecast and simulation
-never saw it, and the three calibration coefficients per horizon were fitted on a window that contains it.
+### Calibration for the opening draft
+
+The Cloud9 vs FlyQuest replay uses [coefficients fitted before 23 May](../src/data/calibration-showcase.json). The calibration has 24 GRID series with 59 games from 2 May through 22 May. The [check](showcase-check.json) covers all 31 remaining series with 103 games, including the showcase. The inputs are simulated demand and league popularity. Each series uses its own earlier monthly forecast. The cutoff controls the calibration step separately from the fit of those forecasts.
+
+| Remaining picks covered by the five highest estimates | Combined | League popularity | 95% interval for difference in percentage points |
+|---|---:|---:|---:|
+| Current game | 19.24% | 16.12% | +1.00 to +5.11 |
+| Rest of the series including the current game | 13.45% | 13.21% | −1.58 to +1.75 |
+| Later games only | 12.03% | 11.41% | −1.44 to +2.57 |
+
+At each checkpoint, count the remaining picks among the five highest estimates. Sum those hits across checkpoints and divide by the total number of remaining picks. Section 2 scores a single next action. The table above measures coverage over each longer horizon, with 95% intervals from 2,000 resamples of complete series.
+
+With the licensed evaluation data, run `npm run check:simulation` to produce the per-series rows, then `npm run check:showcase` to [refit and score](../tests/eval/showcase.eval.ts). The latter checks the cached series split and reproduces the coefficients below before it writes either artifact. With the public checkout, `npm test` checks the saved report, date boundaries and runtime selection.
+
+### July reference fit
+
+For comparison the original study fits four logistic models on the 40 series that started before 1 July 2026 and scores them on the 15 series that started afterwards (44 games). The May showcase occurs inside this longer fitting window. The app only uses these coefficients for GRID data dated 1 July or later.
 
 | Model | Inputs |
 |---|---|
 | League meta | the league meta prior |
 | Scouting sheet | league meta and team habit |
 | Simulation | the simulated share |
-| Shown | the simulated share and league meta. This is what the app shows (`src/core/calibration.ts`, coefficients in `src/data/calibration.json`) |
+| Shown | the simulated share and league meta. July reference estimate from `src/core/calibration.ts` and `src/data/calibration.json` |
 
 | Check set, 15 series | Pairs | Log loss: league meta | Scouting sheet | Simulation | Shown |
 |---|---:|---:|---:|---:|---:|
@@ -161,16 +165,9 @@ never saw it, and the three calibration coefficients per horizon were fitted on 
 | Picks before the series ends | 13.8% | 13.5% | 12.0% | 13.2% | −1.9 to +0.6 points |
 | Picks in a later game | 11.7% | 11.4% | 11.9% | 11.7% | −2.4 to +2.4 points |
 
-The intervals resample the 15 check series with replacement 2,000 times, because picks inside one series
-are not independent. For the rest of the current game, the chances the app shows have the lowest log loss of
-the four, and their top five holds 18.9% of the team's real picks against
-16.6% for league meta, a gap of +0.3 to +4.4 points. Before the series ends, and in later
-games, they match league meta. A sheet that adds each team's own habit, as fitted on May and June, scores
-worse than league meta alone on the series from July on, which is why the app leaves the team habit to the
-forecast that drafts inside the simulation. The chance that we would play a champion in a later game has
-its own calibration (`laterGames` in `src/data/calibration.json`).
+The July check resamples all 15 series with replacement 2,000 times. Keeping each series together preserves the relationship between picks. In the current game, the July reference estimates covered 18.9% of remaining picks against 16.6% for league popularity. The draft forecast includes team habits. A separate set of coefficients in `laterGames` estimates whether the team will want a champion in a later game.
 
-The chances the app shows, against what happened on the check set:
+The following table compares the July reference estimates with observed frequencies.
 
 | Chance shown | Range | Pairs | Predicted | Observed |
 |---|---|---:|---:|---:|
@@ -203,8 +200,7 @@ Intervals resample the 55 series (38 for Games 3 to 5) 2,000 times.
 
 ### The same check for every league
 
-For every series but the showcase, the app simulates with the forecast of section 2, rebuilt as of the series' morning, and has its own
-calibration. `npm run check:asof` (`tests/eval/asof.eval.ts`) runs the browser code on 600 Fearless series drawn with a fixed seed from
+For Leaguepedia matches the app simulates with the section 2 forecast, rebuilt as of the series' morning. It uses raw simulation shares for dates before 1 September 2026. Starting on that date, it uses the Leaguepedia calibration. `npm run check:asof` (`tests/eval/asof.eval.ts`) runs the browser code on 600 Fearless series drawn with a fixed seed from
 the file the repository ships, so anyone can repeat it: 200 from July and August 2026 fit the calibration, and 400 from
 September to 9 December (1,201 games) check it ([simulation-check-asof.json](simulation-check-asof.json)). The forecast's weights
 were fitted on series before July.
@@ -333,10 +329,7 @@ the other team (section 7): the bans it still needs to close, and the share of i
 best three are found by trying every trio of the ten champions that hurt most alone; a set is better when it
 takes more depth, each plan weighted by how often the team runs it at this stage of a series, then when it
 removes more drafts. `tests/unit/openers.property.test.ts` compares the search with brute force over every set
-on small pools. On your turn in the draft, `src/core/moves.ts` orders your bans by how much of the opponent's
-game they touch (the chance they pick the champion, joined with how far it thins each plan they run, less what
-it costs the plan you filed) and your picks by how safe they leave that plan from the bans the other team still
-has, the needs they fill, and whether a later filed plan hangs on the champion.
+on small pools. On a ban turn, `src/core/turns.ts` checks opponent pool depth, expected demand and the cost to the active five. The series log ranks safe bans by their effect on the opponent's plans. On a pick turn, `projectedPicks` in `src/core/moves.ts` lists the live five with the proposed locks first.
 
 ## 6. One model in two languages
 
@@ -347,9 +340,7 @@ every other series has its own pair, `pipeline/asof.py` and `src/core/asof.ts` (
 
 ## 7. Game plans: what Fearless really burns
 
-A coach drafts a plan, not a list of champions: play through mid and jungle, protect the carry, pick
-and catch. Fearless removes champions, and the plan board measures what that does to each plan of
-each team, game by game.
+Each Fearless pick reduces the pool for both teams. The plan board measures how many bans would close a strategy such as protecting a carry or playing through mid and jungle.
 
 ### Plans as role requirements
 
@@ -382,7 +373,7 @@ seconds, box scores), with 95% intervals from resampling whole series
 | First legendary item (earlier is higher) | Top / Jungle / Mid / Bot | 0.29 / 0.29 / 0.18 / 0.21 | 0.11 to 0.35 | 3,480 |
 | Jungler on the top half, 3:00 to 10:00 | Jungle | 0.03 | −0.05 to 0.11 | 870 |
 
-Jungle pathing does not follow the champion, so the board leaves it to the team.
+The board reports jungle paths at team level.
 
 ### Open, closed, and the bans that close a plan
 
@@ -418,8 +409,7 @@ champion). Drafts run: share of 1,230 and 456 team-games, every one with five kn
 | **Plans needing 3+ bans (of 8)** | **7.2** | **6.6** | **5.4** | **4.3** | **2.6** | | |
 | Plans already closed | 0% | 1% | 2% | 4% | 12% | | |
 
-Games that reach Game 5 are not a random sample of series, so the table describes what Fearless did to these
-teams, not a causal effect of game number. Counting every champion with a single stage game instead, the plans
+The table describes the teams that reached each game. Counting every champion with a single stage game, the plans
 needing three or more bans go from 7.7 of 8 in Game 1 to 5.4 in Game 5 (`everyStagePick` in the same file).
 
 ### Does the board read real drafts?

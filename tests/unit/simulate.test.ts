@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import packJson from '../../public/data/pack.json'
-import calibration from '../../src/data/calibration.json'
+import calibration from '../../src/data/calibration-showcase.json'
+import { calibrationOf } from '../../src/core/advice'
 import { banTargets, laterGamesMax, optionFor, ourBansLeft, ourNext, picksLeft, proof, rolesLeft, takeTargets, wanted, wants, type Want } from '../../src/core/advice'
 import { calibrate, leagueMeta } from '../../src/core/calibration'
 import { explain, rankOf } from '../../src/core/explain'
@@ -16,6 +17,19 @@ const us = start.teams.find(t => pack.showcase!.names[t] === 'Cloud9 Kia')!
 const them = start.teams.find(t => t !== us)!
 
 describe('series simulation', () => {
+  it('uses only earlier calibration rows and falls back to actual simulation shares on older dates', () => {
+    expect(calibrationOf(pack)).toEqual(calibration)
+    expect(calibration.fittedOn.before).toBe(pack.asOf)
+    expect(calibrationOf({ ...pack, asOf: '2026-07-01' })?.fittedOn.series).toBe(40)
+    const earlier = { ...pack, asOf: '2026-05-22' }
+    expect(calibrationOf(earlier)).toBeNull()
+    const archive = { source: { ...pack.source, provider: 'Leaguepedia' } }
+    expect(calibrationOf({ ...archive, asOf: '2026-08-31' })).toBeNull()
+    expect(calibrationOf({ ...archive, asOf: '2026-09-01' })?.fittedOn.series).toBe(200)
+    for (const w of wants(earlier, start, outlook, us)) {
+      expect(w.thisGame).toBe(outlook.thisGame[them][w.champion] ?? 0)
+    }
+  })
   it('is reproducible for a seed', () => {
     expect(simulate(pack, start, 40, 9)).toEqual(simulate(pack, start, 40, 9))
     const a = rng(1)

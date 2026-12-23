@@ -28,7 +28,7 @@ report comes from the draft file below.
   (drakes, void grubs, Rift Herald, Baron, scuttle crabs, towers) with time, team and position;
 - the winner and game length, checked against `meta/games.csv` (1,736 of 1,736 agree).
 
-Roles are not in the feed. `pipeline/features.py` assigns them from where each player stands
+`pipeline/features.py` infers roles from where each player stands
 between 2:00 and 8:00: the player with most samples in jungle or river is the jungler, top and mid
 take the player with most samples in their lane, and of the two left the one with less net worth at
 10:00 is the support. The assignment is consistent: 93.4% of player-games get the role that the same player is assigned most often across all of that player's games.
@@ -86,9 +86,9 @@ rest of the Leaguepedia material it is shared under CC BY-SA 3.0 with attributio
 `pipeline/board_check.py` reads the same Leaguepedia scoreboards as the pool study, every league since July 2025,
 into `docs/board-check.json`.
 
-A coach's own data never leaves the browser: limits, the burn order, notes, pool edits, plans and
-typed teams sit in `localStorage`, and a shared link carries them compressed in the URL fragment,
-which browsers do not send to the server.
+The browser stores limits, the burn order, notes, pool edits, plans and custom teams in `localStorage`. A shared link carries prep data in the URL fragment. Share it only with the intended staff.
+
+For [player check-ins](adaptive-draft.md#check-in-links), the local preview server offers a 30-minute mailbox for structured choices. Static hosting uses response codes. The player’s original message stays on their device. The coach reviews the selected options before applying them.
 
 ## What the repository holds
 

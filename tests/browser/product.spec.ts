@@ -14,17 +14,18 @@ const us = (page: Page) => page.locator('.team-board.is-us')
 
 test('a first visit offers a tour of the real app, which opens each view and can be ended at any stop', async ({ page }) => {
   await page.goto('/')
+  await expect(page.getByRole('region', { name: 'First visit' })).toContainText('Call any game plan. The draft adapts.')
   await page.getByRole('button', { name: 'One-minute tour', exact: true }).click()
   const tour = page.getByRole('region', { name: 'Tour' })
-  await expect(tour).toContainText('Start with the call')
+  await expect(tour).toContainText('Change the game plan')
   await expect(page.locator('.tour-ring')).toBeVisible()
   await noSeriousAxeViolations(page)
-  for (const stop of ['Whose pool runs dry', 'Spend your plans in order', 'Try a ban']) {
+  for (const stop of ['Check in with your players', 'Swipe for another pick', 'Test their reply']) {
     await tour.getByRole('button', { name: 'Next' }).click()
     await expect(tour).toContainText(stop)
   }
   await tour.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByRole('heading', { name: /Cloud9 Kia to ban/ })).toBeVisible()
+  await expect(tour).toContainText('Plan across games')
   await tour.getByRole('button', { name: 'Next' }).click()
   await expect(tour).toContainText('Scout any team')
   await expect(page.locator('.scout-answers')).toBeVisible()
@@ -163,6 +164,7 @@ test('the board works from the keyboard', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
   await page.keyboard.press('Escape')
   await page.keyboard.press('2')
+  await page.locator('.turn-track').click()
   await expect(page.getByRole('heading', { name: /Cloud9 Kia to ban/ })).toBeVisible()
   await page.keyboard.press('/')
   await expect(page.getByRole('textbox', { name: 'Find a champion' })).toBeFocused()
@@ -173,6 +175,7 @@ test('the board works from the keyboard', async ({ page }) => {
 
 test('in practice mode the opponent drafts itself', async ({ page }) => {
   await page.goto('/?view=draft&game=4&slot=0&suggest=0')
+  await page.locator('.turn-track').click()
   await page.getByRole('checkbox', { name: /Practice: FlyQuest drafts itself/ }).check()
   const search = page.getByRole('textbox', { name: 'Find a champion' })
   await search.fill('ahri')
@@ -183,6 +186,7 @@ test('in practice mode the opponent drafts itself', async ({ page }) => {
 
 test('a champion outside the GRID games can still be drafted', async ({ page }) => {
   await page.goto('/?view=draft&game=4&slot=0&suggest=0')
+  await page.locator('.turn-track').click()
   const search = page.getByRole('textbox', { name: 'Find a champion' })
   await search.fill('kayn')
   await search.press('Enter')

@@ -5,4 +5,5 @@
 !vite.config.ts
 !public
 !scripts/precache.mjs
+!scripts/rooms.ts
 !src

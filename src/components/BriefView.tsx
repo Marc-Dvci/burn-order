@@ -1,4 +1,6 @@
-import { optionFor, wanted } from '../core/advice'
+import { wanted } from '../core/advice'
+import { solve } from '../core/lineup'
+import { liveOption, type Projection } from '../core/liveAdvice'
 import type { Pack } from '../core/pack'
 import { banCall, planCall } from '../core/call'
 import type { Constraint } from '../core/constraints'
@@ -14,11 +16,12 @@ import { depth, depthText, type BurnStep } from '../core/burn'
 import { ROLES } from '../core/pack'
 import type { Plan } from '../core/plans'
 import { PRODUCT } from './Brand'
+import { Tactics, type Live } from './Tactics'
 
 type Props = { pack: Pack; series: SeriesState; us: string; outlook: Outlook | null; plans: Plan[]; steps: BurnStep[]; notes: string; bans: string[]; dry: DryPlayer | null; limits: readonly Constraint[]; proven: number }
 
 /** One printable page for the next game: what is gone, what they want with one option each, who runs thin. */
-export function BriefView({ pack, series, us, outlook, plans, steps, notes, bans: set, dry, limits, proven }: Props) {
+export function BriefView({ pack, series, us, outlook, plans, steps, notes, bans: set, dry, limits, proven, live, choice }: Props & { live?: Live; choice: Projection }) {
   const them = otherTeam(series, us)
   const name = (team: string) => pack.memory.teams[team]?.name ?? team
   const game = current(series)
@@ -32,10 +35,11 @@ export function BriefView({ pack, series, us, outlook, plans, steps, notes, bans
   const rows = { [us]: playersOver(pack, series, us, limits, proven), [them]: playersOver(pack, series, them, [], proven) }
   const thin = (team: string) => rows[team].filter(r => !r.games[now - 1].picked).sort((a, b) => a.games[now - 1].left.length - b.games[now - 1].left.length).slice(0, 3)
   const left = game.winner ? 0 : ourBansLeft(series, us).length
-  const ban = left ? banCall({ other: name(them), game: now, rows: rows[them], dry, best: set.length ? banEffects(pack, series, them, set, plans) : null, typicalLeft: outlook?.typicalLeft?.[them], short: id => plans.find(p => p.id === id)?.short ?? id }) : null
+  const invalidBans = left > 0 && set.length > 0 && (set.length > left || set.some(c => choice.skipped?.includes(c) || (live && Object.values(live.line.best).includes(c))) || !solve(choice.field, set).count)
+  const ban = left && !invalidBans ? banCall({ other: name(them), game: now, rows: rows[them], dry, best: set.length ? banEffects(pack, series, them, set, plans) : null, typicalLeft: live ? undefined : outlook?.typicalLeft?.[them], short: id => plans.find(p => p.id === id)?.short ?? id }) : null
   const play = steps.some(st => st.plan) ? planCall(steps, name(them)) : null
   const bans = scout ? repeatedBans(scout, 60).filter(b => !gone.has(b.champion)).slice(0, 5) : []
-  const filed = steps.filter(st => st.plan && st.cell)
+  const filed = live && !live.line.count ? [] : steps.filter(st => st.plan && st.cell)
   const want = outlook ? wanted(pack, series, outlook, us, filed.length ? 6 : 8) : null
   const closers = bansAgainst(pack, series, them, game.winner ? 5 : ourBansLeft(series, us).length, plans, 2)
   const short = (id: string) => plans.find(p => p.id === id)?.short ?? id
@@ -51,10 +55,12 @@ export function BriefView({ pack, series, us, outlook, plans, steps, notes, bans
         <h1>{name(us)} {score[us]}–{score[them]} {name(them)}</h1>
         <p>{name(game.first)} drafts first · {name(game.blue)} on blue · {lockouts.length} champions burned</p>
       </header>
-      {(ban || play) && (
+      {live && <Tactics live={live} next={choice.options?.[0]?.picks} />}
+      {invalidBans && <p>Review the trial bans on the Plan board before using this brief. They conflict with the current draft.</p>}
+      {(ban || (play && !live)) && (
         <section className="brief-call">
-          {ban && <p><b>{ban.headline}</b> {ban.reason}</p>}
-          {play && <p><b>{play.headline}</b> {play.reason}</p>}
+          {ban && <p><b>{want?.next === 'pick' && ban.champions.length > 0 && 'Next ban phase · '}{ban.headline}</b> {ban.reason}</p>}
+          {play && !live && <p><b>{play.headline}</b> {play.reason}</p>}
         </section>
       )}
       {lockouts.length > 0 && (
@@ -65,7 +71,7 @@ export function BriefView({ pack, series, us, outlook, plans, steps, notes, bans
       )}
       {filed.length > 0 && (
         <section>
-          <h2>Burn order · bans {name(them)} needs to close each</h2>
+          <h2>{live ? 'Later games after this five' : 'Burn order'} · bans {name(them)} needs to close each</h2>
           <table className="brief-wants brief-burn">
             <tbody>
               {filed.map(st => (
@@ -90,7 +96,7 @@ export function BriefView({ pack, series, us, outlook, plans, steps, notes, bans
             </thead>
             <tbody>
               {want.rows.map(w => {
-                const option = optionFor(w, want.next, want.slots)
+                const option = liveOption(w, want.next, want.slots, choice)
                 return (
                   <tr key={w.champion}>
                     <th scope="row">{w.champion}</th>

@@ -6,6 +6,7 @@ import { ROLES, type Kind, type Pack } from './pack'
 import { carriers, PLANS, type Plan } from './plans'
 import { act, nextTurn, otherTeam, type SeriesState } from './series'
 import type { Outlook } from './simulate'
+import { jobs, type Field, type Line } from './lineup'
 
 /**
  * What to do at the slot being played. Bans are ordered by how much of the other team's game they touch:
@@ -74,6 +75,26 @@ function laterNeeds(pack: Pack, series: SeriesState, us: string, order: Order, c
   return out
 }
 
+/** Show the series costs of the actual live five, with this turn's champions first. */
+export function projectedPicks(pack: Pack, series: SeriesState, us: string, field: Field, line: Line, now: string[],
+  { outlook, order, constraints = [], plans = PLANS }: MoveOptions): Moves {
+  const needs = laterNeeds(pack, series, us, order, constraints, plans)
+  const wanted = outlook ? wants(pack, series, outlook, us) : []
+  const moves: Move[] = []
+  for (const role of ROLES) {
+    const champion = line.best[role]
+    if (!champion || field.locks.includes(champion)) continue
+    const stage = field.lists[role].find(o => o.c === champion)?.stage ?? 0
+    const player = pack.plans?.pools[us]?.[role]?.name || role
+    moves.push({ kind: 'pick', champion, theirs: wanted.find(w => w.champion === champion)?.restOfSeries ?? 0,
+      theirPlayer: null, ourPlayer: { player, role, games: stage, wins: null },
+      fills: [[now.includes(champion) ? 'Now' : 'Later', role, ...jobs(field, role, champion)].join(' · ')],
+      neededLater: needs.get(champion) ?? [], changes: [], costsUs: null, value: 0 })
+  }
+  const priority = (m: Move) => now.includes(m.champion) ? now.indexOf(m.champion) : now.length
+  return { kind: 'pick', plan: null, filed: false, moves: moves.sort((a, b) => priority(a) - priority(b)) }
+}
+
 /** Our best actions at this slot, or null when the turn is not ours. */
 export function bestMoves(pack: Pack, series: SeriesState, us: string, { outlook, order, constraints = [], plans = PLANS, limit = 6 }: MoveOptions): Moves | null {
   const turn = nextTurn(series)
@@ -114,7 +135,7 @@ export function bestMoves(pack: Pack, series: SeriesState, us: string, { outlook
         value: (1 - (1 - theirChance) * spared) * keep,
       }
     })
-    return { ...answer, moves: moves.sort((a, b) => b.value - a.value || a.champion.localeCompare(b.champion)).slice(0, limit) }
+    return { ...answer, moves: moves.filter(m => m.costsUs?.after !== 0).sort((a, b) => b.value - a.value || a.champion.localeCompare(b.champion)).slice(0, limit) }
   }
 
   const needs = laterNeeds(pack, series, us, order, constraints, plans)
