@@ -297,16 +297,17 @@ def lineups(g: DraftGame) -> dict[str, Sequence[str]]:
 def walk(games: Sequence[DraftGame], champions: Sequence[str]) -> Iterator[tuple[list[DraftGame], Memory, Strength]]:
     """Each Fearless series with a memory and a strength table that hold every game before its first day, and no other."""
     memory, strength = Memory(champions), Strength()
-    queue = iter(sorted(games, key=lambda g: (g.day, g.when, g.match, g.number)))
-    ahead = next(queue, None)
+    ordered = sorted(games, key=lambda g: (g.day, g.when, g.match, g.number))
+    learned = 0
     for series in by_series(games):
         if not is_fearless(series):
             continue
-        while ahead is not None and ahead.day < series[0].day:
-            if ahead.ordered:
-                memory.learn(ahead)
-            strength.learn(ahead)
-            ahead = next(queue, None)
+        while learned < len(ordered) and ordered[learned].day < series[0].day:
+            game = ordered[learned]
+            if game.ordered:
+                memory.learn(game)
+            strength.learn(game)
+            learned += 1
         yield series, memory, strength
 
 
