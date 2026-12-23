@@ -39,7 +39,7 @@ export function Advice({ pack, series, us, outlook, pending, choice }: Props) {
       </header>
       {result
         ? <ol className="wants">{result.rows.map((w, i) => <WantRow key={w.champion} want={w} option={options[i]} shared={!!same} span={span} />)}</ol>
-        : <p className="empty">Simulating the rest of the series…</p>}
+        : <p className="empty">Playing out the rest of the series…</p>}
       {outlook && (
         <div className="footnote">
           <p>Pick estimates from {outlook.rollouts} simulated series finishes. {fitted

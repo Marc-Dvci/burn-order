@@ -154,7 +154,7 @@ export function PlansView(props: Props) {
           <span><i className="t-closed" />× nothing proven left</span>
           <span><b>5+</b> more than five bans</span>
           <span><i className="ran-dot" />their real draft ran it</span>
-          <span><i className="t-usual" />games ahead: where the row usually stands by then, over 400 simulated finishes</span>
+          <span><i className="t-usual" />games ahead: where the row usually stands by then, over 400 played-out finishes</span>
           <span className="legend-note">Plans you filed show the number in your burn order. Arrow keys move, F files a plan.</span>
         </p>
       </section>

@@ -109,7 +109,7 @@ export function BriefView({ pack, series, us, outlook, plans, steps, notes, bans
               })}
             </tbody>
           </table>
-        ) : <p>Simulating…</p>}
+        ) : <p>Playing out the rest of the series…</p>}
       </section>
       <div className="brief-columns">
         <section>

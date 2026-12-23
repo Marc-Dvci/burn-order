@@ -102,7 +102,7 @@ export function BurnStrip(props: Props) {
                   {step.keeps.slice(0, step.costs.length ? 1 : 2).map(k => (
                     <p key={k.champion} className="burn-keep">Keeps {k.champion} for Game {k.games.join(' and ')}</p>
                   ))}
-                  {reach !== undefined && reach < 1 && <p className="burn-reach" title={`Share of 400 simulated finishes of the series that reach Game ${step.game}`}>The series reaches it {percent(reach)} of the time</p>}
+                  {reach !== undefined && reach < 1 && <p className="burn-reach" title={`Share of 400 played-out finishes of the series that reach Game ${step.game}`}>The series reaches it {percent(reach)} of the time</p>}
                 </>
               ) : <p className="burn-none">Choose a plan, or let Burn Order suggest one.</p>}
             </li>

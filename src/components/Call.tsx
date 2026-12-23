@@ -29,7 +29,7 @@ export function Call({ other, game, ban, play, working, price }: Props) {
         <div className="call-line">
           {!working && play.champions.length > 0 && <span className="call-faces">{play.champions.map(c => <Portrait key={c} champion={c} size={46} decorative />)}</span>}
           {working
-            ? <div><h2>Working out the order…</h2><p>Simulating 400 finishes of the series to see what {other} is likely to burn.</p></div>
+            ? <div><h2>Working out the order…</h2><p>Playing out 400 finishes of the series to see what {other} is likely to burn.</p></div>
             : <div><h2>{play.headline}</h2><p>{play.reason}</p></div>}
         </div>
       </div>

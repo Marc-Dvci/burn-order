@@ -57,7 +57,7 @@ export function NextAction({ pack, state, us, gone, real, moves, plans, dry, onC
         {ours && tab === 'expected' && <p className="next-sub">The forecast of your next {verb}, from your own drafts</p>}
       </header>
       {ours && tab === 'best' && (moves ? moves.moves.length ? <MoveList moves={moves} plans={plans} them={enemy} dry={dry} onCommit={onCommit} />
-        : <p className="empty">No {verb} here keeps your plan open. Review the plan above or record the actual {verb} below.</p> : <p className="empty">Simulating the rest of the series…</p>)}
+        : <p className="empty">No {verb} here keeps your plan open. Review the plan above or record the actual {verb} below.</p> : <p className="empty">Playing out the rest of the series…</p>)}
       {(!ours || tab === 'expected') && (
       <ol className="forecast" aria-label="Forecast">
         {top.map((choice, i) => (
