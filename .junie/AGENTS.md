@@ -1,7 +1,7 @@
 # Burn Order: project guidelines
 
-Burn Order is a Fearless draft planning tool for League of Legends coaching staffs (called Fogless until
-11 Dec 2026). A Python pipeline reads GRID series feeds, Leaguepedia scoreboards and ranked solo queue into a
+Burn Order is a live draft board for League of Legends coaching staffs: the coach changes the game plan mid-draft and
+sees the next pick that fits. A Python pipeline reads GRID series feeds, Leaguepedia scoreboards and ranked solo queue into a
 data pack (`public/data/pack.json`), champion traits (`src/data/traits.json`) and one file with every pro
 draft since January 2025 (`public/data/drafts.bin`); a React + TypeScript app computes the plan board, the burn order and the
 forecast from them and simulates the rest of the series in a Web Worker. Everything runs in the browser; a
@@ -12,8 +12,8 @@ coach's prep stays in localStorage or travels in a link.
 | Path | What |
 |---|---|
 | `pipeline/` | Python 3.10+: GRID reader, role and early-game features, forecast fit, pack builder, evaluation |
-| `src/core/` | TypeScript decision core: series rules (`series.ts`), plans and bans to close (`plans.ts`, `board.ts`), burn order (`burn.ts`), players running out of champions (`players.ts`), the ban what-if (`openers.ts`), our best actions at a slot (`moves.ts`), the sentences a staff reads first (`call.ts`), library merge (`library.ts`), every pro draft (`drafts.ts`) and what it says as of any day: the forecast's memory and team strength (`asof.ts`), a team's report (`report.ts`), played series (`archive.ts`), prep store and share links (`prep.ts`), champion search (`search.ts`), forecast (`forecast.ts`), simulation (`simulate.ts`) and its batches for the worker pool (`outlook.ts`), calibration, advice, scouting |
-| `src/components/` | React views: Plan board with the burn order, Draft, Scout, Brief; dialogs (new series, pools, plans, palette), the tour |
+| `src/core/` | TypeScript decision core: series rules (`series.ts`), the lineup search (`lineup.ts`), pick order and replies (`turns.ts`), player requests (`checkin.ts`), champion pairs (`partners.ts`), what was locked on stage (`stage.ts`), plans and bans to close (`plans.ts`, `board.ts`), burn order (`burn.ts`), players running out of champions (`players.ts`), the ban what-if (`openers.ts`), our best actions at a slot (`moves.ts`), the sentences a staff reads first (`call.ts`), library merge (`library.ts`), every pro draft (`drafts.ts`) and what it says as of any day: the forecast's memory and team strength (`asof.ts`), a team's report (`report.ts`), played series (`archive.ts`), prep store and share links (`prep.ts`), champion search (`search.ts`), forecast (`forecast.ts`), simulation (`simulate.ts`) and its batches for the worker pool (`outlook.ts`), calibration, advice, scouting |
+| `src/components/` | React views: the draft desk (`DraftDesk.tsx`), Plan board with the burn order, Scout, Brief; dialogs (new series, pools, plans, palette), the tour |
 | `tests/unit/` | vitest (decision core, parity with Python) |
 | `tests/python/` | pytest (pipeline) |
 | `tests/browser/` | Playwright with axe on every view |

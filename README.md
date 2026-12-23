@@ -6,13 +6,13 @@
 [![Live demo](https://img.shields.io/badge/live%20demo-marc--dvci.github.io%2Fburn--order-4cc3ff)](https://marc-dvci.github.io/burn-order/?view=draft&game=2&slot=7&us=47351)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-![Tests](https://img.shields.io/badge/tests-906-237ba2) ![Decision core coverage](https://img.shields.io/badge/line_coverage-98.29%25-237ba2)
+![Tests](https://img.shields.io/badge/tests-931-237ba2) ![Decision core coverage](https://img.shields.io/badge/line_coverage-98.35%25-237ba2)
 
 [![Cloud9 can lock Yunara and Lulu to play through bot against FlyQuest](docs/adaptive-draft.png)](https://marc-dvci.github.io/burn-order/?view=draft&game=2&slot=7&us=47351)
 
 ## Call any game plan. The draft adapts.
 
-**Burn Order helps League of Legends coaches change the game plan mid-draft and find the next pick or pair that fits all five players.**
+**Burn Order helps League of Legends coaches change the game plan mid-draft and find the next pick or pair that fits all five players, every lock and the opponent's likely reply.**
 
 I peaked Grandmaster in solo queue and Challenger in flex. When my top laner asks for a tank, I want to know what that frees up for everyone else.
 
@@ -33,6 +33,8 @@ I peaked Grandmaster in solo queue and Challenger in flex. When my top laner ask
 | Quality of the idea | [Player check-ins](src/core/checkin.ts), [observed pairings](src/core/partners.ts) and [opponent replies](src/core/turns.ts) shape a single call. |
 | Presentation | [Open the recorded turn](https://marc-dvci.github.io/burn-order/?view=draft&game=2&slot=7&us=47351) and take the one-minute tour. |
 
+[See it work](#see-it-work) · [The problem](#the-problem) · [What it does](#what-it-does) · [How it works](#how-it-works) · [JetBrains tools](#jetbrains-tools) · [Evidence](#evidence) · [Run it](#run-it)
+
 ## See it work
 
 On 23 May 2026, FlyQuest opened Game 2 against Cloud9 Kia with Jarvan IV. Cloud9 had two picks in a row. Try three calls from that same position.
@@ -48,6 +50,14 @@ Switch **Play through** to **Mid + jungle**. The first pair changes. Now choose 
 > Look for a catch with Nautilus. Follow up with Pantheon.
 
 ![Pantheon and Taliyah are first in the new order, with Senna and Nautilus projected for bot](docs/adaptive-pivot.png)
+
+### What Cloud9 really locked
+
+Cloud9 took Ashe and Seraphine on that turn, and won the game. The board says so, with the reason it ranks another pair first: Zven had played 3 stage games on Ashe and 11 on Yunara. **Open it** puts Cloud9's own pair on the same board, under the closest plan that allows it. Every recorded pick has the same line, for as long as your draft follows the real one.
+
+![Ashe and Seraphine on the board, with the five they lead to and the replies to expect](docs/on-stage.png)
+
+### More to try
 
 - **Try a player request.** Start from the [opening turn](https://marc-dvci.github.io/burn-order/?view=draft&game=2&slot=7&us=47351). Select Thanatos, choose **Play a tank** and confirm. K’Sante and Yunara move to the front. All 27,979 assignments still qualify. A veto changes which champions qualify.
 - **Compare a duo.** Open **Duo finder**. In the previous year, Yunara and Lulu appeared together in 715 pro drafts. Kalista and Renata Glasc appeared together in 210. Pin a pair to keep both roles together.
@@ -66,7 +76,7 @@ Across [277 GRID series](docs/plan-evaluation.json), a team’s own earlier pick
 
 **Plan** shows the champions each player has left and the fewest bans that close each strategy. Try a ban to see what it changes on both sides. File one plan per game or search for an order that protects the weakest game.
 
-**Scout** shows repeated bans, opening picks and shifts in later games. GRID positions show the first 15 minutes by side for covered LCS and LEC teams. Select a past opening to replay it.
+**Scout** answers two questions: what does this opponent repeat, and what changes in its drafts from Game 3 on? FlyQuest had banned Jarvan IV in 13 of 33 games, and drafted for the top side in 6 of 9 later games against 11 of 24 before. GRID positions show the first 15 minutes by side for covered LCS and LEC teams. Select a past opening to replay it.
 
 **Brief** prints the next call, the five assignments, the objective plan and the remaining series options on one A4 sheet. A shared prep link carries the staff’s saved plans and constraints. Player requests stay in the current coaching session.
 
@@ -76,21 +86,21 @@ Press <kbd>L</kbd> to search 6,866 recorded series. Each opens with the pools an
 
 ## How it works
 
-![Historical drafts and player requests feed a lineup search and an opponent simulation in the browser](docs/architecture.png)
+![A change of plan goes through the lineup search, then the reply test, and comes back as the next pick](docs/how-it-works.png)
 
 1. [Python](pipeline/drafts.py) packs 26,823 stage games into a 1 MB archive. The browser [rebuilds the roster and history](src/core/asof.ts) at the selected date. [Ranked timelines](pipeline/traits.py) supply role-specific traits.
 2. The [solver](src/core/lineup.ts) filters the player pools, enforces recorded picks and counts assignments that cover every job. It ranks the surviving fives by requests, player experience, pairings and matchup history.
 3. A [worker](src/turns.worker.ts) compares pick orders against likely responses. A separate [series simulation](src/core/simulate.ts) plays out 400 finishes to estimate future demand.
 4. The [burn order](src/core/burn.ts) removes the proposed five from later games in the brief. The coach decides which actions to record.
 
-[Methodology](docs/METHODOLOGY.md) · [Player setup and solver](docs/adaptive-draft.md) · [Data and licences](docs/DATA.md)
+[Every module and data file](docs/architecture.png) · [Methodology](docs/METHODOLOGY.md) · [Player setup and solver](docs/adaptive-draft.md) · [Data and licences](docs/DATA.md)
 
 ## JetBrains tools
 
 | Tool | How I used it |
 |---|---|
-| PyCharm | I kept [17 run configurations](.run) for the data build, evaluations and app, with a shared [inspection profile](.idea/inspectionProfiles/BurnOrder.xml). |
-| Junie | I used Junie to build the [ban simulator](src/core/openers.ts) and [openings finder](src/core/openings.ts). I checked them against [exhaustive search](tests/unit/openers.property.test.ts) and [1,623 historical openings](tests/unit/openings.test.ts). |
+| PyCharm | It holds [17 run configurations](.run) for the data build, evaluations and app, and the [inspection profile](.idea/inspectionProfiles/BurnOrder.xml) that checks the pipeline. |
+| Junie | It built the [ban search](src/core/openers.ts) and the [openings finder](src/core/openings.ts), each held to an answer it could not choose: [every possible set of bans](tests/unit/openers.property.test.ts) and [1,623 historical openings](tests/unit/openings.test.ts). It tested the [lineup search](tests/unit/lineup.property.test.ts) against a count of every lineup, on random pools. |
 | JetBrains Air | I ran Junie in PyCharm to type the Python pipeline. The rebuilt data pack matched byte for byte. |
 | Qodana | [The project profile](qodana.yaml) runs Python inspections on every push. |
 
@@ -103,6 +113,7 @@ Press <kbd>L</kbd> to search 6,866 recorded series. Each opens with the pools an
 | One decision, three plans | [Lineup search](src/core/lineup.ts) | [Opening sequence and locks](tests/browser/coherence.spec.ts) |
 | Exact counts and top scores for 49 plan combinations | [Solver](src/core/lineup.ts) | [Independent enumeration](tests/unit/adaptive.test.ts) |
 | Requests, pins and passes change the next call | [Live choice](src/useDraftChoice.ts) | [Browser scenarios](tests/browser/adaptive.spec.ts) |
+| The picks shown as locked on stage are the recorded ones, on all 50 picks of the series | [On stage](src/core/stage.ts) | [Every slot of every game](tests/unit/stage.test.ts) |
 | Later games use the projected five as burns | [Series planning](src/core/burn.ts) | [Burn order tests](tests/unit/burn.test.ts) |
 | Updated lineup in 2.9 ms at p95 | [Measurement protocol](docs/adaptive-draft.md#reproduce-the-checks) | `node scripts/bench-draft.mjs` with a production preview |
 | Top five contained the next pick in 48.3% of 7,600 major-league decisions, against 22.6% for popularity | [Forecast check](docs/forecast-check.json) | `python -m pipeline.asof` |
@@ -112,7 +123,7 @@ Press <kbd>L</kbd> to search 6,866 recorded series. Each opens with the pools an
 
 GRID supplies the opening draft, sides, positions and results. Leaguepedia supplies historical rosters and champion pairs. The coach supplies player requests and chooses which branches to play.
 
-The 906 checks include 732 unit tests, 60 browser tests and 114 Python tests. Run `npm run coverage` for the decision core coverage report.
+The 931 checks include 755 unit tests, 62 browser tests and 114 Python tests. Run `npm run coverage` for the decision core coverage report.
 
 ## Run it
 

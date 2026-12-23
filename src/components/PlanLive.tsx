@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { ourBansLeft, ourNext } from '../core/advice'
-import { cellFor, habitShare, inputsFor, tier, type Cell } from '../core/board'
+import { inputsFor, liveCells, type Cell, habitShare, tier } from '../core/board'
 import type { Constraint } from '../core/constraints'
 import type { Pack } from '../core/pack'
 import type { Plan } from '../core/plans'
@@ -20,12 +20,11 @@ export function PlanLive({ pack, series, us, constraints, order: filed, plans: P
   const game = index + 1
   const ours = useMemo(() => {
     const inputs = inputsFor(pack, series, us, index, constraints)
-    return { inputs, cells: PLANS.map(p => cellFor(p, game, inputs)) }
-  }, [pack, series, us, index, game, constraints, PLANS])
+    return { inputs, cells: liveCells(pack, series, us, constraints, PLANS) }
+  }, [pack, series, us, index, constraints, PLANS])
   const theirs = useMemo(() => {
-    const inputs = inputsFor(pack, series, them, index)
-    return PLANS.map(p => cellFor(p, game, inputs))
-  }, [pack, series, them, index, game, PLANS])
+    return liveCells(pack, series, them, [], PLANS)
+  }, [pack, series, them, PLANS])
   if (!pack.plans || series.games[index].winner) return null
   const filedIndex = PLANS.findIndex(p => p.id === filed[game])
   const depth = (c: Cell) => (!c.open ? -1 : c.bans ?? 6)

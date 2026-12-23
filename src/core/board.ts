@@ -62,12 +62,27 @@ export function assignRoles(picks: readonly string[], pools: Partial<Record<Role
   return out
 }
 
+/** Every way to put a team's picks in roles whose players have them in their pools, the most natural one first. */
+export function rolesFor(picks: readonly string[], pools: Partial<Record<Role, PoolEntry[]>>, priors: Pack['priors']) {
+  const natural = assignRoles(picks, pools, priors)
+  const all = [natural]
+  const walk = (i: number, out: Partial<Record<Role, string>>) => {
+    if (i === picks.length) {
+      if (ROLES.some(r => out[r] !== natural[r])) all.push(out)
+      return
+    }
+    for (const role of ROLES) if (!out[role] && pools[role]?.some(e => e.champion === picks[i])) walk(i + 1, { ...out, [role]: picks[i] })
+  }
+  if (picks.length) walk(0, {})
+  return all
+}
+
 /**
  * Candidates of a team for a game of the series: its pools under the coach's constraints, minus
  * champions burned by earlier games. For the game being drafted, minus this game's bans and the
  * other team's picks, with the team's own picks fixed in their roles.
  */
-export function inputsFor(pack: Pack, series: SeriesState, team: string, gameIndex: number, constraints: readonly Constraint[] = []): Inputs {
+export function inputsFor(pack: Pack, series: SeriesState, team: string, gameIndex: number, constraints: readonly Constraint[] = [], roles?: Partial<Record<Role, string>>): Inputs {
   const pools = poolsOf(pack, team)
   const gone = new Set(burned(series, Math.min(gameIndex, series.games.length - 1)).keys())
   const live = gameIndex === series.games.length - 1 ? series.games[gameIndex] : undefined
@@ -75,7 +90,7 @@ export function inputsFor(pack: Pack, series: SeriesState, team: string, gameInd
     // a later game: the current game's picks so far are burned too
     for (const a of series.games[series.games.length - 1].actions) if (a.kind === 'pick') gone.add(a.champion)
   }
-  const own = live ? assignRoles(picksOf(live, team), pools, pack.priors) : {}
+  const own = roles ?? (live ? assignRoles(picksOf(live, team), pools, pack.priors) : {})
   if (live) for (const a of live.actions) if (a.kind === 'ban' || a.team !== team) gone.add(a.champion)
   const ownPicked = new Set(Object.values(own))
   const candidates: Candidates = {}
@@ -98,12 +113,25 @@ export function cellFor(plan: Plan, game: number, inputs: Inputs): Cell {
   return { plan: plan.id, game, open: answer.open, bans: closing.bans, closing: closing.champions, best: answer.best, drafts: answer.drafts }
 }
 
+/**
+ * A plan in the game being drafted. A champion already locked may still play another role, so the plan is read in each
+ * role its players cover, and the reading that leaves it most open counts.
+ */
+export function liveCells(pack: Pack, series: SeriesState, team: string, constraints: readonly Constraint[], plans: Plan[]): Cell[] {
+  const index = series.games.length - 1, game = series.games[index]
+  const ways = rolesFor(game.winner ? [] : picksOf(game, team), poolsOf(pack, team), pack.priors)
+  const inputs = game.winner ? [inputsFor(pack, series, team, index, constraints)] : ways.map(w => inputsFor(pack, series, team, index, constraints, w))
+  const depth = (c: Cell) => !c.open ? 0 : c.bans ?? 6
+  return plans.map(plan => inputs.map(i => cellFor(plan, index + 1, i)).reduce((a, b) => depth(b) > depth(a) ? b : a))
+}
+
 /** One team's board: a row per plan, a cell per game from Game 1 to the last game the series can reach. Pass constraints for our team only. */
 export function boardFor(pack: Pack, series: SeriesState, team: string, constraints: readonly Constraint[] = [], plans: Plan[] = PLANS): Cell[][] {
   const games = series.bestOf
   const inputs = Array.from({ length: games }, (_, i) => inputsFor(pack, series, team, i, constraints))
-  return plans.map(plan => inputs.map((inp, i) => {
-    const cell = cellFor(plan, i + 1, inp)
+  const now = liveCells(pack, series, team, constraints, plans)
+  return plans.map((plan, row) => inputs.map((inp, i) => {
+    const cell = i === series.games.length - 1 ? now[row] : cellFor(plan, i + 1, inp)
     const game = series.games[i]
     if (game?.winner) {
       const draft = assignRoles(picksOf(game, team), poolsOf(pack, team), pack.priors)

@@ -1,4 +1,4 @@
-import { poolsOf } from './board'
+import { assignRoles, poolsOf } from './board'
 import { modelOf } from './forecast'
 import { solve, type Field, type Five, type Intent, type Line } from './lineup'
 import { ROLES, type Pack, type Role } from './pack'
@@ -83,15 +83,23 @@ function rankedReplies(pack: Pack, series: SeriesState) {
 
 // Compare likely legal reply sequences against one deliberate denial. Only model a second
 // action when the opponent actually owns both slots in the same phase.
-export function review(pack: Pack, series: SeriesState, field: Field, line: Line, window: Window): Review {
+export function review(pack: Pack, series: SeriesState, field: Field, line: Line, window: Window, avoid: Intent['avoidInto'] = {}): Review {
   const after = window.picks.reduce(act, series)
   const turn = nextTurn(after)
   const locks = [...field.locks, ...window.picks]
   const out: Review = { window, branches: [], lost: 0, misses: 0, changes: 0 }
   if (!turn) return out
   const names = Object.values(line.best).filter(c => !locks.includes(c))
+  // A matchup the coach rules out only shows once the reply names the enemy in that role.
+  const facing = (actions: string[]) => {
+    if (turn.kind === 'ban' || !ROLES.some(r => avoid[r])) return field
+    const enemy = assignRoles([...picksOf(current(series), turn.team), ...actions], poolsOf(pack, turn.team), pack.priors)
+    const lists = { ...field.lists }
+    for (const r of ROLES) if (avoid[r] && avoid[r].enemy === enemy[r]) lists[r] = lists[r].filter(o => o.c !== avoid[r]!.own)
+    return { ...field, lists }
+  }
   const respond = (actions: string[], stress: boolean) => {
-    const result = solve(field, actions, {}, line.best, locks)
+    const result = solve(facing(actions), actions, {}, line.best, locks)
     const changed = ROLES.filter(r => line.best[r] !== result.best[r])
     out.branches.push({ actions, stress, line: result, changed })
     if (!stress) {
@@ -138,13 +146,13 @@ export function review(pack: Pack, series: SeriesState, field: Field, line: Line
 export type Query = { series: SeriesState; field: Field; line: Line; options: Window[]; intent: Intent; us: string; selected: boolean }
 export function compare(pack: Pack, q: Query) {
   const { field, line, series, options, intent, us } = q
-  const checks = options.map(w => review(pack, series, field, line, w))
+  const checks = options.map(w => review(pack, series, field, line, w, intent.avoidInto))
   // Also examine other full fives that meet at least as many requests, without loosening a limit.
   if (!q.selected) for (const r of options[0].roles) {
     const next = solve(field, [line.best[r]!], {}, line.best)
     if (!next.count || next.missed.length > line.missed.length) continue
     const w = optionsFor(series, us, field, next, intent)[0]
-    if (w && !checks.some(row => row.window.picks.join() === w.picks.join())) checks.push(review(pack, series, field, next, w))
+    if (w && !checks.some(row => row.window.picks.join() === w.picks.join())) checks.push(review(pack, series, field, next, w, intent.avoidInto))
   }
   const ordered = [...checks].sort((a, b) => (b.refuge ?? 0) - (a.refuge ?? 0) || a.lost - b.lost || a.misses - b.misses ||
     a.changes - b.changes || b.window.priority - a.window.priority)
