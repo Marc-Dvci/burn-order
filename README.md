@@ -37,7 +37,7 @@ I peaked Grandmaster in solo queue and Challenger in flex. When my top laner ask
 
 ## See it work
 
-On 23 May 2026, FlyQuest opened Game 2 against Cloud9 Kia with Jarvan IV. Cloud9 had two picks in a row. Try three calls from that same position.
+On 23 May 2026, FlyQuest opened Game 2 against Cloud9 Kia with Jarvan IV, and Cloud9 had two picks in a row. The app opens on that turn. Try three calls from the same position:
 
 | Play through | How we win | Lock first | Projected bot lane | Legal lineups |
 |---|---|---|---|---:|
@@ -45,7 +45,7 @@ On 23 May 2026, FlyQuest opened Game 2 against Cloud9 Kia with Jarvan IV. Cloud9
 | Mid + jungle | Front to back | Pantheon + Taliyah | Yunara + Lulu | 12,089 |
 | Mid + jungle | Catch | Pantheon + Taliyah | Senna + Nautilus | 6,138 |
 
-Switch **Play through** to **Mid + jungle**. The first pair changes. Now choose **Catch** under **How we win**. The pair stays put. Open **Why?** for the call that goes with the new bot lane.
+When **Play through** moves from Bot carry to Mid + jungle, the first pair changes, because the bot lane will still be there two picks later. When **How we win** becomes Catch, the pair stays and a new bot lane comes in behind it. **Why?** gives the call that goes with it:
 
 > Look for a catch with Nautilus. Follow up with Pantheon.
 
@@ -57,30 +57,30 @@ Cloud9 took Ashe and Seraphine on that turn, and won the game. The board says so
 
 ![Ashe and Seraphine on the board, with the five they lead to and the replies to expect](docs/on-stage.png)
 
-### More to try
+### More to try on that turn
 
-- **Try a player request.** Start from the [opening turn](https://marc-dvci.github.io/burn-order/?view=draft&game=2&slot=7&us=47351). Select Thanatos, choose **Play a tank** and confirm. K’Sante and Yunara move to the front. All 27,979 assignments still qualify. A veto changes which champions qualify.
-- **Compare a duo.** Open **Duo finder**. In the previous year, Yunara and Lulu appeared together in 715 pro drafts. Kalista and Renata Glasc appeared together in 210. Pin a pair to keep both roles together.
-- **Play a reply.** Select a denial test to record both teams’ actions. Change plans again. Recorded champions stay locked. **Undo** reverses the branch.
-- **Pass on a pick.** Swipe left or press **Replace**. Open **Brief** to see the new five and the plans available in later games if you play it.
+- **A player's request.** Select Thanatos, choose Play a tank and confirm. K'Sante and Yunara move to the front, and all 27,979 lineups still qualify, because a wish changes the order and only a veto removes a champion.
+- **A pair.** The Duo finder shows how often two champions were picked together in the year before: 715 times for Yunara and Lulu, 210 for Kalista and Renata Glasc. Pin a pair to plan around it.
+- **A reply.** Select one of FlyQuest's likely answers to play both sides at once. Your locks stay, the rest of the five adapts, and one Undo takes the whole exchange back.
+- **A pass.** Swipe a champion left when a player doesn't want it, and the next best five appears. Brief then shows what that five would leave for the later games.
 
 ## The problem
 
-In Fearless Draft, a pick removes that champion from both teams for the rest of the series. A coach has to answer two questions at once. Who can play the new plan now? What will those picks cost in the next game?
+In Fearless Draft, a champion played once is gone for both teams until the series ends. So a coach has to answer two questions at the same time, with a timer running: who can play the new plan now, and what will those picks cost in the next game?
 
-Across [277 GRID series](docs/plan-evaluation.json), a team’s own earlier picks accounted for 53% of the decline in how many bans its plans could withstand. Burn Order checks both teams’ pools after every action.
+Much of that cost is the team's own doing. Across [277 GRID series](docs/plan-evaluation.json), a team's own earlier picks accounted for 53% of the decline in how many bans its plans could withstand. A list of the champions that are gone shows none of this, which is why Burn Order works both teams' pools out again after every action.
 
 ## What it does
 
-**Draft** follows the tournament order. Set priorities, pick a fight pattern or use your own template. Players can check in on one screen or by [phone](docs/adaptive-draft.md#check-in-links). **Why?** shows each job, request and replacement. Press <kbd>/</kbd> to record a champion. **Draft log & projections** holds practice mode and opponent forecasts.
+**Draft** follows the tournament order. The coach sets who the team plays through and how it wants to win, or uses a template of the staff's own, and players check in on the same screen or by [phone](docs/adaptive-draft.md#check-in-links). Press <kbd>/</kbd> to record any champion by name. The draft log below the board holds practice mode and the forecast of the opponent.
 
-**Plan** shows the champions each player has left and the fewest bans that close each strategy. Try a ban to see what it changes on both sides. File one plan per game or search for an order that protects the weakest game.
+**Plan** shows the champions each player has left and the fewest bans that close each game plan. Try a ban to see what it changes on both sides, file one plan per game, or let the app search for an order that protects the weakest game.
 
-**Scout** answers two questions: what does this opponent repeat, and what changes in its drafts from Game 3 on? FlyQuest had banned Jarvan IV in 13 of 33 games, and drafted for the top side in 6 of 9 later games against 11 of 24 before. GRID positions show the first 15 minutes by side for covered LCS and LEC teams. Select a past opening to replay it.
+**Scout** answers two questions: what does this opponent repeat, and what changes in its drafts from Game 3 on? FlyQuest had banned Jarvan IV in 13 of 33 games, and drafted for the top side in 6 of 9 later games against 11 of 24 before. For covered LCS and LEC teams, GRID positions add the first 15 minutes on the map, by side.
 
-**Brief** prints the next call, the five assignments, the objective plan and the remaining series options on one A4 sheet. A shared prep link carries the staff’s saved plans and constraints. Player requests stay in the current coaching session.
+**Brief** prints the call, the five and their jobs, the first objective and what remains for the rest of the series on one A4 page. A shared link carries the staff's plans and limits, while the players' requests stay in the coach's session.
 
-Press <kbd>L</kbd> to search 6,866 recorded series. Each opens with the pools and opponent tendencies available that morning. The Leaguepedia importer also handles recent and upcoming matchups.
+Press <kbd>L</kbd> to open any of 6,866 recorded series with the pools and habits known that morning. Recent and upcoming matches come from Leaguepedia.
 
 ![Loading a historical series and opening Bilibili Gaming’s scouting report](docs/load-series.gif)
 
